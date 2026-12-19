@@ -23,7 +23,7 @@ const town=JSON.parse(await readFile(new URL("../ro-survivors-frontend-2026-12-0
 town.room+="-quick-party-"+crypto.randomUUID().slice(0,8);town.chatRelay={...town.chatRelay,enabled:false};
 const townBus=await townRealtimeFixture();
 const hook=`
-window.__qpTest={world:()=>W,lobby:()=>ce,
+window.__qpTest={world:()=>W,lobby:()=>ce,battleSpeed:()=>qc,
  make(name,job){const c={...OI(job),id:crypto.randomUUID(),name,slot:0,job,look:{gender:'m',hair:1,hairColor:0,cloth:0},record:II(),createdAt:Date.now(),level:1,jobLevel:1};io(c);window.dispatchEvent(new Event('ro-local-save-imported'));}};`;
 const report={errors:[]};let browser;const people=[];
 
@@ -62,9 +62,11 @@ async function pickProntera(page){
 async function quickFromCaptain(value){
   await value.page.locator("[data-town-captain]").click();
   await value.page.locator('[data-captain-action="quick"]').waitFor({timeout:15000});
+  assert.match(await value.page.locator(".town-captain-menu").textContent(),/戰鬥速度固定為 3x/);
   await value.page.locator('[data-captain-action="quick"]').click();
   await pickProntera(value.page);
   await value.page.locator("#town-quick-party:not([hidden])").waitFor();
+  assert.match(await value.page.locator("#town-quick-party .ro-title").textContent(),/3x/);
 }
 const status=value=>value.page.locator("#town-quick-party p").textContent();
 
@@ -131,6 +133,10 @@ try{
   // Normal mode, default details and 3x speed on every client.
   const difficulties=await Promise.all([a,b,c].map(value=>value.page.evaluate(()=>{const d=window.__qpTest.world().difficulty;return{count:d.count,damage:d.damage,hp:d.hp,speed:d.speed,events:d.events,easy:d.easy??0,bank:d.bank??0,pace:d.pace,challenges:["bossUp","revenge","totem","caster"].filter(key=>d[key]===1)};})));
   for(const value of difficulties)assert.deepEqual(value,{count:1,damage:1,hp:1,speed:1,events:1,easy:0,bank:0,pace:3,challenges:[]});
+  for(const {page,name} of [a,b,c]){
+    assert.equal(await page.evaluate(()=>window.__qpTest.battleSpeed()),3,`${name}: the battle runs at 3x`);
+    assert.equal(await page.locator('[data-battle-control="speed"]').count(),0,`${name}: no manual speed control`);
+  }
   report.fixedDifficulty=difficulties[0];
   report.threeFromCaptainAndCentral=true;
   // A quick-party match lasts one battle: back in the south gate nobody is in

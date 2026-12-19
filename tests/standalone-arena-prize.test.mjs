@@ -35,14 +35,15 @@ function memoryStorage(entries = {}) {
   return storage;
 }
 
-function game(storage = memoryStorage(), { standalone = true } = {}) {
+function game(storage = memoryStorage(), { standalone = true, prefix = "" } = {}) {
   const context = {
+    savePrefix: () => prefix,
     isStandaloneGame: () => standalone,
     Pt: () => {
-      const account = JSON.parse(storage.getItem(accountKey) ?? "{}");
+      const account = JSON.parse(storage.getItem(prefix + accountKey) ?? "{}");
       return { inventory: [], cards: {}, kafra: 0, materials: {}, ...account, unlocks: account.unlocks ?? [] };
     },
-    Yo: account => storage.setItem(accountKey, JSON.stringify(account)),
+    Yo: account => storage.setItem(prefix + accountKey, JSON.stringify(account)),
   };
   vm.createContext(context);
   vm.runInContext(prizeCode + "\n" + transferCode, context);
@@ -50,7 +51,7 @@ function game(storage = memoryStorage(), { standalone = true } = {}) {
     storage,
     grant: (character = { id: "hero" }) => context.grantStandaloneArenaPrize(character),
     claimed: () => context.specialDungeonPrizeClaimed(),
-    account: () => JSON.parse(storage.getItem(accountKey) ?? "{}"),
+    account: () => JSON.parse(storage.getItem(prefix + accountKey) ?? "{}"),
     exportSave: () => JSON.parse(JSON.stringify(context.makeSave(context.readProgress(storage)))),
     importSave: save => context.replaceProgress(storage, context.readProgress(storage), save.data),
   };
@@ -105,4 +106,22 @@ test("the claimed state travels with save export and import", () => {
   source.importSave(unclaimed);
   assert.equal(source.claimed(), false);
   assert.equal(source.grant(), "sent");
+});
+
+test("export and import only touch the selected player's logical save keys", () => {
+  const keys = [charactersKey, accountKey, "ro-survivors.achievements.v1", "ro-survivors.pets.v1",
+    "ro-survivors.cosmetics.v1", "ro-survivors.run.v1.hero", "ro-survivors.stages-seen.v1.hero"];
+  const storage = memoryStorage();
+  for (const prefix of ["", "alice:", "bob:"]) {
+    for (const key of keys) storage.setItem(prefix + key, JSON.stringify([prefix + key]));
+  }
+  const alice = game(storage, {prefix: "alice:"});
+  const save = alice.exportSave();
+  assert.deepEqual(Object.keys(save.data).sort(), [...keys].sort());
+  for (const key of keys) assert.deepEqual(save.data[key], ["alice:" + key]);
+  alice.importSave({data: {[charactersKey]: []}});
+  for (const key of keys) {
+    assert.equal(storage.getItem("alice:" + key), key === charactersKey ? "[]" : null);
+    for (const prefix of ["", "bob:"]) assert.equal(storage.getItem(prefix + key), JSON.stringify([prefix + key]));
+  }
 });

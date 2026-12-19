@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -46,7 +47,10 @@ test("front-facing selection packs cover the manifest without full attack or com
     }
   }
   const paths = object => JSON.stringify(object).match(/parts\/[^"]+\.json/g);
+  // Full-colour parts (no palette) are drawn by the regular part loader instead.
+  const fullColour = file => !JSON.parse(readFileSync(new URL(`../ro-survivors-frontend-2026-12-02/assets/${file}`,import.meta.url),"utf8")).palette;
   for (const path of paths([manifest.characters.bodies,manifest.characters.heads,manifest.equipment.headgear,manifest.carts])) {
+    if (fullColour(path)) { assert.ok(!stills.has(path)&&!motions.has(path),path); continue; }
     assert.ok(stills.has(path),path);
     assert.ok(motions.has(path),path);
   }

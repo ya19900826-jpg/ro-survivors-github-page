@@ -247,6 +247,134 @@ test("a steady 220 points/sec is never clipped and a pause cannot bank a larger 
   assert.equal(boss.report(report(PID, "run-0001", 70, 2000)).accepted, 518.4);
 });
 
+const contributionRows = lines => lines.filter(line => line.startsWith("{")).map(line => JSON.parse(line))
+  .filter(row => row.type === "world_boss_contribution");
+
+test("contribution logs separate exact caps, clipping and overkill and survive a restart and run change", t => {
+  const dir = mkdtempSync(join(tmpdir(), "wb-contributions-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const file = join(dir, "world-boss.json"), logs = [];
+  let at = NOON + 302000;
+  const options = { file, firstPool: 1400, now: () => at, log: line => logs.push(line) };
+  let boss = createWorldBoss(options);
+  const first = { ...report(PID, "run-first", 1, 1200), rawDamage: 900000, burrows: 1 };
+  const eventId = boss.view().event.id;
+  assert.equal(boss.report(first).accepted, 600);
+  boss.save();
+  boss = createWorldBoss(options);
+  assert.equal(boss.report(first).reason, "duplicate");
+  assert.equal(boss.report(report(PID, "run-second", 1, 0)).accepted, 0);
+  at += 2000;
+  assert.equal(boss.report({ ...first, seq: 2 }).reason, "replaced");
+  assert.equal(boss.report({ ...report(PID, "run-second", 2, 600), rawDamage: 540000 }).reason, "ok");
+  assert.deepEqual(contributionRows(logs), []);
+  at += 2000;
+  const winning = { ...report(PID, "run-second", 3, 300), rawDamage: 270000 };
+  assert.equal(boss.report(winning).pooled, 200);
+  assert.equal(boss.report(winning).reason, "duplicate");
+  assert.equal(boss.report({ ...winning, seq: 4 }).reason, "closed");
+  const rows = contributionRows(logs);
+  assert.equal(rows.length, 1);
+  const [row] = rows;
+  assert.match(row.playerRef, /^[a-f0-9]{16}$/);
+  assert.deepEqual(row, {
+    type: "world_boss_contribution", eventId, startsAt: NOON, endedAt: at, result: "defeated",
+    name: "測試", job: "knight", rank: 1, playerRef: row.playerRef, partial: false,
+    rawDamage: 1710000, rawPoints: 2100, acceptedPoints: 1500, pooledPoints: 1400,
+    clippedPoints: 600, clippedPercent: 28.5714, reports: 3, capHits: 2, clippedReports: 1, capHitPercent: 66.6667,
+  });
+  assert.doesNotMatch(JSON.stringify(rows), /anon:|player-aaaaaaaaaaaa|run-first|run-second/);
+  assert.doesNotMatch(JSON.stringify(boss.view(KEY)), /rawDamage|rawPoints|clipped|contribution|playerRef|capHits/);
+  boss = createWorldBoss(options);
+  assert.equal(boss.report(winning).reason, "duplicate");
+  at = NOON + 36e5;
+  boss.tick();
+  assert.equal(contributionRows(logs).length, 1);
+  const archive = readFileSync(`${file}.contributions/${NOON}.jsonl`, "utf8").trim().split("\n");
+  assert.deepEqual(archive.map(line => JSON.parse(line)), rows);
+});
+
+test("contributions on expiry include fully clipped players, keep names distinct, and merge linked identities", () => {
+  let at = NOON;
+  const logs = [], boss = createWorldBoss({ now: () => at, log: line => logs.push(line) });
+  assert.equal(boss.report(report(OTHER, "run-zero", 1, 80)).accepted, 0);
+  at += 2000;
+  boss.report({ ...report(PID, "run-anon", 1, 100), rawDamage: 240000 });
+  const account = { ...report(PID, "run-linked", 1, 200), key: "account:42", rawDamage: 0 };
+  boss.report(account);
+  boss.link(KEY, "account:42");
+  at += 2000;
+  boss.report({ ...account, seq: 2, points: 1000, rawDamage: 2400000 });
+  at = NOON + 18e5;
+  boss.tick(); boss.tick();
+  const rows = contributionRows(logs);
+  assert.equal(rows.length, 2);
+  const linked = rows.find(r => r.rank === 1), unranked = rows.find(r => r.rank === null);
+  assert.equal(linked.name, unranked.name);
+  assert.notEqual(linked.playerRef, unranked.playerRef);
+  assert.equal(linked.result, "escaped");
+  assert.equal(linked.rawDamage, 2640000);
+  assert.equal(linked.rawPoints, 1300);
+  assert.equal(linked.acceptedPoints, 741.6);
+  assert.equal(linked.clippedPoints, 558.4);
+  assert.deepEqual([linked.reports, linked.capHits, linked.clippedReports], [3, 1, 1]);
+  assert.equal(unranked.rawDamage, null);
+  assert.deepEqual([unranked.acceptedPoints, unranked.clippedPoints, unranked.clippedPercent], [0, 80, 100]);
+  assert.equal(unranked.capHits, 1);
+});
+
+test("optional HP telemetry cannot change credit and older clients never imply zero damage", () => {
+  const req = ask(PID, "run-test", 1, 100);
+  for (const rawDamage of [undefined, null, -1, "100", Infinity, NaN, 1e30]) {
+    assert.deepEqual(validWorldBossRequest({ ...req, rawDamage }), validWorldBossRequest(req));
+  }
+  assert.equal(validWorldBossRequest({ ...req, rawDamage: 0 }).rawDamage, 0);
+  const logs = [], boss = createWorldBoss({ now: () => NOON + 2000, firstPool: 200, log: line => logs.push(line) });
+  boss.report({ ...validWorldBossRequest({ ...req, rawDamage: 1234.5 }), key: KEY });
+  boss.report({ ...validWorldBossRequest({ ...req, seq: 2 }), key: KEY }, NOON + 4000);
+  const [row] = contributionRows(logs);
+  assert.equal(row.rawDamage, null);
+  assert.equal(row.acceptedPoints, 200);
+  assert.equal(row.rawPoints, 200);
+  assert.equal(row.clippedPercent, 0);
+  assert.equal(row.capHits, 0);
+});
+
+test("a pre-upgrade snapshot cannot turn unobserved damage into a false clipping ratio", t => {
+  const dir = mkdtempSync(join(tmpdir(), "wb-old-stats-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const file = join(dir, "world-boss.json"), logs = [];
+  let at = NOON + 302000;
+  const options = { file, firstPool: 1000, now: () => at, log: line => logs.push(line) };
+  const first = createWorldBoss(options);
+  first.report(report(PID, "run-first", 1, 500));
+  first.save();
+  const saved = JSON.parse(readFileSync(file, "utf8"));
+  delete saved.event.players[0].contribution;
+  writeFileSync(file, JSON.stringify(saved));
+  at += 2000;
+  const resumed = createWorldBoss(options);
+  resumed.report(report(PID, "run-first", 2, 1200));
+  assert.equal(resumed.view(KEY).me.points, 1100);
+  const [row] = contributionRows(logs);
+  assert.equal(row.partial, true);
+  assert.deepEqual([row.rawPoints, row.acceptedPoints, row.clippedPoints, row.clippedPercent], [1200, 600, 600, 50]);
+});
+
+test("an unwritable contribution path cannot block settlement or saving the winning receipt", t => {
+  const dir = mkdtempSync(join(tmpdir(), "wb-log-errors-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const file = join(dir, "world-boss.json"), logs = [];
+  writeFileSync(file + ".contributions", "not a directory");
+  const opts = { file, firstPool: 10, now: () => NOON + 2000, log: line => logs.push(line) };
+  const hit = report(PID, "run-receipt", 1, 20);
+  const reward = createWorldBoss(opts).report(hit).lastHitReward;
+  assert.ok(reward);
+  assert.ok(logs.some(line => line.includes("contribution log failed")));
+  assert.equal(contributionRows(logs).length, 1);
+  assert.equal(createWorldBoss(opts).report(hit).lastHitReward, reward);
+});
+
 test("a solo hunter can clear the default pool across three five-minute runs", () => {
   let at = NOON;
   const boss = createWorldBoss({ now: () => at });
@@ -482,17 +610,18 @@ test("a browser run batches points and resends an unanswered report with the sam
   const random = { getRandomValues: array => array.fill(7) };
   const run = createWorldBossRun({ endpoint: "http://127.0.0.1/world-boss", pid: PID, name: "測試", job: "knight", view: boss.view(KEY), fetchImpl, random });
   assert.equal(run.open(), true);
-  run.add(100); run.add(50);
+  run.add(100, 240000); run.add(50, 120000);
   await run.flush();
   assert.equal(run.failures, 1);
   fail = false;
-  run.add(25);
+  run.add(25, 60000);
   await run.flush();
   // The failed batch went again as report 1; the later points wait for report 2.
-  assert.deepEqual(sent.map(body => [body.seq, body.points]), [[1, 150], [1, 150]]);
+  assert.deepEqual(sent.map(body => [body.seq, body.points, body.rawDamage]), [[1, 150, 360000], [1, 150, 360000]]);
   at += 2000;
   await run.flush();
   assert.deepEqual(sent.at(-1).seq, 2);
+  assert.equal(sent.at(-1).rawDamage, 60000);
   assert.equal(run.state.me.points, 175);
   assert.equal(run.earned, 175);
   assert.equal(run.share(), (5000 - 175) / 5000);

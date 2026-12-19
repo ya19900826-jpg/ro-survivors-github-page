@@ -5,8 +5,11 @@ export function poseGroup(file) {
   if (file.startsWith("parts/cart/")) return "cart";
   const job = /^parts\/(?:body|equip\/(?:wpn|sh))_(.+?)_[mf](?:\.|_)/.exec(file);
   if (job) return job[1];
-  const accessory = /^parts\/(?:equip\/)?(head|acc)_.+_([mf])\.json$/.exec(file);
-  return accessory ? accessory[1] + "_" + accessory[2] : null;
+  const accessory = /^parts\/(?:equip\/)?(head|acc)_(.+)_([mf])\.json$/.exec(file);
+  if (!accessory) return null;
+  // Headgear outgrew one motion pack: two buckets by item ID keep each under budget.
+  const bucket = accessory[1] === "acc" && /^\d+$/.test(accessory[2]) ? Number(accessory[2]) % 2 : "";
+  return accessory[1] + bucket + "_" + accessory[3];
 }
 
 // A slot only needs a canvas and the same frame/anchor metadata as the

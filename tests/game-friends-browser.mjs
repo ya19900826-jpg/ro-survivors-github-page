@@ -74,7 +74,7 @@ function stateFor(account) {
 }
 
 function answerRpc(name, account, args) {
-  if (guildDB && (name.startsWith("ro_guild_") || name === "ro_friend_presence" || name === "ro_town_contact" || name === "ro_town_friend")) {
+  if (guildDB && (name.startsWith("ro_guild_") || name.startsWith("ro_whisper_") || name.startsWith("ro_friend_") || name === "ro_town_contact" || name === "ro_town_friend")) {
     return guildDB.rpc(name, account, args);
   }
   const peer = account === alice ? bob : alice;
@@ -458,9 +458,8 @@ async function verifyTownFriends(source, recipient) {
   const row = locate(inbox,alice.handle);
   await row.getByText(/在線.*SameName.*普隆德拉南門/).waitFor();
   await row.getByRole("button",{name:"密語"}).click();
-  await inbox.waitFor({state:'hidden',timeout:8000});
-  assert.match(await recipient.locator('#lobby-chat input').inputValue(),/SameName/);
-  await recipient.locator("#town-friends").click();
+  await inbox.locator(".whisper-presence").filter({hasText:"SameName"}).waitFor();
+  await inbox.getByRole("button",{name:"返回好友名單"}).click();
   await row.getByRole("button",{name:"查看裝備"}).click();
   await recipient.locator("#inspect:not(.hidden) #ins-title").getByText(/SameName/).waitFor();
   await recipient.locator("#ins-close").click();
@@ -613,9 +612,10 @@ async function verifyFriends(url) {
   await a.locator("#friend-message").fill("跨場景測試");
   await a.locator("#friend-message").press("Enter");
   await b.locator(".fr-acts .primary").click();
-  await b.locator('[role="log"]').getByText(/小波利🌱.*alice_hero.*跨場景測試/).waitFor();
-  await a.locator('[role="log"]').getByText(/我.*跨場景測試/).waitFor();
-  await a.locator('#friend-chat [type="button"]').click();
+  await b.locator("#guild-whisper-title").filter({hasText:/小波利🌱.*alice_hero/}).waitFor();
+  await b.getByRole("group",{name:"小波利🌱"}).getByText("跨場景測試").waitFor();
+  await a.getByRole("group",{name:"我",exact:true}).getByText("已送達").waitFor();
+  await a.getByRole("button",{name:"返回好友名單"}).click();
 
   await recipient.reload({waitUntil: "domcontentloaded"});
   await recipient.locator("#charselect:not(.hidden)").waitFor({timeout: 120000});

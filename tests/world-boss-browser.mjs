@@ -20,7 +20,9 @@ await mkdir(results, { recursive: true });
 // One full bar and the burrow bonus reach phase two without ending the hunt.
 // The service's clock can jump to the end of the event.
 let shift = Date.UTC(2026, 11, 11, 4, 5) - Date.now(), rewardRoll = .05;
-const boss = createWorldBoss({ times: "always", minutes: 60, firstPool: 1500, random: () => rewardRoll, now: () => Date.now() + shift });
+const contributions = [];
+const boss = createWorldBoss({ times: "always", minutes: 60, firstPool: 1500, random: () => rewardRoll, now: () => Date.now() + shift,
+  log(line) { if (line.startsWith('{"type":"world_boss_contribution"')) contributions.push(JSON.parse(line)); } });
 function jumpToNextHunt() {
   // Allow one full report at the maximum rate in the new event.
   shift = boss.view().event.endsAt - Date.now() + (300 + 2) * 1000;
@@ -334,7 +336,7 @@ try {
     // Wait for the answer with the shared pool, then for her brain to start phase two.
     const eggs = () => w.enemies.some(e => !e.dead && e.def.id === "ant_egg");
     for (let i = 0; i < 100 && !(document.querySelector("#wb-hud .wb-me")?.textContent.includes("#1") && maya.worldShare < .66 && eggs()); i++) { await new Promise(r => setTimeout(r, 50)); t.run(w, 41); }
-    return { burrowed, hud: document.querySelector("#wb-hud").textContent, share: maya.worldShare, eggs: w.enemies.filter(e => !e.dead && e.def.id === "ant_egg").length };
+    return { burrowed, maxHp: maya.maxHp, hud: document.querySelector("#wb-hud").textContent, share: maya.worldShare, eggs: w.enemies.filter(e => !e.dead && e.def.id === "ant_egg").length };
   });
   const after = boss.view();
   // Half a bar (500), the other half and the burrow bonus (700): about 1200 points,
@@ -408,6 +410,11 @@ try {
   if (!escaped.removed || escaped.dead || escaped.over !== "over" || escaped.ended !== "escaped" || escaped.title !== "討伐結束" || !escaped.result.includes("討伐時間結束"))
     throw Error("The queen did not leave when the event ran out: " + JSON.stringify(escaped));
   console.log("Escaped:", JSON.stringify(escaped));
+  const stats = contributions.find(row => row.eventId === after.event.id && row.name === "世界王測試");
+  assert.equal(stats.result, "escaped");
+  assert.ok(stats.rawDamage >= fight.maxHp - 1);
+  assert.ok(Math.abs(stats.rawPoints - stats.rawDamage / fight.maxHp * 1000 - 200) < .01);
+  assert.ok(stats.clippedReports >= 1 && stats.clippedPoints > 599);
 
   // A new event: everyone else finishes the pool. Their happenings show in the
   // battle's feed, her floor goes and she can be killed.

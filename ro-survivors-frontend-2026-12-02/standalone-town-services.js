@@ -14,10 +14,12 @@ export const TOWN_GATE_DX = -4.5;
 // the guard house and the trees beside the gate, leaving the gate path open;
 // players arrive between them, as at the fountain. dir faces the path.
 // The special dungeon NPC stands against the wall behind the festival host.
-// Offset it to the east so the host's label clears its sprite.
+// Offset it to the east so the host's label clears its sprite. Santa (the Snow
+// Festival) stands to the host's right, as in the fountain plaza.
 export const TOWN_PLAZA_LAYOUT = Object.freeze({
   event: { x: 9, y: -23, dir: 0 },
   festival: { x: 7, y: -18, dir: 1 },
+  xmas: { x: 12, y: -18, dir: 1 },
   chronicle: { x: -4, y: -15, dir: 7 },
   captain: { x: 4, y: -15, dir: 0 },
   petkeeper: { x: -9, y: -14, dir: 7 },

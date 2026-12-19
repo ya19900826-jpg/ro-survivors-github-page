@@ -18,7 +18,7 @@
     "test:browser": "node tests/standalone-browser.mjs",
     "test:phone": "node tests/phone-ui-browser.mjs",
     "test:presets": "node tests/standalone-presets-browser.mjs",
-    "test:saves": "node --test tests/save-transfer.test.mjs && node tests/save-transfer-browser.mjs",
+    "test:saves": "node --test tests/save-transfer.test.mjs tests/save-slots.test.mjs tests/cloud-save-sync.test.mjs && node tests/save-transfer-browser.mjs && node tests/cloud-save-browser.mjs",
     "test:inventory": "node tests/inventory-browser.mjs && node tests/inventory-skills-browser.mjs",
     "test:gameover-loot": "node tests/gameover-loot-browser.mjs",
     "test:battle-controls": "node --test tests/battle-controls.test.mjs && node tests/battle-controls-browser.mjs",
@@ -48,6 +48,7 @@
     "test:world-boss": "node --test tests/standalone-world-boss.test.mjs && node tests/world-boss-browser.mjs && node tests/world-boss-party-browser.mjs",
     "test:captain": "node --test tests/standalone-town-captain.test.mjs && node tests/standalone-captain-browser.mjs",
     "test:party:snake": "node tests/standalone-party-snake-browser.mjs",
+    "test:party:garm": "node tests/standalone-party-garm-browser.mjs",
     "test:party:castle": "node tests/standalone-party-castle-story-browser.mjs",
     "test:party:labyrinth": "node tests/standalone-party-labyrinth-browser.mjs",
     "test:party:expeditions": "node tests/standalone-party-expeditions-browser.mjs",
@@ -64,7 +65,9 @@
     "test:pvp:quick": "node --test tests/standalone-pvp-quick.test.mjs && node tests/standalone-pvp-character-browser.mjs --quick --premade",
     "test:pvp:quick:1v1": "node --test tests/standalone-pvp-quick.test.mjs && node tests/standalone-pvp-character-browser.mjs --quick --duel",
     "test:pvp:challenge": "node --test tests/standalone-town-pvp.test.mjs && node tests/standalone-pvp-challenge-browser.mjs",
-    "test:pvp:challenge:1v1": "node tests/standalone-pvp-challenge-browser.mjs --duel"
+    "test:pvp:challenge:1v1": "node tests/standalone-pvp-challenge-browser.mjs --duel",
+    "test:xmas": "node --test tests/standalone-xmas-assets.test.mjs && node tests/standalone-xmas-browser.mjs",
+    "test:xmas:party": "node tests/standalone-xmas-party-browser.mjs"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",

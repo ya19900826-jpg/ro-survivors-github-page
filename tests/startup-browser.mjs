@@ -59,7 +59,8 @@ try {
     assert.ok(!paths.includes("/standalone-town.js"));
     assert.ok(!paths.includes("/build/collision.wasm"), "no collision download on the title screen");
     assert.ok(metrics.decodedBytes <= 9_000_000, "decoded title byte budget exceeded");
-    assert.ok(metrics.requests <= 125, "title request budget exceeded");
+    // 126: the Snow Festival module (standalone-xmas.js) registers its stage at startup.
+    assert.ok(metrics.requests <= 126, "title request budget exceeded");
     // Worker responses can appear as already decompressed in Resource Timing.
     if (serviceWorkers === "block") assert.ok(metrics.bytes <= 4_000_000, "compressed title byte budget exceeded");
     console.log(metrics);

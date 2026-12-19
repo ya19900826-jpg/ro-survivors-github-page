@@ -1,4 +1,5 @@
 import {bossWindow,initialBossRules,manualBoss,validBossRules} from "./world-boss-settings.mjs";
+import { logContributions, mergeContributions, recordContribution } from "./world-boss-contributions.mjs";
 import { readFileSync, writeFileSync, renameSync } from "node:fs";
 import {
   WORLD_BOSS_FIRST_POOL, WORLD_BOSS_POOL_SCALE, WORLD_BOSS_REPORT_SECS, WORLD_BOSS_DEFAULT_TIMES,
@@ -97,14 +98,18 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
     for(const job of ctl.queue)if(job.mode==="next" && job.after===event.id)job.due=event.endsAt;
     // Freeze the final standings and the one counting run per player before
     // notifying listeners. These records are private to the event snapshot.
-    if (result === "defeated") event.rankWinners = ranking().slice(0, WORLD_BOSS_RANK_LIMIT)
+    const ranked = ranking();
+    if (result === "defeated") event.rankWinners = ranked.slice(0, WORLD_BOSS_RANK_LIMIT)
       .map(({ key, active }, index) => ({ key, run: active, rank: index + 1 }));
     say(result, at, player, event.lastHit ? { reward: event.lastHit.reward } : {});
-    const players = [...event.players.values()].filter(player => player.points > 0).length;
+    const players = ranked.length;
     ctl.adaptive = nextWorldBossPool(event.max, { result, minutes: (at - event.startsAt) / 6e4, share: worldBossShare(event.left, event.max), players });
     pool=ctl.rules.auto?ctl.adaptive:ctl.rules.hp;
     dirty = true;
     log(`world boss ${event.id} ${result} left=${Math.round(event.left)}/${event.max} players=${event.players.size} next=${pool}`);
+    // A failed diagnostic write must never invalidate a victory or its receipt.
+    try { logContributions(event, ranked, file, log); }
+    catch (error) { log(`world boss ${event.id} contribution log failed: ${error.message}`); }
   }
 
   const active = () => !!event && !event.result;
@@ -303,7 +308,7 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
   // go up, so a retried report is acknowledged without being counted twice.
   // burrows: how many times the queen burrowed since the last report; it only
   // feeds the event's feed, and needs at least the burrow bonus in accepted points.
-  function report({ key, name, job, run: runId, seq, points, burrows = 0, eventId }, at = now()) {
+  function report({ key, name, job, run: runId, seq, points, rawDamage, burrows = 0, eventId }, at = now()) {
     tick(at);
     if (!event || at < event.startsAt || (eventId && event.id !== eventId))
       return { accepted: 0, pooled: 0, reason: "closed" };
@@ -349,6 +354,7 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
     const pooled = Math.min(accepted, event.left);
     const phase = worldBossPhase(worldBossShare(event.left, event.max));
     run.points += accepted; player.points += accepted; player.pooled += pooled; event.left -= pooled;
+    recordContribution(player, { points, rawDamage, limit, accepted, pooled });
     const burrowed = accepted >= WORLD_BOSS_BURROW_BONUS ? burrows : 0;
     if (burrowed > 0) say("burrow", at, player, { count: burrowed });
     if (event.left <= 1e-6) {
@@ -406,6 +412,7 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
       if (!into) event.players.set(toKey, { ...from, key: toKey, ids: [toKey, ...from.ids] });
       else {
         into.points += from.points; into.pooled += from.pooled; into.firstAt = Math.min(into.firstAt, from.firstAt);
+        mergeContributions(into, from);
         into.ids = [...new Set([...into.ids, ...from.ids])];
         into.lastReportAt = Math.max(into.lastReportAt, from.lastReportAt);
         for (const [id, run] of from.runs) into.runs.set(id, run);

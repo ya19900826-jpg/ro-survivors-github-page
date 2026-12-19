@@ -368,7 +368,7 @@ export async function mountSouthGateTown({ lobby, area, three, camera, tileSize,
   const stop = () => { lobby.keys.clear(); lobby.movePath = null; velocity = { x: 0, y: 0 }; motionGate.reset(); };
   const visibility = () => { if (document.hidden) { stop(); lobby.sendPosition(0.016); } else network?.resync(); };
   const escape = event => {
-    if (event.key !== "Escape" || event.target?.closest?.("#lobby-chat, #game-guild, #guild-war, #cloud-save") || document.querySelector(".overlay:not(.hidden)")) return;
+    if (event.key !== "Escape" || event.target?.closest?.("#lobby-chat, #game-friends, #game-guild, #guild-war, #cloud-save") || document.querySelector(".overlay:not(.hidden)")) return;
     event.preventDefault(); event.stopImmediatePropagation();
     chatUI.input.blur(); stop();
   };

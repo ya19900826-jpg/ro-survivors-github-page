@@ -64,7 +64,7 @@ export function createNativeTownChat({ lobby, createChat, getNetwork, name, guil
     const guildTab = chat.tabs.querySelector(".guild");
     if (guildTab) {
       guildTab.id = "town-guild-chat";
-      guildTab.title = "僅限公會成員，保留入會後最近 50 則訊息（Alt + Enter）";
+      guildTab.title = "僅限公會成員，保留入會後最近 100 則訊息（Alt + Enter）";
     }
     const partyTab = chat.tabs.querySelector(".party");
     if (partyTab) {

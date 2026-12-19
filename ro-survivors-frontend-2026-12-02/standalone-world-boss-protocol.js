@@ -136,6 +136,9 @@ export function validWorldBossRequest(value) {
   if (value.run === undefined) return request;
   if (!RUN.test(value.run) || !Number.isSafeInteger(value.seq) || value.seq < 1 || value.seq > 1e6) return null;
   if (typeof value.points !== "number" || !Number.isFinite(value.points) || value.points < 0 || value.points > 1e6) return null;
+  // Optional diagnostics from newer clients must never affect scoring.
+  if (Number.isFinite(value.rawDamage) && value.rawDamage >= 0 && value.rawDamage <= Number.MAX_SAFE_INTEGER)
+    request.rawDamage = value.rawDamage;
   if (!request.name) return null;
   if (value.eventId !== undefined) {
     if (typeof value.eventId !== "string" || !/^T?\d{12}$/.test(value.eventId)) return null;

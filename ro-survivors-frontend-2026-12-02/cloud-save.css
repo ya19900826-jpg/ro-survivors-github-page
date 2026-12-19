@@ -110,6 +110,34 @@
   margin: 0;
 }
 
+.cloud-transfer-save h3 {
+  margin: 0 0 4px;
+  color: var(--ro-blue-3);
+  font: inherit;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.cloud-transfer-save ul {
+  margin: 0;
+  padding-inline-start: 1.4em;
+}
+
+.cloud-transfer-save + .cloud-transfer-save {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--ro-border);
+}
+
+#cloud-save .cloud-transfer-warning {
+  margin: 16px 0 0;
+  padding: 10px 12px;
+  color: #77391c;
+  background: #fff4df;
+  border-left: 3px solid #c57c2d;
+  line-height: 1.5;
+}
+
 .cloud-domain-hint:not([hidden]) {
   display: flex;
   flex-wrap: wrap;
@@ -365,7 +393,7 @@ body:not(.ro-game-friends-enabled) #town-friends {
   flex: none;
 }
 
-#game-friends form:not([hidden]) {
+#game-friends .ro-body form:not([hidden]) {
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
 }
@@ -488,21 +516,6 @@ body:not(.ro-game-friends-enabled) #town-friends {
   width: 44px;
   font-size: 22px;
   color: var(--ro-muted);
-}
-
-#game-friends #friend-chat:not([hidden]) {
-  grid-template-columns: minmax(0,1fr) auto auto;
-  gap: 6px;
-  padding: 8px;
-  border-radius: 8px;
-  background: var(--ro-panel-2);
-}
-
-#friend-chat [role="log"] {
-  grid-column: 1/-1;
-  max-height: min(20dvh,140px);
-  overflow: auto;
-  font-size: var(--fs-sm);
 }
 
 #friend-notice:not([hidden]) {

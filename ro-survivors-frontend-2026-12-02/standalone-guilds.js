@@ -98,22 +98,12 @@ export function guildCommand(text) {
   return match ? match[1] ?? "" : null;
 }
 
-export function installGuilds({getClient, getPublicClient, getOwner, ready, openAccount, sendWhisper, game}) {
+export function installGuilds({getClient, getPublicClient, getOwner, whispers, ready, openAccount, sendWhisper, game}) {
   const dialog = document.getElementById("game-guild");
   const content = dialog.querySelector("#guild-content");
   const nav = dialog.querySelector("#guild-tabs");
   const status = dialog.querySelector("#guild-status");
   const refresh = dialog.querySelector("#guild-refresh");
-  const whisper = dialog.querySelector("#guild-whisper");
-  const draft = whisper.querySelector("input");
-  const log = whisper.querySelector('[role="log"]');
-  const back = whisper.querySelector("#guild-whisper-back");
-  const latest = whisper.querySelector("#guild-whisper-latest");
-  const send = whisper.querySelector('[type="submit"]');
-  const clock = new Intl.DateTimeFormat("zh-TW",{hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
-  const day = new Intl.DateTimeFormat("zh-TW",{month:"long",day:"numeric",weekday:"short"});
-  const threads = new Map(), unseen = new Map();
-  let talking, rosterScroll, composing = false;
   let war, openingWar=false;
   let data, town, version = 0, reading = 0, writing = false, pending = false;
   let tab = "info", proposed = "", unread = false, timer;
@@ -161,243 +151,29 @@ export function installGuilds({getClient, getPublicClient, getOwner, ready, open
     status.textContent = text;
     status.toggleAttribute("data-error", error);
   }
-  function indicators() {
-    const attention = unseen.size > 0 || !!data?.requests.some(r => r.application === !!guild());
-    for (const node of document.querySelectorAll("[data-open-guild]")) node.toggleAttribute("data-unread", attention);
-    nav.querySelector('[data-page="members"]')?.toggleAttribute("data-unread", attention);
-    const otherUnread = [...unseen.keys()].some(id=>id!==talking);
-    back.toggleAttribute("data-unread",otherUnread);
-    back.setAttribute("aria-label",otherUnread ? "返回成員名單，有未讀密語" : "返回成員名單");
-    for (const node of content.querySelectorAll("[data-whisper]")) {
-      const count = unseen.get(node.dataset.whisper);
-      if (count) node.dataset.unread = count;
-      else delete node.dataset.unread;
-      node.classList.toggle("primary",!!count);
-    }
-  }
-
-  function threadFor(id) {
-    if (!threads.has(id)) threads.set(id,{lines:[],draft:"",sending:false,failed:false});
-    return threads.get(id);
-  }
-  function closeWhisper() {
-    if (!talking) return;
-    talking = undefined;
-    composing = false;
-    draft.value = "";
-    log.replaceChildren();
-    const title = whisper.querySelector("#guild-whisper-title");
-    title.removeAttribute("title");
-    title.querySelector("bdi").textContent = title.querySelector("small").textContent = "";
-    whisper.querySelector(".whisper-presence").textContent = "";
-    latest.hidden = true;
-    whisper.hidden = true;
-    dialog.classList.remove("in-whisper");
-    dialog.setAttribute("aria-labelledby","guild-title");
-    content.scrollTop = rosterScroll;
-  }
-  function clearWhispers() {
-    closeWhisper();
-    threads.clear();
-    unseen.clear();
-  }
+  const chat=whispers.register({
+    dialog,content,refresh:()=>load(true),
+    send:(member,value,messageId)=>sendWhisper(guild().member_id,member,value,messageId),
+    badge() {
+      const attention=chat.unread() || !!data?.requests.some(r=>r.application===!!guild());
+      for (const node of document.querySelectorAll("[data-open-guild]")) node.toggleAttribute("data-unread",attention);
+      nav.querySelector('[data-page="members"]')?.toggleAttribute("data-unread",attention);
+    },
+  });
+  const indicators=chat.update;
   function findMember(id) {
     return guild()?.members.find(m => m.member_id===id);
   }
-  function updateSend() {
-    send.disabled = draft.disabled || draft.readOnly || !draft.value.trim();
-  }
-  function updateWhisper() {
-    if (!talking) return;
-    const member = findMember(talking);
-    if (!member || !dialog.open || tab!=="members") return closeWhisper();
-    const thread = threads.get(talking);
-    const title = whisper.querySelector("#guild-whisper-title");
-    title.querySelector("bdi").textContent = member.display_name || member.handle;
-    title.querySelector("small").textContent = member.display_name ? "ID · "+member.handle : "";
-    title.title = member.display_name ? member.display_name+" ("+member.handle+")" : member.handle;
-    const presence = whisper.querySelector(".whisper-presence");
-    presence.classList.toggle("on",member.online);
-    presence.textContent = member.online
-      ? ["在線",member.presence?.name,places[member.presence?.place]].filter(Boolean).join(" · ")
-      : "離線";
-    draft.disabled = !member.presence;
-    draft.readOnly = thread.sending;
-    draft.placeholder = member.presence ? "輸入密語" : member.online ? "暫時無法密語" : "對方已離線";
-    updateSend();
-  }
-  function appendLine(line,previous) {
-    if (previous?.at.toDateString()!==line.at.toDateString()) {
-      log.append(el("div",day.format(line.at),"whisper-day"));
-    }
-    const item = el("div",null,line.mine ? "whisper-line mine" : "whisper-line");
-    item.setAttribute("role","group");
-    item.setAttribute("aria-label",line.mine ? "我" : line.sender);
-    const bubble = el("div",line.text,"whisper-bubble");
-    bubble.dir = "auto";
-    const stamp = el("time",clock.format(line.at));
-    stamp.dateTime = line.at.toISOString();
-    if (line.mine) {
-      const delivery = el("span",line.pending ? "傳送中" : "已送達");
-      delivery.toggleAttribute("data-pending",line.pending);
-      stamp.prepend(delivery);
-    }
-    item.append(bubble,stamp);
-    log.append(item);
-  }
-  function atBottom() {
-    return log.scrollHeight - log.scrollTop - log.clientHeight < 24;
-  }
-  function readLatest() {
-    if (document.hidden) return;
-    latest.hidden = true;
-    if (unseen.delete(talking)) indicators();
-  }
-  function scrollLatest() {
-    readLatest();
-    log.scrollTop = log.scrollHeight;
-  }
-  function showThread(thread) {
-    log.replaceChildren();
-    thread.lines.forEach((line,i)=>appendLine(line,thread.lines[i-1]));
-  }
-  log.onscroll = () => { if (talking && atBottom()) readLatest(); };
-  document.addEventListener("visibilitychange",()=>{
-    if (talking && dialog.open && atBottom()) readLatest();
-  });
-  latest.onclick = () => { scrollLatest(); log.focus({preventScroll:true}); };
-
-  function fitWhisper() {
-    const view = window.visualViewport;
-    if (!view || !talking) return;
-    const follow = atBottom();
-    dialog.style.setProperty("--view-height",view.height+"px");
-    dialog.style.setProperty("--view-top",view.offsetTop+"px");
-    if (follow) scrollLatest();
-  }
-  window.visualViewport?.addEventListener("resize",fitWhisper);
-  window.visualViewport?.addEventListener("scroll",fitWhisper);
-  function startWhisper(id) {
-    if (!findMember(id)) return;
-    const thread = threadFor(id);
-    rosterScroll = content.scrollTop;
-    talking = id;
-    dialog.classList.add("in-whisper");
-    dialog.setAttribute("aria-labelledby","guild-whisper-title");
-    whisper.hidden = false;
-    draft.value = thread.sending ? "" : thread.draft;
-    message(thread.failed ? "尚未確認送達，請稍後再試。" : "",thread.failed);
-    updateWhisper();
-    fitWhisper();
-    showThread(thread);
-    scrollLatest();
-    indicators();
-    (draft.disabled ? back : draft).focus({preventScroll:true});
-  }
-  function trimThread(id,thread) {
-    // A pending bubble must not evict a delivered message if the send fails.
-    const {lines} = thread;
-    if (lines.length <= (thread.sending ? 41 : 40)) return;
-    const dropped = lines.shift();
-    if (talking===id && dialog.open) {
-      log.querySelector(".whisper-line").remove();
-      if (dropped.at.toDateString()!==lines[0].at.toDateString()) log.firstElementChild.remove();
-    }
-  }
-  function addWhisper(member,text,mine=false) {
-    const id = member.member_id, thread = threadFor(id), {lines} = thread;
-    const line = {mine,text,at:new Date(),sender:member.display_name || member.handle,pending:mine};
-    const active = talking===id && dialog.open;
-    const follow = active && (mine || atBottom());
-    lines.push(line);
-    if (active) appendLine(line,lines.at(-2));
-    trimThread(id,thread);
-    if (follow) scrollLatest();
-    if (!mine && (!follow || document.hidden)) {
-      const count = (unseen.get(id) ?? 0)+1;
-      unseen.set(id,count);
-      if (active && !follow) {
-        latest.querySelector("span").textContent = count+" 則新訊息";
-        latest.hidden = false;
-      }
-    }
-    indicators();
-    return line;
-  }
-  async function receiveWhisper(peer,text) {
+  async function receiveWhisper(peer,text,messageId) {
     if (!peer || !ready()) return;
     const started=version;
     if (guild()?.member_id!==peer.self || !findMember(peer.member)?.presence) await load();
     if (started!==version || !ready() || guild()?.member_id!==peer.self) return;
     const member=findMember(peer.member);
-    if (member) addWhisper(member,text);
+    if (member) chat.receive(member,text,messageId);
   }
-  function returnToMembers() {
-    const trigger=content.querySelector('[data-whisper="'+talking+'"]');
-    closeWhisper();
-    message();
-    indicators();
-    trigger?.focus({preventScroll:true});
-  }
-  back.onclick=returnToMembers;
-  whisper.querySelector("#guild-whisper-close").onclick=()=>dialog.close();
-  dialog.addEventListener("cancel",event=>{
-    if (!talking) return;
-    event.preventDefault();
-    returnToMembers();
-  });
-  draft.addEventListener("compositionstart",()=>{composing=true;});
-  draft.addEventListener("compositionend",()=>{composing=false;});
-  draft.oninput=()=>{
-    const thread = threads.get(talking);
-    if (!thread) return;
-    thread.draft = draft.value;
-    if (thread.failed) { thread.failed=false; message(); }
-    updateSend();
-  };
-  whisper.onsubmit=async event=>{
-    event.preventDefault();
-    const id=talking, thread=threads.get(id), member=findMember(id);
-    const value=draft.value.trim(), self=guild()?.member_id;
-    if (!value || composing || !member?.presence || !thread || thread.sending || !ready()) return;
-    thread.sending=true;
-    thread.failed=false;
-    draft.value="";
-    message();
-    updateWhisper();
-    // Place the outgoing bubble before a fast reply, even when its receipt is delayed.
-    const line=addWhisper(member,value,true);
-    let ok=false;
-    try { ok=await sendWhisper(self,member,value); } catch { /* Keep the draft for retry. */ }
-    // The acknowledgement can arrive after switching contacts or losing membership.
-    if (threads.get(id)!==thread || guild()?.member_id!==self) return;
-    thread.sending=false;
-    thread.failed=!ok;
-    line.pending=false;
-    if (ok) {
-      thread.draft="";
-      trimThread(id,thread);
-      if (talking===id) {
-        const delivery=log.querySelector("[data-pending]");
-        if (delivery) { delivery.textContent="已送達"; delivery.removeAttribute("data-pending"); }
-      }
-    } else {
-      thread.lines=thread.lines.filter(entry=>entry!==line);
-      void load();
-    }
-    if (talking!==id) return;
-    if (!ok) {
-      const follow=atBottom();
-      draft.value=thread.draft;
-      message("尚未確認送達，請稍後再試。",true);
-      showThread(thread);
-      if (follow) scrollLatest();
-    }
-    updateWhisper();
-    if (document.activeElement===dialog || document.activeElement===document.body) draft.focus({preventScroll:true});
-  };
   function reset({keepTownBadge = false} = {}) {
-    clearWhispers();
+    chat.sync([]);
     const visible = keepTownBadge && town && getOwner() && badge();
     idleBadge = visible ? {owner:getOwner(), value:visible} : undefined;
     war?.close();
@@ -441,15 +217,12 @@ export function installGuilds({getClient, getPublicClient, getOwner, ready, open
       const changed = JSON.stringify(data) !== JSON.stringify(next);
       if (switched) {
         war?.close();
-        clearWhispers();
+        chat.sync([]);
         tab = "info";
         unread = false;
       }
       data = next;
-      for (const id of threads.keys()) {
-        if (!findMember(id)) { threads.delete(id); unseen.delete(id); }
-      }
-      updateWhisper();
+      chat.sync(guild()?.members.filter(member=>member.member_id!==guild().member_id) ?? []);
       // A confirmed snapshot, including no membership, supersedes the badge.
       idleBadge = undefined;
       if (town) {
@@ -806,10 +579,11 @@ export function installGuilds({getClient, getPublicClient, getOwner, ready, open
         ? ["在線",live?.name,places[live?.place],!live?.name && member.last_character && last]
         : ["離線","last_character" in member && last];
       line.append(el("small",state.filter(Boolean).join(" · "),"fr-where"));
-      if ("presence" in member || threads.has(target)) {
-        const talk=button(!live && threads.has(target) ? "查看密語" : "密語",()=>startWhisper(target));
-        talk.dataset.whisper=target;
-        talk.disabled=!live && !threads.has(target);
+      const hasHistory=chat.has(member);
+      if ("presence" in member || hasHistory) {
+        const talk=button(!live && hasHistory ? "查看密語" : "密語",()=>chat.open(member));
+        talk.dataset.whisper=chat.id(member);
+        talk.disabled=!live && !hasHistory;
         if (talk.disabled) talk.title=member.online?"對方尚未連上密語服務":"對方已離線";
         line.append(talk);
       }
@@ -881,7 +655,7 @@ export function installGuilds({getClient, getPublicClient, getOwner, ready, open
     else if (!guild()) renderEntry();
     else {
       for (const [key,text] of Object.entries(tabs)) {
-        const pick = button(text,()=>{if (key!=="members") closeWhisper();tab=key;message();render();},key===tab);
+        const pick = button(text,()=>{if (key!=="members") chat.close();tab=key;message();render();},key===tab);
         pick.dataset.page=key;
         pick.setAttribute("aria-pressed",String(key===tab));
         nav.append(pick);
@@ -895,7 +669,7 @@ export function installGuilds({getClient, getPublicClient, getOwner, ready, open
     town?.stop();
     document.getElementById("game-friends").close();
     proposed = name;
-    tab = unseen.size ? "members" : "info";
+    tab = chat.unread() ? "members" : "info";
     message();
     dialog.showModal();
     render();
@@ -909,7 +683,7 @@ export function installGuilds({getClient, getPublicClient, getOwner, ready, open
   });
   dialog.addEventListener("close",()=>{
     if (dialog.open) return;
-    closeWhisper();
+    chat.close();
     if(!war?.inBattle)war?.close();
     watch();
     nav.replaceChildren();

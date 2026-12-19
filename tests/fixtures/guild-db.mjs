@@ -27,7 +27,7 @@ export function guildDatabase(accounts,channels,reviewer,warAdmin) {
     ctl("-o","-k "+folder+" -h ''","-l",folder+"/pg.log","start");
     started=true;
     pg("", "-f","tests/fixtures/guild-auth.sql");
-    for(const name of ["cloud-save","player-profiles","friends","cloud-save-protection","cloud-handoff","game-security","town-friends","friend-presence","guilds","guild-war","guild-emblems","guild-emblems-webp","guild-emblem-admin","guild-war-admin","guild-levels","guild-members","guild-war-merit"]) {
+    for(const name of ["cloud-save","player-profiles","friends","cloud-save-protection","cloud-handoff","game-security","town-friends","friend-presence","guilds","guild-war","guild-emblems","guild-emblems-webp","guild-emblem-admin","guild-war-admin","guild-levels","guild-members","guild-war-merit","chat-history"]) {
       pg("","-f","server/"+name+".sql");
     }
     pg("","-f","tests/guilds.sql");
@@ -35,6 +35,7 @@ export function guildDatabase(accounts,channels,reviewer,warAdmin) {
     pg("","-f","tests/guild-war-admin.sql");
     pg("","-f","tests/guild-levels.sql");
     pg("","-f","tests/guild-members.sql");
+    pg("","-f","tests/chat-history.sql");
     for(const a of accounts) {
       sessions.set(a,{sub:a.id,session_id:randomUUID()});
       pg("insert into auth.users(id) values (:'id');","-v","id="+a.id);
@@ -46,6 +47,10 @@ export function guildDatabase(accounts,channels,reviewer,warAdmin) {
   const calls = {
     ro_cloud_claim:"ro_cloud_claim((j->>'p_device')::uuid)",
     ro_friend_presence:"ro_friend_presence((j->>'p_lease')::uuid,(j->>'p_peer')::uuid,j->>'p_key',j->>'p_place',j->>'p_name',nullif(j->'p_look','null'::jsonb))",
+    ro_friend_snapshot:"ro_friend_snapshot()",
+    ro_friend_packet:"ro_friend_packet((j->>'p_lease')::uuid,(j->>'p_request')::uuid,j->'p_packet')",
+    ro_whisper_history:"ro_whisper_history((j->>'p_lease')::uuid,(j->>'p_thread')::uuid)",
+    ro_whisper_send:"ro_whisper_send((j->>'p_lease')::uuid,(j->>'p_request')::uuid,(j->>'p_sender')::uuid,(j->>'p_target')::uuid,j->'p_packet',j->>'p_body')",
     ro_guild_whisper:"ro_guild_whisper((j->>'p_lease')::uuid,(j->>'p_sender')::uuid,(j->>'p_target')::uuid,j->'p_packet')",
     ro_town_friend:"ro_town_friend((j->>'p_peer')::uuid,(j->>'p_contact')::uuid,false)",
     ro_town_contact:"ro_town_contact((j->>'p_peer')::uuid, coalesce((j->>'p_leave')::boolean,false))",
@@ -62,12 +67,13 @@ export function guildDatabase(accounts,channels,reviewer,warAdmin) {
     assert.ok(Object.hasOwn(calls,name));
     const json = pg("set role authenticated;set request.jwt.claims=:'claims';select coalesce(to_jsonb("+calls[name]+"),'null') from (select :'args'::jsonb j) x;",
       "-v","claims="+JSON.stringify(sessions.get(account)),"-v","args="+JSON.stringify(args??{}));
-    if(name==="ro_guild_whisper") {
-      const rows=pg("delete from realtime.messages where event='friend' and payload->>'kind'='guild_whisper' returning to_jsonb(messages);");
+    if(name==="ro_guild_whisper" || name==="ro_whisper_send" || name==="ro_friend_packet") {
+      const rows=pg("delete from realtime.messages where event='friend' and payload->>'kind' in ('guild_whisper','packet') returning to_jsonb(messages);");
       for(const line of rows.split("\n").filter(Boolean)) {
         const notice=JSON.parse(line);
         assert.equal(notice.private,true);
         assert.ok(!line.includes("同會密語"));
+        if (args.p_body) assert.ok(!line.includes(args.p_body));
         channels.get(notice.topic.slice("ro-play:".length))?.("broadcast",{type:"broadcast",event:"friend",payload:notice.payload});
       }
     }
@@ -135,5 +141,13 @@ export function guildDatabase(accounts,channels,reviewer,warAdmin) {
     const {guild}=rpc("ro_guild_snapshot",account).guild.war_merit;
     reportProgress({guild,start:0,captures,kills,settled:true});
   }
-  return {rpc,close,raceLastSeat,setHandle,setOffline,redeem,redeemAdmin,reportProgress,warProgress};
+  function befriend(a,b) {
+    pg("insert into public.ro_game_friendships(player_a,player_b,requested_by,accepted_at) values(least(:'a'::uuid,:'b'::uuid),greatest(:'a'::uuid,:'b'::uuid),:'a',now())",
+      "-v","a="+a.id,"-v","b="+b.id);
+  }
+  function fillGuild(account) {
+    pg("insert into ro_guard.guild_messages(guild_id,sender,body) select guild_id,:'handle','line-'||n from ro_guard.guild_members,generate_series(1,100) n where owner_id=:'id' order by n",
+      "-v","id="+account.id,"-v","handle="+account.handle);
+  }
+  return {rpc,close,raceLastSeat,setHandle,setOffline,befriend,fillGuild,redeem,redeemAdmin,reportProgress,warProgress};
 }

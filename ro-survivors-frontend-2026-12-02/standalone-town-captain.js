@@ -1,4 +1,5 @@
 import {TOWN_PLAZA_LAYOUT,townPlazaPosition,soloLaunchBlock,requestSoloLaunch} from './standalone-town-services.js';
+import {QUICK_PARTY_PACE} from './standalone-town-quick-party.js';
 // A second entrance to existing expedition and party flows. The NPC is local
 // map scenery, never a Presence participant or a separate copy of the rules.
 // He stands in the south gate's plaza arcs beside the other service NPCs.
@@ -28,7 +29,8 @@ export function mountTownCaptain({lobby,area,getParty,onSolo,showDialog,optionsR
     const party=getParty();party?.hide();party?.editingCharacter();
     // 快速組隊 matches players here who chose the same map.
     const quick=onQuick&&!party?.room&&!getQuick()?.seeking;
-    showDialog('遠征隊長',`<div class="town-captain-menu"><p>選擇單人遠征，或與隊友組隊遠征。</p><p>單人遠征可選擇你已解鎖的關卡、劇情與難度。</p>${quick?'<p>快速組隊：選好地圖，自動和南門裡選了相同地圖的玩家組隊出發。難度固定為一般、細項為預設、速度 1x。</p>':''}</div>`,[
+    const quickHint=quick?`<p>快速組隊會自動配對在南門選擇相同地圖的玩家。難度固定為一般，細項採用預設值，戰鬥速度固定為 ${QUICK_PARTY_PACE}x。</p>`:'';
+    showDialog('遠征隊長',`<div class="town-captain-menu"><p>選擇單人遠征，或與隊友組隊遠征。</p><p>單人遠征可選擇你已解鎖的關卡、劇情與難度。</p>${quickHint}</div>`,[
       {label:'單人遠征',primary:!party?.room,disabled:!!party?.working,run:chooseSolo},
       {label:'組隊',primary:!!party?.room,disabled:!party||party.working,run:()=>party?.open()},
       ...quick?[{label:'快速組隊',disabled:!party||party.working,run:onQuick}]:[],

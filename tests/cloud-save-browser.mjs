@@ -1,9 +1,12 @@
+import {verifySaveSlots} from "./save-slot-steps.mjs";
 import assert from "node:assert/strict";
 import {spawn} from "node:child_process";
 import {randomUUID} from "node:crypto";
 import {existsSync} from "node:fs";
 import {readFile} from "node:fs/promises";
 import {chromium} from "playwright";
+import {accountSlot} from "../ro-survivors-frontend-2026-12-02/save-slots.js";
+import {progressDigest} from "../ro-survivors-frontend-2026-12-02/cloud-save-sync.js";
 
 const server = spawn("python3", ["serve_local.py", "--no-browser", "--port", "0"], {
   cwd: new URL("../", import.meta.url),
@@ -44,6 +47,8 @@ function character(id, name) {
 }
 
 const oldCharacter = character("old-device", "OriginalHero");
+const authKey = base => `ro-survivors.cloud-auth.v1:${new URL("cloud-test", base).href}:${new URL(base).pathname}`;
+const accountKey = (base, key) => accountSlot(authKey(base), owner) + key;
 
 async function startDevice(base, viewport, seed, enabled = true, protection = null) {
   const context = await browser.newContext({viewport, locale: "zh-TW", reducedMotion: "reduce", serviceWorkers: "block"});
@@ -64,13 +69,14 @@ async function startDevice(base, viewport, seed, enabled = true, protection = nu
     };
   });
   if (seed) {
-    await page.addInitScript(({charactersKey, seed}) => {
+    // This fixture represents existing local progress for the test account.
+    await page.addInitScript(({charactersKey, stashKey, seed}) => {
       if (!sessionStorage.getItem("seeded-cloud-save")) {
         localStorage.setItem(charactersKey, JSON.stringify([seed]));
-        localStorage.setItem("ro-survivors.account.v1", JSON.stringify({kafra: 125, inventory: []}));
+        localStorage.setItem(stashKey, JSON.stringify({kafra: 125, inventory: []}));
         sessionStorage.setItem("seeded-cloud-save", "yes");
       }
-    }, {charactersKey, seed});
+    }, {charactersKey: accountKey(base, charactersKey), stashKey: accountKey(base, "ro-survivors.account.v1"), seed});
   }
   await page.route("**/cloud-save-config.json", route => route.fulfill({json: enabled ? {
     supabaseUrl: new URL("cloud-test/", base).href,
@@ -227,14 +233,14 @@ async function verifyWarningBackup(base) {
   }};
   const source = await startDevice(base,{width:1280,height:900},oldCharacter,true,protection);
   const stash = {kafra:90000000,dust:-2.5,inventory:[],jewels:{"o.critDmg.2":3,"r.basic-mage.4":1}};
-  await source.evaluate(([key,value])=>localStorage.setItem(key,JSON.stringify(value)),[key,stash]);
+  await source.evaluate(([key,value])=>localStorage.setItem(key,JSON.stringify(value)),[accountKey(base,key),stash]);
   await passwordLogin(source,resetPassword);
   assert.equal(row.save.data[key].dust,stash.dust);
   assert.equal(row.save.data[key].kafra,stash.kafra);
   await source.context().close();
   const destination = await startDevice(base,{width:390,height:740},null,true,protection);
   await passwordLogin(destination,resetPassword);
-  const restored = await destination.evaluate(key=>JSON.parse(localStorage.getItem(key)),key);
+  const restored = await destination.evaluate(key=>JSON.parse(localStorage.getItem(key)),accountKey(base,key));
   assert.equal(restored.kafra,stash.kafra);
   assert.equal(restored.dust,stash.dust);
   assert.deepEqual(restored.jewels,stash.jewels);
@@ -408,7 +414,7 @@ async function verifyLoginOptions(base) {
     for (const name of ["開始遊玩", "南門組隊聊天", "雲端存檔", "登出"]) {
       assert.ok(await login.getByRole("button", {name, exact: true}).isVisible());
     }
-    await login.getByRole("button", {name: town ? "南門組隊聊天" : "開始遊玩"}).click();
+    await login.getByRole("button", {name: town ? "南門組隊聊天" : "開始遊玩"}).click({timeout: 4000});
     await page.locator("#charselect:not(.hidden)").waitFor();
     assert.equal(await page.locator("#btn-play").textContent() === "進入南門組隊聊天", town);
     assert.equal(await page.locator("#btn-town").isVisible(), !town);
@@ -444,6 +450,56 @@ async function verifyLoginOptions(base) {
   await page.context().close();
 }
 
+async function verifyLegacySlots(base) {
+  const lease = randomUUID();
+  const data = {[charactersKey]: [oldCharacter]};
+  const revision = randomUUID();
+  row = {revision, updated_at: new Date().toISOString(), save: {
+    format: "ro-survivors-save", version: 1, exportedAt: new Date().toISOString(), data,
+  }};
+  const page = await startDevice(base, {width: 390, height: 740}, null, true, {
+    rpc(name) {
+      if (name === "ro_cloud_release") return true;
+      assert.equal(name, "ro_cloud_claim", "ambiguous pre-upgrade edits require confirmation");
+      return {lease_id: lease, head: {revision, updated_at: row.updated_at}};
+    },
+  });
+  const prior = {owner, revision, digest: await progressDigest(data)};
+  await page.evaluate(({key, baseKey, hero, prior}) => {
+    // Return the fixture to the pre-slot storage layout before loading the new client.
+    localStorage.removeItem("ro-survivors.slot.v1:legacy");
+    localStorage.setItem(baseKey, JSON.stringify(prior));
+    localStorage.setItem(key, JSON.stringify([hero]));
+  }, {key: charactersKey, baseKey: authKey(base) + ":progress", hero: {...oldCharacter, name: "NotUploaded"}, prior});
+  await page.reload({waitUntil: "domcontentloaded"});
+  await page.locator("#sp-guest-tab").click();
+  await page.locator("#sp-play.ready").click({timeout: 60000});
+  await page.locator("#charselect:not(.hidden)").waitFor();
+  assert.equal(await storedName(page), undefined);
+  const originalBackup = () => page.evaluate(async () => {
+    const {saveHistory} = await import("./save-history.js");
+    const before = (await saveHistory()).find(entry => entry.reason === "upgrade");
+    return before && JSON.parse(before.content)["ro-survivors.characters.v1"][0].name;
+  });
+  assert.equal(await originalBackup(), undefined);
+  await page.locator("#pb-exit").click();
+  await page.locator("#sp-login-tab").click();
+  const panel = page.locator("#sp-login-panel");
+  await panel.locator('input[name="email"]').fill(email);
+  await panel.locator('input[name="password"]').fill(resetPassword);
+  await panel.locator('input[name="password"]').press("Enter");
+  await panel.getByText(conflict).waitFor({timeout: 8000});
+  assert.equal(await storedName(page), "NotUploaded");
+  assert.equal(await originalBackup(), "NotUploaded");
+  assert.equal(row.save.data[charactersKey][0].name, oldCharacter.name);
+  await panel.getByRole("button", {name: "登出"}).click();
+  await checkPasswordLogin(panel);
+  assert.equal(await storedName(page), undefined);
+  assert.equal(await originalBackup(), undefined);
+  assert.equal(await page.evaluate(key => JSON.parse(localStorage.getItem(key))[0].name, charactersKey), "NotUploaded");
+  await page.context().close();
+}
+
 async function verifyManualImport(base) {
   const lease = randomUUID();
   const writes = [];
@@ -468,6 +524,9 @@ async function verifyManualImport(base) {
   const dialog = await passwordLogin(page, resetPassword);
   await dialog.locator("#cloud-save-close").click();
   assert.ok(await page.locator("#charselect").isVisible());
+  // The selector may upgrade a legacy fixture on its first account load.
+  assert.ok(writes.length && writes.every(name => name === "ro_cloud_commit"));
+  writes.length = 0;
   const imported = structuredClone(row.save);
   imported.data[charactersKey] = Array.from({length: 8}, (_, slot) => ({
     ...character("hero-" + slot, "Hero" + slot), slot, level: 22, jobLevel: 30,
@@ -496,12 +555,12 @@ async function verifyManualImport(base) {
   await setName(page, "RevisedHero");
   await confirm();
   await dialog.getByText(/本機進度已變更/).waitFor();
-  assert.deepEqual(writes, ["ro_cloud_commit"]);
+  assert.deepEqual(writes, []);
   assert.equal(row.save.data[charactersKey].length, 1);
   await preview();
   await confirm();
   await dialog.getByText("已儲存雲端備份。").waitFor();
-  assert.deepEqual(writes, ["ro_cloud_commit", "ro_cloud_replace"]);
+  assert.deepEqual(writes, ["ro_cloud_replace"]);
   assert.equal(protection.history[0].save.data[charactersKey].length, 1);
   assert.equal(row.save.data[charactersKey].length, 8);
   assert.equal(row.save.data[charactersKey][0].name, "RevisedHero");
@@ -536,6 +595,8 @@ async function verifyLostSaveResponse(base) {
   const page = await startDevice(base, {width: 390, height: 740}, oldCharacter, true, protection);
   const panel = await passwordLogin(page, resetPassword);
   await panel.locator("#cloud-save-close").click();
+  assert.ok(writes.length && writes.every(name => name === oldCharacter.name));
+  writes.length = 0;
   const enterGame = async () => {
     await page.locator("#slots").getByText(await storedName(page), {exact: true}).first().click();
     await page.locator("#btn-play").click();
@@ -571,12 +632,12 @@ async function verifyLostSaveResponse(base) {
   await checkpoint("CheckpointTwo");
   await expectSynced();
   assert.equal(await storedName(page), "CheckpointTwo");
-  assert.deepEqual(writes, [oldCharacter.name, "CheckpointOne", "CheckpointTwo"]);
+  assert.deepEqual(writes, ["CheckpointOne", "CheckpointTwo"]);
 
   await dropResponse("Unchanged");
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
   await expectSynced();
-  assert.deepEqual(writes.slice(3), ["Unchanged"], "identical progress needs no second upload");
+  assert.deepEqual(writes.slice(2), ["Unchanged"], "identical progress needs no second upload");
 
   // Lose two consecutive responses, then reload before retrying the second.
   await dropResponse("CheckpointThree");
@@ -597,7 +658,7 @@ async function verifyLostSaveResponse(base) {
   await blocker.getByText(/本機和雲端進度不同。請回到首頁比對存檔/).waitFor({timeout: 8000});
   assert.equal(await storedName(page), "LocalOnly");
   assert.equal(row.save.data[charactersKey][0].name, "OtherDevice");
-  assert.deepEqual(writes.slice(4), ["CheckpointThree", "BeforeReload", "AfterReload", "CheckpointFour"]);
+  assert.deepEqual(writes.slice(3), ["CheckpointThree", "BeforeReload", "AfterReload", "CheckpointFour"]);
   await page.context().close();
 }
 
@@ -941,15 +1002,19 @@ const conflict = /本機和雲端進度不同|Local and cloud progress differ|La
 const fetchBackup = /還原雲端備份|Restore backup|Restaurar respaldo/;
 
 function setName(page, name) {
-  return page.evaluate(({charactersKey, name}) => {
+  return page.evaluate(async ({key, name}) => {
+    const charactersKey = (await import("./save-slots.js")).saveKey(key);
     const characters = JSON.parse(localStorage.getItem(charactersKey));
     characters[0].name = name;
     localStorage.setItem(charactersKey, JSON.stringify(characters));
-  }, {charactersKey, name});
+  }, {key: charactersKey, name});
 }
 
 function storedName(page) {
-  return page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? "[]")[0]?.name, charactersKey);
+  return page.evaluate(async key => {
+    const {saveKey} = await import("./save-slots.js");
+    return JSON.parse(localStorage.getItem(saveKey(key)) ?? "[]")[0]?.name;
+  }, charactersKey);
 }
 
 try {
@@ -968,6 +1033,8 @@ try {
     ...(existsSync(chrome) ? {executablePath: chrome} : {}),
     args: ["--enable-unsafe-swiftshader"],
   });
+  console.log("Separating guest, multiple accounts and histories, including explicit guest transfer");
+  await verifySaveSlots({base,startDevice,authKey,character,storedName});
   console.log("Checking guest mode with cloud saves disabled");
   const guest = await startDevice(base, {width: 1280, height: 900}, null, false);
   assert.equal(await guest.locator("#sp-cloud").isHidden(), true);
@@ -1152,7 +1219,7 @@ try {
   await latest;
   await destination.reload({waitUntil: "domcontentloaded"});
   await destination.waitForFunction(key => JSON.parse(localStorage.getItem(key) ?? "[]")[0]?.name === "LatestHero",
-    charactersKey, {timeout: 25000});
+    accountKey(base, charactersKey), {timeout: 25000});
   await destination.locator("#charselect:not(.hidden)").waitFor({timeout: 120000});
   await destination.locator("#slots").getByText(/LatestHero/).waitFor();
   const profileName = destination.locator("#pb-name");
@@ -1164,7 +1231,7 @@ try {
   await restore.getByRole("button", {name: /登出|Sign out|Cerrar sesión/}).click();
   await restore.locator('input[type="email"]').waitFor();
   assert.equal(await profileName.textContent(), "訪客");
-  assert.equal(await storedName(destination), "LatestHero");
+  assert.equal(await storedName(destination), undefined);
 
   console.log("Checking recovery without signing into the game or accessing cloud saves");
   const recoveryRequests = [];
@@ -1184,7 +1251,7 @@ try {
   destination.off("request", trackRequests);
   assert.deepEqual(recoveryRequests, []);
   assert.equal(password, resetPassword);
-  assert.equal(await storedName(destination), "LatestHero");
+  assert.equal(await storedName(destination), undefined);
   assert.equal(await restore.locator('input[name="email"]').inputValue(), email);
   await restore.locator('input[autocomplete="current-password"]').fill(updatedPassword);
   await restore.locator('input[autocomplete="current-password"]').press("Enter");
@@ -1194,6 +1261,7 @@ try {
   await restore.getByText(email, {exact: true}).waitFor();
   await restore.getByText(/玩家 ID · fixture_player|Player ID · fixture_player/).waitFor();
   assert.equal(await profileName.textContent(), claimedId);
+  assert.equal(await storedName(destination), "LatestHero");
 
   console.log("Rejecting a cloud update that loses a revision race");
   raceOnWrite = true;
@@ -1207,6 +1275,8 @@ try {
   await verifyProtectedSaves(base);
   console.log("Checking lost save responses and a subsequent cross-device conflict during play");
   await verifyLostSaveResponse(base);
+  console.log("Preserving unsynced changes from a linked legacy save at upgrade");
+  await verifyLegacySlots(base);
   console.log("Testing whole-save import, cancel, reload, preview changes and explicit cloud replacement");
   await verifyManualImport(base);
   console.log("Checking first login with a rejected upload and local play");

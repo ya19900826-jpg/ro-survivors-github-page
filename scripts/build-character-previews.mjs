@@ -54,6 +54,9 @@ export async function buildCharacterPreviews(assets, emit) {
     const group = poseGroup(file);
     if (!group) continue;
     const info = JSON.parse(await readFile(path.join(dir,name)));
+    // Full-colour parts (truecolor headgear) have no palette to compact; the slot
+    // falls back to the regular part loader for them, as for any missing preview.
+    if (!info.palette) continue;
     const png = async key => PNG.sync.read(await readFile(path.join(dir,path.dirname(name),key)));
     const image = await png(info.image), palette = await png(info.palette);
     const first = compactPart(info,image,palette,true);

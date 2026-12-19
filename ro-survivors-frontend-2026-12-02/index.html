@@ -68,6 +68,7 @@
     <link data-startup-module rel="modulepreload" crossorigin href="./save-code-ui.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./save-code.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./save-history.js" />
+    <link data-startup-module rel="modulepreload" crossorigin href="./save-slots.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./save-transfer.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-advanced-outfits.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-advanced-progression.js" />
@@ -146,11 +147,14 @@
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-town-pvp-protocol.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-town-quick-party.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-weapon-drops.js" />
+    <link data-startup-module rel="modulepreload" crossorigin href="./standalone-whisper-history.js" />
+    <link data-startup-module rel="modulepreload" crossorigin href="./standalone-whisper-panel.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-world-boss-protocol.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-world-boss.js" />
-    <link data-startup-pack rel="preload" as="fetch" fetchpriority="low" crossorigin href="./assets/packs/startup-88ed85eece963d6d.bin" />
+    <link data-startup-module rel="modulepreload" crossorigin href="./standalone-xmas.js" />
+    <link data-startup-pack rel="preload" as="fetch" fetchpriority="low" crossorigin href="./assets/packs/startup-28cd3f1b858665fd.bin" />
     <link data-startup-pack rel="preload" as="fetch" fetchpriority="low" crossorigin href="./assets/packs/startup-c069968e1c920cc1.bin" />
-    <link data-startup-pack rel="preload" as="fetch" fetchpriority="low" crossorigin href="./assets/packs/startup-a595971c12e310be.bin" />
+    <link data-startup-pack rel="preload" as="fetch" fetchpriority="low" crossorigin href="./assets/packs/startup-4cfbfdde8dd9cc53.bin" />
   </head>
   <body>
     <!-- Cloudflare no cifra los correos de la página (su script no corre en la ventana del aviso legal del juego) -->
@@ -1047,7 +1051,7 @@
       <h2 class="ro-title" id="guild-title" tabindex="-1" autofocus>公會</h2>
       <nav id="guild-tabs" aria-label="公會功能"></nav>
       <div class="ro-body" id="guild-content"></div>
-      <form id="guild-whisper" autocomplete="off" hidden>
+      <form id="guild-whisper" class="whisper-panel" autocomplete="off" hidden>
         <header class="ro-title">
           <button type="button" id="guild-whisper-back" aria-label="返回成員名單" title="返回成員名單">
             <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg>
@@ -1069,7 +1073,7 @@
               <path d="M12 17h.5m6 0h.5m6 0h.5" stroke-width="3"/>
             </svg>
             <strong>還沒有密語</strong>
-            <span>本分頁只保留最近 40 則，重整後會清除。</span>
+            <span></span>
           </div>
           <button class="ro-btn small" id="guild-whisper-latest" type="button" hidden>
             <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4v16m-7-7 7 7 7-7"/></svg><span>新訊息</span>
@@ -1079,6 +1083,7 @@
           <input id="guild-message" type="text" aria-label="輸入密語" maxlength="160" enterkeyhint="send" required>
           <button class="ro-btn small primary" type="submit">傳送</button>
         </div>
+        <div class="whisper-status" role="status"></div>
       </form>
       <p id="guild-status" role="status" aria-live="polite"></p>
       <div class="btn-row pad">
@@ -1112,13 +1117,6 @@
         </form>
         <div id="friends-lookup"></div>
         <p id="friends-status" role="status" aria-atomic="true"></p>
-        <form id="friend-chat" hidden autocomplete="off">
-          <label for="friend-message"></label>
-          <div role="log" aria-live="polite"></div>
-          <input id="friend-message" type="text" maxlength="160" enterkeyhint="send" required>
-          <button class="ro-btn primary" type="submit"></button>
-          <button class="ro-btn" type="button"></button>
-        </form>
         <div id="friends-lists"></div>
       </div>
       <div class="btn-row pad">

@@ -66,7 +66,7 @@ function runId(random = globalThis.crypto) {
 // endpoint may be a promise (a party battle looks it up as it starts); a run
 // made without a view belongs to the first event it hears about.
 export function createWorldBossRun({ endpoint, pid, name, job, view = null, fetchImpl = globalThis.fetch, random = globalThis.crypto }) {
-  let pending = 0, burrows = 0, batch = null, seq = 0, busy = null;
+  let pending = 0, pendingDamage = 0, burrows = 0, batch = null, seq = 0, busy = null;
   const listeners = new Set();
   const run = {
     id: runId(random), pid, state: view, receivedAt: Date.now(), replaced: false, earned: 0, sent: 0, failures: 0, game: null, closed: false,
@@ -78,7 +78,13 @@ export function createWorldBossRun({ endpoint, pid, name, job, view = null, fetc
     joined: !!view?.active && !!view.event && !view.event.result, finished: false,
     // The event this run belongs to; points never go to a later one.
     eventId: view?.event?.id ?? null,
-    add(points) { if (points > 0 && !run.closed && !run.finishing) { pending += points; run.earned += points; } },
+    // Burrow bonuses grant points without removing HP. Keep the damage and
+    // points together when a batch is retried while combat continues.
+    add(points, damage = 0) {
+      if (points > 0 && !run.closed && !run.finishing) {
+        pending += points; pendingDamage += damage; run.earned += points;
+      }
+    },
     burrow() { if (!run.closed) burrows = Math.min(WORLD_BOSS_MAX_BURROWS, burrows + 1); },
     share() { const event = run.state?.event; return event ? event.share ?? worldBossShare(event.left, event.max) : 1; },
     phase() { return worldBossPhase(run.share()); },
@@ -95,8 +101,8 @@ export function createWorldBossRun({ endpoint, pid, name, job, view = null, fetc
         // another hit. Bind this run once, without adding points or requests.
         const returning = seq === 0 && run.state?.me?.rank;
         if (!batch && (pending > 0 || returning) && run.open() && !run.replaced) {
-          batch = { eventId: run.eventId, seq: ++seq, points: pending, ...burrows ? { burrows } : {} };
-          pending = 0; burrows = 0;
+          batch = { eventId: run.eventId, seq: ++seq, points: pending, rawDamage: pendingDamage, ...burrows ? { burrows } : {} };
+          pending = 0; pendingDamage = 0; burrows = 0;
         }
         const who = { kind: "anon", id: pid, name, job };
         const body = batch ? { ...who, run: run.id, ...batch } : who;

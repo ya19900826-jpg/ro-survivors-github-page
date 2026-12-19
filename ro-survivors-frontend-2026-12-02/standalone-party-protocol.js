@@ -55,8 +55,13 @@ export function validatePartyProfile(value) {
 
 // These expeditions share the tier 3+ difficulty checks. Glast Heim's rescue
 // story stays in the solo picker, only its regular expedition is a party trip.
+// The Snow Festival (xmas) runs its boss skills, ice and weather through the same
+// replicated boss casts as the Lantern Festival.
 const extraExpeditions = ["pyramid","orc_village","labyrinth","glast_heim","geffen_dungeon"];
-export const PARTY_STAGES = Object.freeze(["prontera","sewer","sunken","byalan","payon","payon_cave","prt_castle","geffen","goblin_camp","goblin_throne","louyang",...extraExpeditions]);
+// Festival boss balls carried in party battle packets: the Lantern Festival's 0–2 and
+// the Snow Festival's 3–5 (standalone-xmas.js XMAS_BALL_IDS).
+export const FESTIVAL_BALLS = Object.freeze([0,1,2,3,4,5]);
+export const PARTY_STAGES = Object.freeze(["prontera","sewer","sunken","byalan","payon","payon_cave","prt_castle","geffen","goblin_camp","goblin_throne","louyang","xmas",...extraExpeditions]);
 const partyStages = new Set(PARTY_STAGES);
 const challengeStages = new Set(["geffen","goblin_camp","goblin_throne",...extraExpeditions]);
 const challengeKeys = ["bossUp","revenge","totem","caster"];
@@ -132,7 +137,7 @@ export function validStemWormPct(value) {
 export function validateBattleData(value) {
   if (!record(value) || !kinds.has(value.k) || !boundedJSON(value)) return false;
   if (["mobs","win","over"].includes(value.k) && value.balls !== undefined
-    && (!Array.isArray(value.balls) || value.balls.length > 32 || value.balls.some(ball => ![0,1,2].includes(ball)))) return false;
+    && (!Array.isArray(value.balls) || value.balls.length > 32 || value.balls.some(ball => !FESTIVAL_BALLS.includes(ball)))) return false;
   const lists = keys => keys.every(key => Array.isArray(value[key]));
   const rows = (key,min,max=16) => Array.isArray(value[key]) && value[key].every(row => Array.isArray(row) && row.length>=min && row.length<=max);
   const numbers = key => Array.isArray(value[key]) && value[key].every(finite);

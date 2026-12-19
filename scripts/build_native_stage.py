@@ -24,8 +24,10 @@ def bgm_name(client, map_name):
     raise KeyError(f"No BGM for {map_name}")
 
 
-def import_native_stage(MAP, FOLDER, MONSTERS, description, *, crop=None, minimap_path=None, npcs=(), variants=None):
-    """MONSTERS: (asset id, client sprite name) pairs to import into sprites/FOLDER/."""
+def import_native_stage(MAP, FOLDER, MONSTERS, description, *, crop=None, minimap_path=None, npcs=(), variants=None, light_models=(), front_npcs=()):
+    """MONSTERS: (asset id, client sprite name) pairs to import into sprites/FOLDER/.
+    light_models: RSM file names whose instances light up at night (map.json "lights").
+    front_npcs: NPC ids imported with only their front-facing direction (smaller startup sheet)."""
     parser = argparse.ArgumentParser(description=description)
     parser.add_argument("--source", type=Path, required=True)
     args = parser.parse_args()
@@ -41,7 +43,8 @@ def import_native_stage(MAP, FOLDER, MONSTERS, description, *, crop=None, minima
     with tempfile.TemporaryDirectory(prefix=f"{FOLDER}-import-", dir=ASSETS.parent.parent/"test-results") as temporary:
         stage = Path(temporary)
         (stage/f"sprites/{FOLDER}").mkdir(parents=True)
-        report = build_map(client, stage/f"maps/{MAP}", name=MAP, map_id=MAP, crop=crop, minimap_path=minimap_path)
+        report = build_map(client, stage/f"maps/{MAP}", name=MAP, map_id=MAP, crop=crop, minimap_path=minimap_path,
+                           light_models=light_models)
         if variants:
             # Generate related maps in the same staging directory and provenance report.
             report["variants"] = variants(stage/f"maps/{MAP}")
@@ -50,7 +53,8 @@ def import_native_stage(MAP, FOLDER, MONSTERS, description, *, crop=None, minima
         monsters = [build_sprite(client, name, stage/f"sprites/{FOLDER}", manifest, source=f"data/sprite/몬스터/{source}",
                                  sound_files=sound_files, folder=FOLDER, truecolor=True) for name, source in MONSTERS]
         actors = [build_sprite(client, name, stage/f"sprites/{FOLDER}", manifest, source=f"data/sprite/npc/{source}",
-                               sound_files=sound_files, folder=FOLDER, truecolor=True, states=("idle",)) for name, source in npcs]
+                               sound_files=sound_files, folder=FOLDER, truecolor=True, states=("idle",), front_only=name in front_npcs)
+                  for name, source in npcs]
         for relative in [f"maps/{MAP}", f"sprites/{FOLDER}", f"sounds/{FOLDER}"]:
             src, dest = stage/relative, ASSETS/relative
             if dest.exists():

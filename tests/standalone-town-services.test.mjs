@@ -5,7 +5,7 @@ import {createTownArea} from '../ro-survivors-frontend-2026-12-02/standalone-tow
 import {townCaptainPosition} from '../ro-survivors-frontend-2026-12-02/standalone-town-captain.js';
 import {TOWN_GATE_DX,TOWN_PLAZA_LAYOUT,TOWN_SERVICE_LAYOUT,TOWN_ARRIVAL,TOWN_TALK_RANGE,townArrivalPoint,townServicePosition,mountTownServices,requestSoloLaunch,soloLaunchBlock} from '../ro-survivors-frontend-2026-12-02/standalone-town-services.js';
 
-const SERVICES=['vendor','armory','smith','jeweler','chronicle','petkeeper','presets','stylist','librarian','festival','event'];
+const SERVICES=['vendor','armory','smith','jeweler','chronicle','petkeeper','presets','stylist','librarian','festival','xmas','event'];
 
 test('every central-plaza service has a south-gate slot on reachable ground, apart from the captain and each other',()=>{
   assert.deepEqual(Object.keys(TOWN_SERVICE_LAYOUT).sort(),[...SERVICES].sort());
@@ -32,11 +32,12 @@ test('every central-plaza service has a south-gate slot on reachable ground, apa
 
 test('the plaza mirrors the fountain plaza: two arcs around the gate path, each side with its Prontera company',()=>{
   const east=['captain','smith','jeweler','vendor','armory'],west=['chronicle','petkeeper','stylist','presets','librarian'];
-  // Both battle NPCs stand east of the gate path.
-  assert.deepEqual(Object.keys(TOWN_PLAZA_LAYOUT).sort(),[...east,...west,'event','festival'].sort());
+  // The battle NPCs stand east of the gate path; Santa to the festival host's right.
+  assert.deepEqual(Object.keys(TOWN_PLAZA_LAYOUT).sort(),[...east,...west,'event','festival','xmas'].sort());
   assert.ok(TOWN_PLAZA_LAYOUT.event.x>0 && TOWN_PLAZA_LAYOUT.festival.x>0);
+  assert.ok(TOWN_PLAZA_LAYOUT.xmas.x>TOWN_PLAZA_LAYOUT.festival.x && TOWN_PLAZA_LAYOUT.xmas.y===TOWN_PLAZA_LAYOUT.festival.y);
   const arcTop=Math.min(...[...east,...west].map(id=>TOWN_PLAZA_LAYOUT[id].y));
-  for(const id of ['event','festival'])assert.ok(TOWN_PLAZA_LAYOUT[id].y<=arcTop,id);
+  for(const id of ['event','festival','xmas'])assert.ok(TOWN_PLAZA_LAYOUT[id].y<=arcTop,id);
   for(const id of east)assert.ok(TOWN_PLAZA_LAYOUT[id].x>0,id);
   for(const id of west)assert.ok(TOWN_PLAZA_LAYOUT[id].x<0,id);
   const slots=id=>`${Math.abs(TOWN_PLAZA_LAYOUT[id].x)},${TOWN_PLAZA_LAYOUT[id].y}`;

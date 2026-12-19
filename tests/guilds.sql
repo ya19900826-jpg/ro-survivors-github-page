@@ -161,12 +161,12 @@ begin
   assert ro_guild_snapshot()#>>'{guild,messages,1,sender}'='guest_b';
   reset role;
   insert into ro_guard.guild_messages (guild_id,sender,body)
-    select m.guild_id,'guest_b',n::text from ro_guard.guild_members m,generate_series(1,50) n where owner_id=b;
+    select m.guild_id,'guest_b',n::text from ro_guard.guild_members m,generate_series(1,100) n where owner_id=b;
   set local role authenticated;
   assert ro_guild_action('chat',leader||'{"value":"newest"}')='ok';
-  assert jsonb_array_length(ro_guild_snapshot()#>'{guild,messages}')=50;
+  assert jsonb_array_length(ro_guild_snapshot()#>'{guild,messages}')=100;
   assert ro_guild_snapshot()#>>'{guild,messages,0,body}'='2';
-  assert ro_guild_snapshot()#>>'{guild,messages,49,body}'='newest';
+  assert ro_guild_snapshot()#>>'{guild,messages,99,body}'='newest';
   assert ro_guild_action('role',leader||'{"rank":2,"value":"教官","edit":true,"invite":true}')='ok';
   assert ro_guild_action('assign',leader||target||'{"rank":2}')='ok';
   perform set_config('request.jwt.claims',bob,true);

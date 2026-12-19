@@ -1,5 +1,6 @@
 import {captureBossFury} from "./standalone-boss-fury.js";
 import {summonPowerRow} from "./standalone-boss-summons.js";
+import {FESTIVAL_BALLS} from "./standalone-party-protocol.js";
 
 // Spawn rows are also used to rebuild the battlefield after reconnecting.
 // Keep summon power at index 7. A negative burst time means phase one,
@@ -125,11 +126,11 @@ export function partyFestivalState(game) {
 
 export function syncPartyFestivalBalls(game, balls) {
   if (!game.standaloneParty || !game.localStageLoot || !game.script.season
-    || !Array.isArray(balls) || balls.length > 32 || balls.some(ball => ![0,1,2].includes(ball))) return;
+    || !Array.isArray(balls) || balls.length > 32 || balls.some(ball => !FESTIVAL_BALLS.includes(ball))) return;
   game.partyFestivalSynced = true;
   // Merge counts, keeping rewards already observed locally when a newer host
   // has an older snapshot. Repeated snapshots must never duplicate rewards.
-  const remaining = [0,0,0];
+  const remaining = FESTIVAL_BALLS.map(() => 0);
   for (const ball of game.runBalls) remaining[ball]++;
   for (const ball of balls) {
     if (remaining[ball] > 0) remaining[ball]--;

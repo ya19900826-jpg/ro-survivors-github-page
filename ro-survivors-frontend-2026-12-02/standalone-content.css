@@ -764,3 +764,8 @@ body:has(#wb-hud) #announce { top: auto; bottom: 24%; font-size: var(--fs-xl); }
 #jw-content .jw-preview > div {
   min-width: 0;
 }
+
+/* Santa's panel (Snow Festival): the festival gacha window over a Lutie Field backdrop. */
+.festival-window.xmas .fe-splash {
+  background: url(assets/stages/xmas.jpg) 50% 40% / cover no-repeat, #5d7ea8;
+}

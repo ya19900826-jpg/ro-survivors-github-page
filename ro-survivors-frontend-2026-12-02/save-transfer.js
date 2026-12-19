@@ -1,6 +1,7 @@
 import {maxFileBytes} from "./save-code.js";
 import {showCopyCode, showPasteCode} from "./save-code-ui.js";
 import {saveHistory} from "./save-history.js";
+import {guestPrefix, savePrefix} from "./save-slots.js";
 
 import {installCloudSave} from "./cloud-save.js";
 import {sameProgress} from "./cloud-save-sync.js";
@@ -24,10 +25,12 @@ const isCount = value => Number.isSafeInteger(value) && value >= 0;
 // indices still have to be usable as indices when restoring a character.
 const isNumberMap = value => isRecord(value) && Object.values(value).every(Number.isFinite);
 
-function readProgress(storage) {
+function readProgress(storage, prefix = savePrefix()) {
   const entries = new Map();
   for (const key of Object.keys(storage)) {
-    if (isProgressKey(key)) entries.set(key, storage.getItem(key));
+    if (!key.startsWith(prefix)) continue;
+    const plain = key.slice(prefix.length);
+    if (isProgressKey(plain)) entries.set(plain, storage.getItem(key));
   }
   return entries;
 }
@@ -127,17 +130,18 @@ function readSave(text, rules) {
 }
 
 function replaceProgress(storage, previous, data) {
+  const prefix = savePrefix();
   const next = new Map(Object.entries(data).map(([key, value]) => [key, JSON.stringify(value)]));
   const changedKeys = new Set([...previous.keys(), ...next.keys()].filter(key => previous.get(key) !== next.get(key)));
   try {
-    for (const key of changedKeys) storage.removeItem(key);
+    for (const key of changedKeys) storage.removeItem(prefix + key);
     for (const key of changedKeys) {
-      if (next.has(key)) storage.setItem(key, next.get(key));
+      if (next.has(key)) storage.setItem(prefix + key, next.get(key));
     }
   } catch (error) {
-    for (const key of changedKeys) storage.removeItem(key);
+    for (const key of changedKeys) storage.removeItem(prefix + key);
     for (const key of changedKeys) {
-      if (previous.has(key)) storage.setItem(key, previous.get(key));
+      if (previous.has(key)) storage.setItem(prefix + key, previous.get(key));
     }
     throw error;
   }
@@ -270,7 +274,9 @@ export function installSaveTransfer({translate, dialog, describeCharacter, descr
     item.className = "save-history-row";
     const info = document.createElement("div");
     const source = document.createElement("strong");
-    source.textContent = row.reason === "import"
+    source.textContent = row.reason === "upgrade"
+      ? translate("Antes de actualizar", "Before upgrade", "升級前", "Antes da atualização", "更新前")
+      : row.reason === "import"
       ? translate("Antes de importar", "Before import", "匯入前", "Antes da importação", "読み込み前")
       : row.reason === "restore" ? translate("Antes de restaurar", "Before restore", "還原前", "Antes da restauração", "復元前")
       : translate("Manual", "Manual backup", "手動備份", "Backup manual", "手動バックアップ");
@@ -365,6 +371,7 @@ export function installSaveTransfer({translate, dialog, describeCharacter, descr
 
   async function importSave(save, restoring) {
     if (!isSelecting() || writing) return;
+    const prefix = savePrefix();
     writing = true;
     const title = restoring ? restoreTitle() : importTitle();
     let backup, committed = false;
@@ -375,7 +382,7 @@ export function installSaveTransfer({translate, dialog, describeCharacter, descr
       document.getElementById("npc-text").textContent = translate("Guardando copia…", "Backing up…", "正在備份目前進度…", "Fazendo backup…", "バックアップ中…");
       await saveHistory(record);
       committed = true;
-      applySave(save, previous, record, isSelecting, link => { backup = link; });
+      applySave(save, previous, record, () => prefix === savePrefix() && isSelecting(), link => { backup = link; });
     } catch (error) {
       console.error("Save transfer", error);
       const reason = committed ? translate("No se pudo cambiar la partida.", "Could not replace the save. Check your history.",
@@ -520,6 +527,19 @@ export function installSaveTransfer({translate, dialog, describeCharacter, descr
   }
 
   updateLabels();
+  // Capture the old shared data before Auth can select a slot. IndexedDB
+  // keeps the first copy even on subsequent visits or concurrent upgrades.
+  try {
+    const archived = "ro-survivors.slot.v1:archived";
+    const shared = !localStorage.getItem(archived) && Object.keys(localStorage).some(key => key.startsWith("ro-survivors.cloud-auth.v1:") &&
+      (key.endsWith(":progress") || key.endsWith(":progress:import")));
+    if (shared) {
+      const original = readProgress(localStorage, "");
+      if (original.size) void saveHistory(snapshot(original, "upgrade"))
+        .then(() => localStorage.setItem(archived, "1"))
+        .catch(error => console.warn("Save history", error));
+    }
+  } catch { /* The legacy keys remain untouched when storage is unavailable. */ }
   window.addEventListener("ro-lang", updateLabels);
   actions.classList.remove("hidden");
   void installCloudSave({
@@ -529,6 +549,8 @@ export function installSaveTransfer({translate, dialog, describeCharacter, descr
     checkpointRun,
     canManage,
     canRestore,
+    refresh,
+    readGuest: () => readProgress(localStorage, guestPrefix),
     readLocal: () => readProgress(localStorage),
     snapshot: makeSave,
     hasLocal: save => hasProgress(save.data),
@@ -536,6 +558,7 @@ export function installSaveTransfer({translate, dialog, describeCharacter, descr
     summarize,
     restore: async (save, previous, isCurrent, offerBackup, beforeApply) => {
       if (writing) throw new Error("A save transfer is already running");
+      if (!isCurrent()) throw new Error("Save owner or screen changed");
       writing = true;
       try {
         const record = snapshot(previous, "restore");
@@ -580,13 +603,15 @@ export function installSaveTransfer({translate, dialog, describeCharacter, descr
   pasteButton.onclick = () => showPasteCode(openPanel(pasteButton.textContent), previewText, translate);
   importButton.onclick = () => input.click();
   input.onchange = async () => {
+    const prefix = savePrefix();
     const file = input.files[0];
     input.value = "";
     if (!file) return;
     importButton.disabled = true;
     try {
       if (file.size > maxFileBytes) throw new Error("Save file is too large");
-      previewText(await file.text());
+      const text = await file.text();
+      if (savePrefix() === prefix) previewText(text);
     } catch (error) {
       console.error("Read save", error);
       if (isSelecting()) {

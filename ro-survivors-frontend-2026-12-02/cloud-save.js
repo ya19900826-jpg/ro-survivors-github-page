@@ -1,7 +1,9 @@
+import {createWhispers} from "./standalone-whisper-panel.js";
 import {progressDigest, reconcileProgress, recoverUpload, sameProgress, uploadReceipt} from "./cloud-save-sync.js";
 import {installGuilds} from "./standalone-guilds.js";
 import {installGameFriends} from "./standalone-friends.js";
 import {createCloudPlay} from "./cloud-play.js";
+import {selectSaveSlot} from "./save-slots.js";
 
 const minPasswordLength = 8;
 // Suggestions are local and optional. Never silently change the recipient.
@@ -15,6 +17,13 @@ const domainHints = new Map([
   ["icloud.com", ["icoud.com", "iclod.com", "icloud.con"]],
 ].flatMap(([correct, errors]) => errors.map(error => [error, correct])));
 const copy = {
+  transferGuest: ["Transferir partida de invitado", "Transfer guest progress", "轉移訪客進度", "Transferir progresso de visitante", "ゲストの進行状況を移す"],
+  guestSource: ["Invitado en este navegador", "Guest on this browser", "此瀏覽器的訪客進度", "Visitante neste navegador", "このブラウザーのゲスト"],
+  transferTarget: ["Cuenta de destino · {email}", "Destination account · {email}", "目標帳號 · {email}", "Conta de destino · {email}", "転送先 · {email}"],
+  transferWarning: ["Se conservará el invitado. La copia sustituirá toda la partida local y en la nube de esta cuenta tras guardar una copia de seguridad.", "The guest save will stay here. After a backup, the copy will replace this account’s entire local and cloud progress.", "訪客原檔會保留。系統會先備份此帳號的進度，再以訪客存檔取代帳號的本機與雲端進度。角色與物品不會合併。", "A partida de visitante será mantida. Após o backup, a cópia substituirá todo o progresso local e na nuvem da conta.", "ゲストのセーブは残ります。バックアップ後、このアカウントの端末とクラウドのデータをすべて置き換えます。"],
+  confirmTransfer: ["Copiar y reemplazar", "Copy and replace", "確認複製並取代", "Copiar e substituir", "コピーして置き換える"],
+  transferred: ["Progreso copiado. Se conservó el invitado.", "Progress copied. The guest save was kept.", "已複製到帳號，訪客原檔已保留。", "Progresso copiado. A partida de visitante foi mantida.", "コピーしました。ゲストのセーブはそのままです。"],
+  noGuest: ["No hay partida de invitado.", "No guest progress in this browser.", "此瀏覽器沒有可轉移的訪客進度。", "Sem progresso de visitante neste navegador.", "移せるゲストのセーブがありません。"],
   useDomain: ["Cambiar a @{domain}", "Change to @{domain}", "改用 @{domain}", "Usar @{domain}", "@{domain} に修正"],
   keepAddress: ["Mantener dirección", "Keep original", "保留原信箱", "Manter endereço", "元のまま使う"],
   checkDomain: ["Revisa el dominio de tu correo.", "Check the email domain.", "請確認信箱網域是否拼錯。", "Confira o domínio do e-mail.", "メールのドメインをご確認ください。"],
@@ -223,7 +232,7 @@ async function writeBackup(client, owner, revision, save) {
     .select(metadata).maybeSingle());
 }
 
-export async function installCloudSave({translate, canManage, canRestore, readLocal, snapshot, hasLocal, validate, summarize, restore, setPlayBlocked, checkpointRun, friendGame}) {
+export async function installCloudSave({translate, canManage, canRestore, readLocal, readGuest, refresh, snapshot, hasLocal, validate, summarize, restore, setPlayBlocked, checkpointRun, friendGame}) {
   const dialog = document.getElementById("cloud-save");
   if (!dialog) return;
   const config = await loadConfig();
@@ -251,12 +260,21 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
   const cooldownKey = `${storageKey}:mail-cooldowns`;
   let cooldowns = {};
   let stopCountdown;
-  const baseKey = `${storageKey}:progress`;
-  const receiptKey = baseKey + ":upload";
-  let pendingReceipt = null;
-  try { pendingReceipt = sessionStorage.getItem(receiptKey); }
-  catch { /* Tab storage is optional for in-page recovery. */ }
-  const importKey = baseKey + ":import";
+  const guestModeKey = storageKey + ":guest";
+  let guestMode = false;
+  try { guestMode = sessionStorage.getItem(guestModeKey) === "1"; } catch {}
+  let baseKey, receiptKey, pendingReceipt, importKey, legacyBase, registerSlotTab;
+  function activateSlot(owner) {
+    const slot = selectSaveSlot(storageKey, owner);
+    legacyBase = slot.previous;
+    baseKey = slot.id + "progress";
+    receiptKey = baseKey + ":upload";
+    importKey = baseKey + ":import";
+    pendingReceipt = null;
+    try { pendingReceipt = sessionStorage.getItem(receiptKey); } catch {}
+    registerSlotTab?.();
+  }
+  activateSlot();
   const pendingImport = () => config.confirmedImports && localStorage.getItem(importKey);
   const syncInterval = 4000;
   const remoteInterval = 20000;
@@ -294,14 +312,19 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
   const gameReady = new MutationObserver(enterCharacters);
   const play = config.saveProtection ? createCloudPlay({
     getClient: () => client, storageKey, label, setPlayBlocked, confirmedImports: config.confirmedImports,
-    onLeaseChange: () => { friends?.refreshTown(); guilds?.leaseChanged(); },
+    onLeaseChange: () => { if (!play.friendLease()) whispers.clear(); friends?.refreshTown(); guilds?.leaseChanged(); },
     onGuild: config.guildsEnabled ? kind => guilds?.receive(kind) : null,
     onFriend: config.townFriendsEnabled && config.friendsEnabled ? event => friends?.receiveTown(event) : null,
     flush: config.liveHandoff ? flushForHandoff : null,
     retry: () => run(() => synchronize(true)),
     exit: () => run(signOut),
   }) : null;
+  const whispers = createWhispers({
+    translate,getLease:()=>play?.friendLease(),getClient:()=>client,
+    place:key=>friends?.place(key),
+  });
   const friends = config.friendsEnabled ? installGameFriends({
+    whispers,
     translate,
     game: config.townFriendsEnabled ? friendGame : null,
     getLease: () => play?.friendLease(),
@@ -323,7 +346,8 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     getClient: () => client,
     getOwner: () => user?.id,
     ready: () => play.valid() && !play.transferring(),
-    sendWhisper: (self, member, text) => friends?.whisperGuild(self, member, text),
+    whispers,
+    sendWhisper: (self, member, text, messageId) => friends?.whisperGuild(self, member, text, messageId),
     openAccount: openGuildAccount,
     game: friendGame,
   }) : null;
@@ -389,7 +413,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     actions.replaceChildren();
     actions.classList.remove("cloud-signed-in-actions");
     download.replaceChildren();
-    const message = notice ?? syncState;
+    const message = notice ?? (preview?.mode === "guest" ? null : syncState);
     status.textContent = busy ? label("busy") : message ? label(message.key) : "";
     if (!busy && message?.detail) status.textContent += "（" + label(message.detail) + "）";
     status.toggleAttribute("data-error", !busy && Boolean(message?.error));
@@ -475,8 +499,35 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     tabDrafts.clear();
   }
 
+  function setGuestMode(enabled) {
+    guestMode = enabled;
+    try {
+      if (enabled) sessionStorage.setItem(guestModeKey, "1");
+      else sessionStorage.removeItem(guestModeKey);
+    } catch { /* Keep the current tab usable without persistence. */ }
+  }
+
+  // The native Play buttons live inside the guest pane, so only an explicit
+  // tab choice switches identities. Preserve the login for a quick return.
+  async function switchToGuest() {
+    const generation = authGeneration;
+    if (play?.valid() && !play.blocked()) {
+      await synchronize(true);
+      if (generation !== authGeneration) return;
+      await play.release();
+    }
+    if (generation !== authGeneration) return;
+    setGuestMode(true);
+    setUser(undefined);
+    selectSplashTab("guest");
+  }
+
   function switchTab(value) {
-    if (value === splashTab || dialog.open) return;
+    if (dialog.open) return;
+    if (value === "guest" && user) return void run(switchToGuest);
+    if (value === splashTab) return;
+    const resume = guestMode && value !== "guest" && client && localStorage.getItem(storageKey);
+    setGuestMode(value === "guest");
     if (!user && splashTab !== "guest") {
       const fields = new Map();
       for (const input of content.querySelectorAll('input[type="password"], input[name="code"]')) {
@@ -489,6 +540,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
       recovery = undefined;
     }
     selectSplashTab(value);
+    if (resume) void run(connect);
   }
 
   function resetAccountView() {
@@ -889,6 +941,9 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     if (playerId === undefined) action("reloadPlayerId", () => run(loadPlayerId, "playerIdError"), {parent: accountActions});
     if (friends) action("friends", () => { dialog.close(); friends.open(); }, {parent: accountActions});
     if (play && remote) action("cloudHistory", () => run(loadHistory), {parent: accountActions});
+    action("transferGuest", () => run(previewGuest, "invalidSave"), {
+      parent: accountActions, disabled: !canTransferGuest(),
+    });
     content.append(accountActions);
     if (remote) paragraph("latest", {date: cloudDate(remote)});
     if (remote === null) paragraph("noBackup");
@@ -926,6 +981,25 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
   }
 
   function renderPreview() {
+    if (preview.mode === "guest") {
+      title.textContent = label("transferGuest");
+      for (const [heading, save] of [[label("guestSource"), preview.save],
+        [label("transferTarget", {email: user.email}), preview.target]]) {
+        const section = document.createElement("section");
+        section.className = "cloud-transfer-save";
+        const name = document.createElement("h3");
+        name.textContent = heading;
+        section.append(name, summarize(save));
+        content.append(section);
+      }
+      const warning = document.createElement("p");
+      warning.className = "cloud-transfer-warning";
+      warning.textContent = label("transferWarning");
+      content.append(warning);
+      action("cancel", () => { preview = undefined; render(); });
+      action("confirmTransfer", () => run(transferGuest), {primary: true});
+      return;
+    }
     if (preview.mode === "history") {
       title.textContent = label("cloudHistory");
       paragraph("latest", {date: cloudDate(preview.row)});
@@ -989,11 +1063,13 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     if (busy) return;
     const tab = splashTab;
     const flow = activeFlow;
+    const generation = authGeneration;
     busy = true;
     notice = undefined;
     render();
     try {
       if (syncPromise) await syncPromise;
+      if (generation !== authGeneration) return;
       await work();
     } catch (error) {
       if (error?.name !== "AbortError") {
@@ -1012,12 +1088,21 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
   }
 
   function setUser(next) {
+    if (next && guestMode) return;
     const changed = user?.id !== next?.id;
     if (changed) {
-      if (user) {
-        guildReturn = undefined;
-        setReceipt(null);
+      if (guildReturn?.login && !canManage()) friendGame?.returnToSelect?.();
+      if (!canRestore()) {
+        // Don't rebind an active run or open import dialog to another player
+        // when Auth broadcasts a session change from a different tab.
+        if (user) checkpointRun();
+        user = undefined;
+        authGeneration++;
+        setPlayBlocked(true);
+        location.reload();
+        return;
       }
+      if (user) guildReturn = undefined;
       clearTabDrafts();
       activeFlow = {};
       pendingEntry = undefined;
@@ -1028,10 +1113,12 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
       urgentPending = false;
       lastUpload = retryUploadAt = 0;
       historyRows = undefined;
+      whispers.clear();
       friends?.reset();
       guilds?.reset();
       clearRecovery();
       authGeneration++;
+      activateSlot(next?.id);
       lastSync = 0;
       lastLocal = undefined;
       syncState = undefined;
@@ -1046,7 +1133,10 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
       backupLink = undefined;
     }
     user = next;
-    if (changed) friends?.refreshTown();
+    if (changed) {
+      friends?.refreshTown();
+      if (!document.getElementById("charselect").classList.contains("hidden")) refresh();
+    }
     document.body.classList.toggle("cloud-player", Boolean(user));
     renderProfileName();
   }
@@ -1096,6 +1186,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     if (!client) {
       client = await createAccountClient({storageKey});
       client.auth.onAuthStateChange((_, session) => {
+        if (guestMode) return;
         const changed = user?.id !== session?.user?.id;
         setUser(session?.user);
         if (changed && !busy) {
@@ -1108,6 +1199,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
       });
     }
     const {session} = check(await client.auth.getSession());
+    if (guestMode) return;
     setUser(session?.user);
     if (user) {
       await onSignedIn();
@@ -1116,15 +1208,20 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
   }
 
   async function onSignedIn() {
+    const generation = authGeneration;
+    if (syncPromise) await syncPromise;
+    if (!user || guestMode || authGeneration !== generation) return;
     const profile = loadPlayerId().catch(() => {});
     await synchronize(true);
     if (dialog.open) await profile;
   }
 
   async function loginWithPassword(email, password, remember) {
+    setGuestMode(false);
     const generation = accountGeneration;
     const {session} = check(await client.auth.signInWithPassword({email, password}));
     if (!session?.user) throw new Error("Missing session");
+    if (guestMode) return;
     if (remember) rememberEmail(session.user.email ?? email);
     setUser(session.user);
     address = "";
@@ -1199,6 +1296,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
       if (!Number(seconds) || Number(seconds) > 60) throw error;
       setCooldown(key, Number(seconds));
     } else if (registering && data.session?.user) {
+      if (guestMode) return;
       setUser(data.session.user);
       address = "";
       await onSignedIn();
@@ -1258,6 +1356,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     const next = signedIn.session?.user;
     if (!next || owner && next.id !== owner) throw new Error("Unexpected session");
     if (type === "signup") setCooldown(await mailKey(credentials.email, true), 0);
+    if (guestMode) return;
     setUser(next);
     pendingEmail = undefined;
     address = "";
@@ -1443,6 +1542,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     const current = () => user?.id === owner && authGeneration === auth;
     let checked = false;
     const work = async () => {
+      if (!current()) return;
       const imported = pendingImport();
       const entries = readLocal();
       const unchanged = lastLocal && sameProgress(entries, lastLocal);
@@ -1476,7 +1576,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
       lastSync = Date.now();
       const local = snapshot(entries);
       const digest = await progressDigest(local.data);
-      const base = readBase();
+      const base = readBase() ?? legacyBase;
       if (!current()) return;
 
       let cloudSave, cloudDigest;
@@ -1501,10 +1601,13 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
         owner, lease, base, receipt: pendingReceipt, cloud,
       }) : null;
       const common = recovered ?? base;
-      const decision = reconcileProgress({owner, base: common, local: digest, cloud,
+      let decision = reconcileProgress({owner, base: common, local: digest, cloud,
         // An explicit deletion of the last character on an already synced device
         // is progress too. A fresh browser can have only default-valued save keys.
         hasLocal: hasLocal(local) || Boolean(common?.owner === owner && entries.size)});
+      // An older build let guests edit an account's last local copy. Only
+      // the player can authorize publishing unconfirmed legacy changes.
+      if (legacyBase && base === legacyBase && decision === "upload") decision = "conflict";
       const uploadId = decision === "upload" ? crypto.randomUUID() : null;
       const receipt = uploadId && await uploadReceipt({owner, lease, revision: row?.revision, uploadId, digest});
       if (!current() || lease !== play?.saveLease() || imported !== pendingImport() ||
@@ -1519,12 +1622,6 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
       // Persist the acknowledged checkpoint before attempting the next write,
       // which may itself time out. Never mark newer local data as synced here.
       if (recovered) saveBase(recovered);
-      // A guest may sign in from a live plaza. Leave it only when cloud
-      // progress needs the character selector for a restore or a choice.
-      if (guildReturn && dialog.open && !canManage() &&
-          (decision === "restore" || decision === "conflict" || (imported && row && decision !== "adopt"))) {
-        friendGame?.returnToSelect?.();
-      }
       if (imported && row && decision !== "adopt") {
         syncState = {key: "importPending", error: true};
         return;
@@ -1644,6 +1741,66 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     }
   }
 
+  function canTransferGuest() {
+    return canRestore() && remote !== undefined && (!syncState || syncState.key === "synced") &&
+      !pendingImport() && (!play || (play.valid() && !play.blocked() && !play.transferring()));
+  }
+
+  function previewGuest() {
+    if (!canTransferGuest()) return;
+    const guest = readGuest();
+    const save = snapshot(guest);
+    if (!hasLocal(save)) return result("noGuest", true);
+    const previous = readLocal();
+    preview = {mode: "guest", owner: user.id, generation: authGeneration, guest, previous,
+      target: snapshot(previous), save: validate(save), revision: remote?.revision};
+    title.focus();
+    content.parentElement.scrollTop = 0;
+  }
+
+  async function transferGuest() {
+    const selected = preview;
+    const current = () => dialog.open && selected.owner === user?.id &&
+      selected.generation === authGeneration && canTransferGuest();
+    const unchanged = () => current() && sameProgress(selected.guest, readGuest()) &&
+      sameProgress(selected.previous, readLocal());
+    if (!unchanged()) {
+      preview = undefined;
+      return result("localChanged", true);
+    }
+    const {owner, revision, save} = selected;
+    let head, writingCloud = false;
+    // Save local history first. Commit the reviewed copy with the original
+    // revision and play lease before touching any active account keys.
+    try {
+      const digest = await progressDigest(save.data);
+      if (!unchanged()) return result("localChanged", true);
+      close.disabled = true;
+      dialog.oncancel = event => event.preventDefault();
+      await restore(save, selected.previous, current, link => { backupLink = link; }, async () => {
+        if (!unchanged()) throw new Error("Save changed");
+        writingCloud = true;
+        head = play ? await play.commit(revision, save, true)
+          : await writeBackup(client, owner, revision, save);
+        if (!head) throw new Error("Cloud revision changed");
+      });
+      if (!current()) return;
+      remember(owner, head, digest);
+      result("transferred");
+    } catch (error) {
+      if (selected.generation !== authGeneration) return;
+      if (!writingCloud) return result(unchanged() ? "localWrite" : "localChanged", true);
+      remote = undefined;
+      lastLocal = undefined;
+      const key = head ? "localWrite" : head === null ? "uploadConflict" : "connection";
+      syncState = {key: guardError(error) ?? key, error: true};
+    } finally {
+      close.disabled = false;
+      dialog.oncancel = null;
+      if (preview === selected) preview = undefined;
+    }
+  }
+
   function previewUpload() {
     const previous = readLocal();
     const save = snapshot(previous);
@@ -1737,6 +1894,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
   dialog.addEventListener("keydown", event => event.stopPropagation());
   dialog.addEventListener("close", () => {
     if (splashTab === "guest" && !dialog.open) resetAccountView();
+    if (user && !splash.matches(".hidden, .menu, .leaving")) selectSplashTab("login", false);
   });
   function returnToGuild() {
     const resume = guildReturn.resume;
@@ -1767,6 +1925,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
   }
 
   function showAccountDialog(fromGuild) {
+    setGuestMode(false);
     selectSplashTab("guest");
     resetAccountView();
     guildReturn = fromGuild;
@@ -1786,6 +1945,13 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     button.onclick = openAccount;
   }
   for (const tab of tabs) tab.onclick = () => switchTab(tab.dataset.cloudTab);
+  // Native Play uses the guest pane internally. Wait until the title is
+  // visible again before evaluating whether account Play is enabled.
+  new MutationObserver(() => {
+    if (user && !dialog.open && splashTab === "guest" && !splash.matches(".hidden, .menu, .leaving")) {
+      selectSplashTab("login", false);
+    }
+  }).observe(splash, {attributes: true, attributeFilter: ["class"]});
   splashTabs.addEventListener("keydown", event => {
     event.stopPropagation();
     const current = tabs.indexOf(document.activeElement);
@@ -1815,6 +1981,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
   window.addEventListener("online", scheduleSync);
   window.addEventListener("ro-save-important", queueImportant);
   if (config.confirmedImports) window.addEventListener("ro-local-save-replaced", () => {
+    if (!user) return;
     setReceipt(null);
     try {
       localStorage.setItem(importKey, crypto.randomUUID());
@@ -1834,21 +2001,22 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
   window.setInterval(scheduleSync, syncInterval);
   if (navigator.locks) {
     let tabLock;
-    const registerTab = () => {
+    registerSlotTab = () => {
+      tabLock?.abort();
       tabLock = new AbortController();
       const {signal} = tabLock;
       const hold = () => new Promise(resolve => signal.addEventListener("abort", resolve, {once: true}));
       void navigator.locks.request(`${baseKey}:tab`, {mode: "shared", signal}, hold).catch(() => {});
     };
-    registerTab();
-    window.addEventListener("pageshow", event => { if (event.persisted) registerTab(); });
+    registerSlotTab();
+    window.addEventListener("pageshow", event => { if (event.persisted) registerSlotTab(); });
     window.addEventListener("pagehide", () => tabLock.abort());
   }
-  if (config.preferLogin) selectSplashTab("login", false);
+  if (config.preferLogin && !guestMode) selectSplashTab("login", false);
   else render();
 
   // Let the guest tab remain usable while the saved session is checked.
-  if (config.preferLogin || localStorage.getItem(storageKey)) {
+  if (!guestMode && (config.preferLogin || localStorage.getItem(storageKey))) {
     let queued;
     const deferPlay = event => {
       event.stopImmediatePropagation();

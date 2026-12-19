@@ -58,6 +58,30 @@ python3 serve_local.py --port 0 --party-server http://127.0.0.1:8787
 
 舊版存檔的血量在載入時乘 50 一次。本機試玩可用 `WORLD_BOSS_TIMES=always WORLD_BOSS_MINUTES=60 npm run party:server` 讓每場接續開放，再用 `python3 serve_local.py --port 0 --party-server http://127.0.0.1:8787` 開遊戲。
 
+### 世界王貢獻日誌
+
+擊敗或逾時結算時，戰鬥服務會為每位有正點數回報的玩家輸出一行 `world_boss_contribution` JSON。同一活動中重進或換分頁會合併計算。沒有傷害的身分綁定、重複序號、已被取代或已關閉場次的回報都不計入。管理員取消的場次不結算。
+
+設定 `WORLD_BOSS_FILE` 時，進行中的統計會隨快照保存。每次結算會另存一份 `<WORLD_BOSS_FILE>.contributions/<活動開始的 Unix 毫秒>.jsonl`，下一場開啟後仍可查閱。Compose 預設目錄是 `/data/world-boss.json.contributions/`。每行有活動編號 `eventId`、開始與結束時間、結果、名次、顯示名稱、職業，以及用於區分同名玩家的 `playerRef`。此欄是玩家鍵的 SHA-256 前 16 個十六進位字元，同一人換瀏覽器可能會有不同值。檔案僅供維運查閱，請依伺服器日誌政策輪替，勿公開。公開查詢與跑馬燈不會傳出這些統計。
+
+| 欄位 | 統計方式 |
+|---|---|
+| `rawDamage` | 客戶端回報自己打掉的蟻后 HP，包含組隊時的個人傷害，不含鑽地加分。若有批次缺少有效的 HP 資料（例如舊客戶端），整場此欄為 `null`。這個欄位僅供分析，不影響計分。 |
+| `rawPoints` | 套用速率上限前的討伐點，包含鑽地加分。 |
+| `acceptedPoints`、`pooledPoints` | 分別是計入排名的討伐點與實際扣除的全服血量。尾刀溢傷只計入前者。 |
+| `clippedPoints`、`clippedPercent` | 原始討伐點減去計入排名的點數，以及差額占原始討伐點的百分比。尾刀溢傷不算截斷。 |
+| `reports`、`capHits`、`capHitPercent` | 有正點數的有效回報次數、達到或超過當批上限的次數，以及觸頂占有效回報的百分比。 |
+| `clippedReports` | 實際被截斷的批次數。剛好打滿上限只算觸頂。 |
+| `partial` | 從舊快照接續而有部分已入帳點數缺少統計時為 `true`。日誌只計入有觀測資料的批次。 |
+
+例如本批上限為 600 點，回報 1,200 點，全服剩餘 100 點。排名計入 600 點，全服扣血 100 點，截斷 600 點（50%）。此批觸頂和截斷各計一次。
+
+從戰鬥服務的 Compose 專案目錄查詢最近 24 小時內的結算紀錄，可執行以下命令。
+
+```sh
+docker compose logs --since 24h --no-log-prefix party | grep '"type":"world_boss_contribution"'
+```
+
 ### 貢獻獎核發
 
 `POST /world-boss/rank-reward` 接受 `{kind, id, eventId, run, claimId}`。身分沿用討伐點服務。每次結算建立一個隨機 24 位十六進位的 `claimId`，只在該次請求需要重試時重用。每個 IP 每分鐘最多 600 次領獎請求，與討伐點回報分開計算。

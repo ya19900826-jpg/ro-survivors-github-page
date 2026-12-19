@@ -101,7 +101,7 @@ test("festival sync ignores other modes and invalid or legacy snapshots",()=>{
     assert.deepEqual(balls(f.game),[]);
     assert.deepEqual(partyFestivalState(f.game),{});
   }
-  for(const bad of [undefined,null,{},[3],["1"],Array(33).fill(0)]){
+  for(const bad of [undefined,null,{},[6],["1"],Array(33).fill(0)]){
     const f=fixture();syncPartyFestivalBalls(f.game,bad);
     assert.deepEqual(balls(f.game),[]);
     assert.equal(f.game.partyFestivalSynced,undefined);
@@ -112,7 +112,7 @@ test("battle snapshots and both settlement packets validate optional festival le
   for(const packet of [{k:"mobs",n:[],u:[],d:[],g:[]},{k:"win",secs:10},{k:"over",win:true}]){
     assert.equal(validateBattleData(packet),true,"older clients can omit balls");
     assert.equal(validateBattleData({...packet,balls:[0,0,0,0,0,1,2]}),true);
-    for(const balls of [null,{},[3],["1"],Array(33).fill(0)])
+    for(const balls of [null,{},[6],["1"],Array(33).fill(0)])
       assert.equal(validateBattleData({...packet,balls}),false);
   }
 });

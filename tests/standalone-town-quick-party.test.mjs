@@ -248,18 +248,20 @@ test("start refuses an existing party, a blocked character and invalid trips", (
 
 test("quick party always uses Normal mode, default details and 3x speed", async () => {
   const fixed = tripA;
-  assert.deepEqual(quickPartyTrip("prontera"), fixed);
+  for (const stage of QUICK_PARTY_STAGES) {
+    assert.deepEqual(quickPartyTrip(stage), {stage,diff:fixed.diff}, stage);
+  }
   assert.equal(quickPartyKey(fixed), JSON.stringify(fixed));
-  assert.equal(PARTY_DEFAULT_TRIP.diff.pace, 1);
-  // Easy mode, raised sliders, challenges and slower paces are not quick-party trips.
-  for (const diff of [PARTY_DEFAULT_TRIP.diff,{...fixed.diff,easy:1},{...fixed.diff,count:2},{...fixed.diff,pace:2},{...fixed.diff,bank:1}]) {
+  assert.equal(PARTY_DEFAULT_TRIP.diff.pace, 1, "ordinary parties still default to 1x");
+  // Legacy seekers with omitted or 1x pace and other settings cannot match.
+  const {pace,...noPace} = fixed.diff;
+  for (const diff of [noPace,PARTY_DEFAULT_TRIP.diff,{...fixed.diff,pace:2},{...fixed.diff,easy:1},{...fixed.diff,count:2},{...fixed.diff,bank:1}]) {
     assert.equal(quickPartyKey({stage:"prontera",diff}), null, JSON.stringify(diff));
     assert.equal(validQuickSeek({trip:{stage:"prontera",diff},at:5}), null);
   }
   // Quick party leaves the tier 3+ challenge checks off.
   for (const stage of ["geffen","glast_heim","geffen_dungeon"]) {
     assert.ok(QUICK_PARTY_STAGES.includes(stage));
-    assert.deepEqual(quickPartyTrip(stage), {stage,diff:fixed.diff});
     assert.ok(quickPartyKey({stage,diff:fixed.diff}));
     for (const key of ["bossUp","revenge","totem","caster"])
       assert.equal(quickPartyKey({stage,diff:{...fixed.diff,[key]:1}}), null, key);
@@ -300,6 +302,7 @@ test("Presence and invitations carry only a validated trip", () => {
   assert.equal(quickLeader([{id:"b",at:5},{id:"a",at:5}]).id, "a");
   const base = {type:"invite",inviteId:crypto.randomUUID(),code:"ABCDEF",expiresAt:Date.now()+1000};
   assert.equal(validTownPartyMessage({...base,quick:quickPartyKey(tripA)}).quick, quickPartyKey(tripA));
+  assert.equal("quick" in validTownPartyMessage({...base,quick:JSON.stringify(PARTY_DEFAULT_TRIP)}), false, "1x invites cannot auto-match");
   assert.equal("quick" in validTownPartyMessage({...base,quick:'{"stage":"nowhere"}'}), false);
   assert.equal("quick" in validTownPartyMessage({...base,quick:"not json"}), false);
 });

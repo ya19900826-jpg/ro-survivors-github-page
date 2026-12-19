@@ -227,6 +227,7 @@
     "npc_lantern_girl": "sprites/npc_lantern_girl.json",
     "dark_snake_lord_pet": "sprites/dark_snake_lord_pet.json",
     "maya_pet": "sprites/maya_pet.json",
+    "garm_pet": "sprites/garm_pet.json",
     "kobold_2": "sprites/kobold_2.json",
     "kobold_3": "sprites/kobold_3.json",
     "kobold_archer": "sprites/kobold_archer.json",
@@ -306,7 +307,22 @@
     "lab_wizard": "sprites/biolab_b1/lab_wizard.json",
     "lab_blacksmith": "sprites/biolab_b1/lab_blacksmith.json",
     "lab_hunter": "sprites/biolab_b1/lab_hunter.json",
-    "npc_lab_director": "sprites/biolab_b1/npc_lab_director.json"
+    "npc_lab_director": "sprites/biolab_b1/npc_lab_director.json",
+    "cookie_xmas": "sprites/xmas/cookie_xmas.json",
+    "marin": "sprites/xmas/marin.json",
+    "garm_baby": "sprites/xmas/garm_baby.json",
+    "cookie": "sprites/xmas/cookie.json",
+    "cruiser": "sprites/xmas/cruiser.json",
+    "mystcase": "sprites/xmas/mystcase.json",
+    "xmas_jakk": "sprites/xmas/xmas_jakk.json",
+    "ice_titan": "sprites/xmas/ice_titan.json",
+    "snowier": "sprites/xmas/snowier.json",
+    "antonio": "sprites/xmas/antonio.json",
+    "xmas_goblin": "sprites/xmas/xmas_goblin.json",
+    "xmas_orc": "sprites/xmas/xmas_orc.json",
+    "knight_of_windstorm": "sprites/xmas/knight_of_windstorm.json",
+    "garm": "sprites/xmas/garm.json",
+    "npc_santa": "sprites/xmas/npc_santa.json"
   },
   "icons": {
     "job_knight": "icons/job_knight.png",
@@ -2339,7 +2355,65 @@
     "biolab_b1__attack_axe": "sounds/biolab_b1/biolab_b1__attack_axe.wav",
     "biolab_b1__attack_rod": "sounds/biolab_b1/biolab_b1__attack_rod.wav",
     "biolab_b1__attack_sword": "sounds/geffen_dungeon/geffen_dungeon__swordman_attack.wav",
-    "biolab_b1__attack_katar": "sounds/biolab_b1/biolab_b1__attack_katar.wav"
+    "biolab_b1__attack_katar": "sounds/biolab_b1/biolab_b1__attack_katar.wav",
+    "xmas_cookie_stand": "sounds/xmas/xmas_cookie_stand.wav",
+    "xmas_cookie_move": "sounds/cookie_move.wav",
+    "xmas_cookie_attack": "sounds/xmas/xmas_cookie_attack.wav",
+    "xmas_cookie_damage": "sounds/xmas/xmas_cookie_damage.wav",
+    "xmas_cookie_die": "sounds/xmas/xmas_cookie_die.wav",
+    "xmas_poring_move": "sounds/poring_move.wav",
+    "xmas_poring_attack": "sounds/poring_attack.wav",
+    "xmas_poring_damage": "sounds/poring_damage.wav",
+    "xmas_poring_die": "sounds/poring_die.wav",
+    "xmas_garm_baby_stand1": "sounds/xmas/xmas_garm_baby_stand1.wav",
+    "xmas_garm_baby_stand2": "sounds/xmas/xmas_garm_baby_stand2.wav",
+    "xmas_garm_baby_damage": "sounds/xmas/xmas_garm_baby_damage.wav",
+    "xmas_monster_flesh": "sounds/monster_flesh.wav",
+    "xmas_cruiser_stand1": "sounds/xmas/xmas_cruiser_stand1.wav",
+    "xmas_cruiser_move2": "sounds/xmas/xmas_cruiser_move2.wav",
+    "xmas_cruiser_move1": "sounds/xmas/xmas_cruiser_move1.wav",
+    "xmas_cruiser_attack": "sounds/xmas/xmas_cruiser_attack.wav",
+    "xmas_cruiser_die1": "sounds/xmas/xmas_cruiser_die1.wav",
+    "xmas_cruiser_die2": "sounds/xmas/xmas_cruiser_die2.wav",
+    "xmas_mystcase_move": "sounds/xmas/xmas_mystcase_move.wav",
+    "xmas_mystcase_attack": "sounds/xmas/xmas_mystcase_attack.wav",
+    "xmas_mystcase_die": "sounds/xmas/xmas_mystcase_die.wav",
+    "xmas_jakk_move": "sounds/xmas/xmas_jakk_move.wav",
+    "xmas_jakk_attack": "sounds/xmas/xmas_jakk_attack.wav",
+    "xmas_jakk_die": "sounds/xmas/xmas_jakk_die.wav",
+    "xmas_ice_titan_stand": "sounds/xmas/xmas_ice_titan_stand.wav",
+    "xmas_ice_titan_move": "sounds/xmas/xmas_ice_titan_move.wav",
+    "xmas_ice_titan_attack": "sounds/xmas/xmas_ice_titan_attack.wav",
+    "xmas_ice_titan_damage": "sounds/xmas/xmas_ice_titan_damage.wav",
+    "xmas_ice_titan_die": "sounds/xmas/xmas_ice_titan_die.wav",
+    "xmas_snowier_stand": "sounds/xmas/xmas_snowier_stand.wav",
+    "xmas_snowier_move": "sounds/xmas/xmas_snowier_move.wav",
+    "xmas_snowier_attack": "sounds/xmas/xmas_snowier_attack.wav",
+    "xmas_snowier_attack2": "sounds/xmas/xmas_snowier_attack2.wav",
+    "xmas_snowier_damage": "sounds/xmas/xmas_snowier_damage.wav",
+    "xmas_snowier_die": "sounds/xmas/xmas_snowier_die.wav",
+    "xmas_snowier_die2": "sounds/xmas/xmas_snowier_die2.wav",
+    "xmas_antonio_stand": "sounds/xmas/xmas_antonio_stand.wav",
+    "xmas_antonio_attack": "sounds/xmas/xmas_antonio_attack.wav",
+    "xmas_antonio_die": "sounds/xmas/xmas_antonio_die.wav",
+    "xmas_goblin_attack": "sounds/goblin_attack.wav",
+    "xmas_goblin_damage": "sounds/goblin_damage.wav",
+    "xmas_goblin_die": "sounds/goblin_die.wav",
+    "xmas_ork_warrior_breath": "sounds/ork_warrior_breath.wav",
+    "xmas_ork_warrior_step1": "sounds/ork_warrior_step1.wav",
+    "xmas_ork_warrior_step2": "sounds/ork_warrior_step2.wav",
+    "xmas_ork_warrior_attack1": "sounds/ork_warrior_attack1.wav",
+    "xmas_ork_warrior_attack2": "sounds/ork_warrior_attack2.wav",
+    "xmas_ork_warrior_damage": "sounds/ork_warrior_damage.wav",
+    "xmas_knight_of_windstorm_move1": "sounds/xmas/xmas_knight_of_windstorm_move1.wav",
+    "xmas_knight_of_windstorm_move2": "sounds/xmas/xmas_knight_of_windstorm_move2.wav",
+    "xmas_knight_of_windstorm_attack": "sounds/xmas/xmas_knight_of_windstorm_attack.wav",
+    "xmas_knight_of_windstorm_damage": "sounds/xmas/xmas_knight_of_windstorm_damage.wav",
+    "xmas_knight_of_windstorm_die": "sounds/xmas/xmas_knight_of_windstorm_die.wav",
+    "xmas_garm_stand": "sounds/xmas/xmas_garm_stand.wav",
+    "xmas_garm_move1": "sounds/xmas/xmas_garm_move1.wav",
+    "xmas_garm_move2": "sounds/xmas/xmas_garm_move2.wav",
+    "xmas_garm_attack": "sounds/xmas/xmas_garm_attack.wav"
   },
   "bgm": {
     "field": "bgm/field.mp3",
@@ -2361,7 +2435,8 @@
     "geffen_dungeon": "bgm/geffen_dungeon.mp3",
     "ant_hell": "bgm/ant_hell.mp3",
     "clock_tower": "bgm/clock_tower.mp3",
-    "biolab_b1": "bgm/biolab_b1.mp3"
+    "biolab_b1": "bgm/biolab_b1.mp3",
+    "xmas": "bgm/xmas.mp3"
   },
   "maps": {
     "prt_fild08": "maps/prt_fild08/map.json",
@@ -2391,7 +2466,8 @@
     "anthell02": "maps/anthell02/map.json",
     "c_tower2": "maps/c_tower2/map.json",
     "lhz_dun01": "maps/lhz_dun01/map.json",
-    "lhz_dun01_arena": "maps/lhz_dun01/arena/map.json"
+    "lhz_dun01_arena": "maps/lhz_dun01/arena/map.json",
+    "xmas_fild01": "maps/xmas_fild01/map.json"
   },
   "characters": {
     "bodies": {
@@ -11109,6 +11185,16 @@
         "Type: Monster Egg"
       ]
     },
+    "9150": {
+      "name": "Garm Baby Egg",
+      "slots": 0,
+      "icon": "items/9009.png",
+      "description": [
+        "An egg in which a Garm Baby rests. Garm drops it in the Snow Festival.",
+        "_______________________",
+        "Type: Monster Egg"
+      ]
+    },
     "10003": {
       "name": "Transparent Head Protector",
       "slots": 0,
@@ -12804,6 +12890,412 @@
         "_______________________",
         "Requirement:",
         "Base Level 20"
+      ]
+    },
+    "2236": {
+      "name": "Santa's Hat",
+      "slots": 0,
+      "icon": "items/2236.png",
+      "description": [
+        "A Christmas costume from the Snow Festival in Lutie.",
+        "_______________________",
+        "Type: Costume",
+        "Position: Upper",
+        "Weight: 0"
+      ]
+    },
+    "5381": {
+      "name": "Santa Poring Hat",
+      "slots": 0,
+      "icon": "items/5381.png",
+      "description": [
+        "A Christmas costume from the Snow Festival in Lutie.",
+        "_______________________",
+        "Type: Costume",
+        "Position: Upper",
+        "Weight: 0"
+      ]
+    },
+    "5382": {
+      "name": "Bell Ribbon",
+      "slots": 0,
+      "icon": "items/5382.png",
+      "description": [
+        "A Christmas costume from the Snow Festival in Lutie.",
+        "_______________________",
+        "Type: Costume",
+        "Position: Upper",
+        "Weight: 0"
+      ]
+    },
+    "5384": {
+      "name": "Pompom Santa Hat",
+      "slots": 0,
+      "icon": "items/5384.png",
+      "description": [
+        "A Christmas costume from the Snow Festival in Lutie.",
+        "_______________________",
+        "Type: Costume",
+        "Position: Upper",
+        "Weight: 0"
+      ]
+    },
+    "5738": {
+      "name": "Snowman Hat",
+      "slots": 0,
+      "icon": "items/5738.png",
+      "description": [
+        "A Christmas costume from the Snow Festival in Lutie.",
+        "_______________________",
+        "Type: Costume",
+        "Position: Upper",
+        "Weight: 0"
+      ]
+    },
+    "5742": {
+      "name": "Rudolph Santa Hat",
+      "slots": 0,
+      "icon": "items/5742.png",
+      "description": [
+        "A Christmas costume from the Snow Festival in Lutie.",
+        "_______________________",
+        "Type: Costume",
+        "Position: Upper",
+        "Weight: 0"
+      ]
+    },
+    "18671": {
+      "name": "Rudolph Hairband",
+      "slots": 0,
+      "icon": "items/18671.png",
+      "description": [
+        "A Christmas costume from the Snow Festival in Lutie.",
+        "_______________________",
+        "Type: Costume",
+        "Position: Upper",
+        "Weight: 0"
+      ]
+    },
+    "19413": {
+      "name": "Snowflake Tiara",
+      "slots": 0,
+      "icon": "items/19413.png",
+      "description": [
+        "A Christmas costume from the Snow Festival in Lutie.",
+        "_______________________",
+        "Type: Costume",
+        "Position: Upper",
+        "Weight: 0"
+      ]
+    },
+    "19955": {
+      "name": "Mini Christmas Tree",
+      "slots": 0,
+      "icon": "items/19955.png",
+      "description": [
+        "A Christmas costume from the Snow Festival in Lutie.",
+        "_______________________",
+        "Type: Costume",
+        "Position: Upper",
+        "Weight: 0"
+      ]
+    },
+    "19686": {
+      "name": "Santa Doll Hairband",
+      "slots": 0,
+      "icon": "items/19686.png",
+      "description": [
+        "A Christmas costume from the Snow Festival in Lutie.",
+        "_______________________",
+        "Type: Costume",
+        "Position: Upper",
+        "Weight: 0"
+      ]
+    },
+    "19976": {
+      "name": "Cat Santa Hat",
+      "slots": 0,
+      "icon": "items/19976.png",
+      "description": [
+        "A Christmas costume from the Snow Festival in Lutie.",
+        "_______________________",
+        "Type: Costume",
+        "Position: Upper",
+        "Weight: 0"
+      ]
+    },
+    "20222": {
+      "name": "Blue Pompom Santa Hat",
+      "slots": 0,
+      "icon": "items/20222.png",
+      "description": [
+        "A Christmas costume from the Snow Festival in Lutie.",
+        "_______________________",
+        "Type: Costume",
+        "Position: Upper",
+        "Weight: 0"
+      ]
+    },
+    "400232": {
+      "name": "Crushed Snowman",
+      "slots": 0,
+      "icon": "items/400232.png",
+      "description": [
+        "A Christmas costume from the Snow Festival in Lutie.",
+        "_______________________",
+        "Type: Costume",
+        "Position: Upper",
+        "Weight: 0"
+      ]
+    },
+    "5811": {
+      "name": "Santa's Beard",
+      "slots": 0,
+      "icon": "items/5811.png",
+      "description": [
+        "A Christmas costume from the Snow Festival in Lutie.",
+        "_______________________",
+        "Type: Costume",
+        "Position: Lower",
+        "Weight: 0"
+      ]
+    },
+    "31908": {
+      "name": "Antler Top Hat",
+      "slots": 0,
+      "icon": "items/31908.png",
+      "description": [
+        "A Christmas costume from the Snow Festival in Lutie.",
+        "_______________________",
+        "Type: Costume",
+        "Position: Upper",
+        "Weight: 0"
+      ]
+    },
+    "400558": {
+      "name": "Snow Head",
+      "slots": 0,
+      "icon": "items/400558.png",
+      "description": [
+        "A Christmas costume from the Snow Festival in Lutie.",
+        "_______________________",
+        "Type: Costume",
+        "Position: Upper",
+        "Weight: 0"
+      ]
+    },
+    "400585": {
+      "name": "Christmas Snowman Hat",
+      "slots": 0,
+      "icon": "items/400585.png",
+      "description": [
+        "A Christmas costume from the Snow Festival in Lutie.",
+        "_______________________",
+        "Type: Costume",
+        "Position: Upper",
+        "Weight: 0"
+      ]
+    },
+    "20269": {
+      "name": "White Fox Ear Bell Ribbon",
+      "slots": 0,
+      "icon": "items/20269.png",
+      "description": [
+        "A Christmas costume from the Snow Festival in Lutie.",
+        "_______________________",
+        "Type: Costume",
+        "Position: Upper",
+        "Weight: 0"
+      ]
+    },
+    "5610": {
+      "name": "Ice Wing Ears",
+      "slots": 0,
+      "icon": "items/5610.png",
+      "description": [
+        "A Christmas costume from the Snow Festival in Lutie.",
+        "_______________________",
+        "Type: Costume",
+        "Position: Middle",
+        "Weight: 0"
+      ]
+    },
+    "420428": {
+      "name": "Frosty Breath",
+      "slots": 0,
+      "icon": "items/420428.png",
+      "description": [
+        "A Christmas costume from the Snow Festival in Lutie.",
+        "_______________________",
+        "Type: Costume",
+        "Position: Lower",
+        "Weight: 0"
+      ]
+    },
+    "12355": {
+      "name": "Christmas Gift",
+      "slots": 0,
+      "icon": "items/12355.png",
+      "description": [
+        "From the Snow Festival in Lutie: open it or trade it in with Santa Claus in the plaza.",
+        "_______________________",
+        "Weight: 0"
+      ]
+    },
+    "22685": {
+      "name": "Stormy Knight's Gift",
+      "slots": 0,
+      "icon": "items/22685.png",
+      "description": [
+        "From the Snow Festival in Lutie: open it or trade it in with Santa Claus in the plaza.",
+        "_______________________",
+        "Weight: 0"
+      ]
+    },
+    "6098": {
+      "name": "Snow Crystal",
+      "slots": 0,
+      "icon": "items/6098.png",
+      "description": [
+        "From the Snow Festival in Lutie: open it or trade it in with Santa Claus in the plaza.",
+        "_______________________",
+        "Weight: 0"
+      ]
+    },
+    "12812": {
+      "name": "Frost Shard",
+      "slots": 0,
+      "icon": "items/12812.png",
+      "description": [
+        "From the Snow Festival in Lutie: open it or trade it in with Santa Claus in the plaza.",
+        "_______________________",
+        "Weight: 0"
+      ]
+    },
+    "31132": {
+      "name": "Christmas Wreath Hat",
+      "slots": 0,
+      "icon": "items/31132.png",
+      "description": [
+        "A Christmas costume from the Snow Festival in Lutie.",
+        "_______________________",
+        "Type: Costume",
+        "Position: Upper",
+        "Weight: 0"
+      ]
+    },
+    "19685": {
+      "name": "Glowing Santa Poring",
+      "slots": 0,
+      "icon": "items/19685.png",
+      "description": [
+        "A Christmas costume from the Snow Festival in Lutie.",
+        "_______________________",
+        "Type: Costume",
+        "Position: Upper",
+        "Weight: 0"
+      ]
+    },
+    "19543": {
+      "name": "Wolf Hood",
+      "slots": 0,
+      "icon": "items/19543.png",
+      "description": [
+        "A Christmas costume from the Snow Festival in Lutie.",
+        "_______________________",
+        "Type: Costume",
+        "Position: Upper",
+        "Weight: 0"
+      ]
+    },
+    "31620": {
+      "name": "Snow Fox",
+      "slots": 0,
+      "icon": "items/31620.png",
+      "description": [
+        "A Christmas costume from the Snow Festival in Lutie.",
+        "_______________________",
+        "Type: Costume",
+        "Position: Upper",
+        "Weight: 0"
+      ]
+    },
+    "400708": {
+      "name": "Wolf Officer Hat",
+      "slots": 0,
+      "icon": "items/400708.png",
+      "description": [
+        "A Christmas costume from the Snow Festival in Lutie.",
+        "_______________________",
+        "Type: Costume",
+        "Position: Upper",
+        "Weight: 0"
+      ]
+    },
+    "31179": {
+      "name": "Wolf Masquerade",
+      "slots": 0,
+      "icon": "items/31179.png",
+      "description": [
+        "A Christmas costume from the Snow Festival in Lutie.",
+        "_______________________",
+        "Type: Costume",
+        "Position: Middle",
+        "Weight: 0"
+      ]
+    },
+    "20071": {
+      "name": "Warg in Mouth",
+      "slots": 0,
+      "icon": "items/20071.png",
+      "description": [
+        "A Christmas costume from the Snow Festival in Lutie.",
+        "_______________________",
+        "Type: Costume",
+        "Position: Lower",
+        "Weight: 0"
+      ]
+    },
+    "18903": {
+      "name": "Frozen Rose",
+      "slots": 0,
+      "icon": "items/18903.png",
+      "description": [
+        "A Christmas costume from the Snow Festival in Lutie.",
+        "_______________________",
+        "Type: Costume",
+        "Position: Lower",
+        "Weight: 0"
+      ]
+    },
+    "7036": {
+      "name": "Garm's Fang",
+      "slots": 0,
+      "icon": "items/7036.png",
+      "description": [
+        "From the Snow Festival in Lutie: open it or trade it in with Santa Claus in the plaza.",
+        "_______________________",
+        "Weight: 0"
+      ]
+    },
+    "6256": {
+      "name": "Ice Fragment",
+      "slots": 0,
+      "icon": "items/6256.png",
+      "description": [
+        "From the Snow Festival in Lutie: open it or trade it in with Santa Claus in the plaza.",
+        "_______________________",
+        "Weight: 0"
+      ]
+    },
+    "7219": {
+      "name": "Wish Stocking",
+      "slots": 0,
+      "icon": "items/7219.png",
+      "description": [
+        "From the Snow Festival in Lutie: open it or trade it in with Santa Claus in the plaza.",
+        "_______________________",
+        "Weight: 0"
       ]
     }
   },
@@ -15148,6 +15640,118 @@
       "420225": {
         "m": "parts/equip/acc_420225_m.json",
         "f": "parts/equip/acc_420225_f.json"
+      },
+      "2236": {
+        "m": "parts/equip/acc_2236_m.json",
+        "f": "parts/equip/acc_2236_f.json"
+      },
+      "5381": {
+        "m": "parts/equip/acc_5381_m.json",
+        "f": "parts/equip/acc_5381_f.json"
+      },
+      "5382": {
+        "m": "parts/equip/acc_5382_m.json",
+        "f": "parts/equip/acc_5382_f.json"
+      },
+      "5384": {
+        "m": "parts/equip/acc_5384_m.json",
+        "f": "parts/equip/acc_5384_f.json"
+      },
+      "5738": {
+        "m": "parts/equip/acc_5738_m.json",
+        "f": "parts/equip/acc_5738_f.json"
+      },
+      "5742": {
+        "m": "parts/equip/acc_5742_m.json",
+        "f": "parts/equip/acc_5742_f.json"
+      },
+      "18671": {
+        "m": "parts/equip/acc_18671_m.json",
+        "f": "parts/equip/acc_18671_f.json"
+      },
+      "19413": {
+        "m": "parts/equip/acc_19413_m.json",
+        "f": "parts/equip/acc_19413_f.json"
+      },
+      "19955": {
+        "m": "parts/equip/acc_19955_m.json",
+        "f": "parts/equip/acc_19955_f.json"
+      },
+      "19686": {
+        "m": "parts/equip/acc_19686_m.json",
+        "f": "parts/equip/acc_19686_f.json"
+      },
+      "19976": {
+        "m": "parts/equip/acc_19976_m.json",
+        "f": "parts/equip/acc_19976_f.json"
+      },
+      "20222": {
+        "m": "parts/equip/acc_20222_m.json",
+        "f": "parts/equip/acc_20222_f.json"
+      },
+      "400232": {
+        "m": "parts/equip/acc_400232_m.json",
+        "f": "parts/equip/acc_400232_f.json"
+      },
+      "5811": {
+        "m": "parts/equip/acc_5811_m.json",
+        "f": "parts/equip/acc_5811_f.json"
+      },
+      "31908": {
+        "m": "parts/equip/acc_31908_m.json",
+        "f": "parts/equip/acc_31908_f.json"
+      },
+      "400558": {
+        "m": "parts/equip/acc_400558_m.json",
+        "f": "parts/equip/acc_400558_f.json"
+      },
+      "400585": {
+        "m": "parts/equip/acc_400585_m.json",
+        "f": "parts/equip/acc_400585_f.json"
+      },
+      "20269": {
+        "m": "parts/equip/acc_20269_m.json",
+        "f": "parts/equip/acc_20269_f.json"
+      },
+      "5610": {
+        "m": "parts/equip/acc_5610_m.json",
+        "f": "parts/equip/acc_5610_f.json"
+      },
+      "420428": {
+        "m": "parts/equip/acc_420428_m.json",
+        "f": "parts/equip/acc_420428_f.json"
+      },
+      "31132": {
+        "m": "parts/equip/acc_31132_m.json",
+        "f": "parts/equip/acc_31132_f.json"
+      },
+      "19685": {
+        "m": "parts/equip/acc_19685_m.json",
+        "f": "parts/equip/acc_19685_f.json"
+      },
+      "19543": {
+        "m": "parts/equip/acc_19543_m.json",
+        "f": "parts/equip/acc_19543_f.json"
+      },
+      "31620": {
+        "m": "parts/equip/acc_31620_m.json",
+        "f": "parts/equip/acc_31620_f.json"
+      },
+      "400708": {
+        "m": "parts/equip/acc_400708_m.json",
+        "f": "parts/equip/acc_400708_f.json"
+      },
+      "31179": {
+        "m": "parts/equip/acc_31179_m.json",
+        "f": "parts/equip/acc_31179_f.json"
+      },
+      "20071": {
+        "m": "parts/equip/acc_20071_m.json",
+        "f": "parts/equip/acc_20071_f.json"
+      },
+      "18903": {
+        "m": "parts/equip/acc_18903_m.json",
+        "f": "parts/equip/acc_18903_f.json"
       }
     },
     "weapons": {

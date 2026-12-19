@@ -1,3 +1,4 @@
+import {saveKey} from "./save-slots.js";
 import {DUEL_PICKS,DUEL_SECONDS,DUEL_DRAFT_KEY,duelComplete} from "./standalone-duel-protocol.js";
 
 export function mountDuelBattle({game:g,coop,client,room,native,onStarted=()=>{},onFinish,onAbort}){
@@ -8,7 +9,7 @@ export function mountDuelBattle({game:g,coop,client,room,native,onStarted=()=>{}
   const panel=document.createElement("section");panel.id="pvp-scoreboard";panel.className="ro-window duel-panel";panel.setAttribute("aria-label","1v1 決鬥狀態");
   const title=document.createElement("b"),progress=document.createElement("p"),status=document.createElement("p"),health=document.createElement("meter"),ready=document.createElement("button");
   health.min=0;health.max=1;health.value=1;health.setAttribute("aria-label",`${opponent.name} 血量`);status.setAttribute("role","status");ready.className="ro-btn primary";ready.type="button";ready.dataset.duelReady="";ready.textContent="準備決鬥";panel.append(title,progress,health,status,ready);document.getElementById("hud").append(panel);
-  const key=DUEL_DRAFT_KEY;
+  const key=saveKey(DUEL_DRAFT_KEY);
   function save(){
     try{sessionStorage.setItem(key,JSON.stringify({...draft,snapshot:g.snapshot()}));}
     catch{abort("無法保存決鬥選卡，請確認瀏覽器儲存空間後重新邀請。");}

@@ -195,6 +195,7 @@
 - **服務**：`server/world-boss.mjs` 掛在組隊戰鬥服務上（同一個網址），`WORLD_BOSS=off` 可關閉。`GET /world-boss` 是公開狀態；`POST /world-boss` 帶玩家 ID 回傳自己的點數與排名，可同時附上回報。`/health` 的 `worldBoss` 表示服務支援。
 - **時段**　預設 `WORLD_BOSS_TIMES=always`，每小時整點開場。`WORLD_BOSS_MINUTES` 預設 30 分鐘，例如 12:00 開打、12:30 超時、12:45 預告、13:00 開下一場。也可以設定逗號分隔的台灣時間清單。
 - **存檔**：每 10 秒與關閉時寫入 `WORLD_BOSS_FILE`（Compose 放在 `world-boss` volume 的 `/data/world-boss.json`），重啟後接續同一場與同一份排名。
+- **貢獻日誌**　擊敗或逾時後，伺服器按玩家彙總該次活動的個人 HP 傷害、原始討伐點、計入排名的點數與全服扣血量。觸頂次數包含剛好打滿的批次，截斷次數只計超額批次。截斷比例以總截斷點數除以總原始討伐點。詳見[後端日誌欄位與查詢方式](../server/README.md#世界王貢獻日誌)。
 - **回報**　瀏覽器每 2 秒回報一次。伺服器確認該批後，超出上限的點數直接捨棄，下一批只送新取得的點數。若未收到回應，則以原序號和相同內容重試。伺服器以 `previousAccepted` 回傳原批次已入帳的點數，避免重複扣血、重播鑽地或重抽最後一擊。
 - **限流提示**　同一 IP 的查詢與回報每分鐘最多 600 次。收到 HTTP 429 後，畫面顯示「伺服器限流」和重試倒數，等 `Retry-After` 指定的時間過後再送。逾時、連線中斷與服務異常分開提示。代理設定見[部署說明](../server/README.md#caddy-與玩家-ip)。
 - **身分**：服務以「玩家鍵」計點與排行，格式是 `種類:ID`。現在只有 `anon`：每個瀏覽器設定檔一個隨機 ID（`ro-survivors.world-boss.v1`）。之後加入帳號登入時，在 `party-server.mjs` 的 `worldBossIdentity` 驗證登入憑證並回傳 `account:<帳號ID>`；計點、排行與存檔格式都不用改。目前送 `account` 會得到 401。
