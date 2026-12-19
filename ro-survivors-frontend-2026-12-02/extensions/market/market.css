@@ -49,3 +49,7 @@
 #ro-market .market-primary { background: #8a6d3b !important; color: #fff; }
 #market-qty { width: 72px; padding: 4px 6px; }
 #ro-market .market-note { font-size: 12px; color: #7a7263; margin: 10px 0 0; }
+#ro-market .market-section { margin: 14px 0 4px; font-size: 15px; color: #8a6d3b; }
+#ro-market .market-input { padding: 5px 7px; border: 1px solid #cbbd8f; border-radius: 6px; min-width: 0; }
+#ro-market .market-price-input { width: 84px; flex: none; }
+#ro-market select.market-input { flex: none; }

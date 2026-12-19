@@ -3,6 +3,9 @@ import {
   ACCOUNT_KEY, CHARACTERS_KEY, MARKET_KEY, BACKUP_KEY,
   BUY_CATALOG, MarketError, dailyStock, todayKey, normalizeMarketState,
   sellableGear, stackSellPrice, applySellGear, applySellStack, applyBuy,
+  playerApiBase, generateToken, validPlayerToken, validNickname, sellerGets,
+  applyDepositGear, applyDepositStack, applyDepositKafra, applyWithdrawPayload,
+  TOKEN_KEY, APPLIED_RECEIPTS_KEY,
 } from "./logic.js";
 
 const QUALITY_NAMES = ["普通", "優良", "稀有", "史詩", "傳說", "神話"];
@@ -25,7 +28,8 @@ export function createPanel() {
     '<button type="button" id="market-close" aria-label="關閉">×</button></header>',
     '<div class="market-tabs" role="tablist">',
     '<button type="button" id="market-tab-sell" role="tab">賣出</button>',
-    '<button type="button" id="market-tab-buy" role="tab">買入</button></div>',
+    '<button type="button" id="market-tab-buy" role="tab">買入</button>',
+    '<button type="button" id="market-tab-player" role="tab">玩家交易所</button></div>',
     '<p id="market-status" role="status"></p>',
     '<div id="market-list"></div>',
     '<div id="market-confirm" hidden>',
@@ -239,9 +243,353 @@ export function createPanel() {
     }
   }
 
+  // ---- 玩家交易所分頁 ----
+  let player = null; // {account, escrow, listings, myListings, receipts}
+  let playerBusy = false;
+  const search = { kind: "", q: "", sort: "new" };
+
+  const apiBase = () => playerApiBase(localStorage);
+  function ensureToken() {
+    let token = localStorage.getItem(TOKEN_KEY);
+    if (!validPlayerToken(token ?? "")) {
+      token = generateToken();
+      localStorage.setItem(TOKEN_KEY, token);
+    }
+    return token;
+  }
+  async function api(path, { method = "GET", body } = {}) {
+    const res = await fetch(apiBase() + path, {
+      method,
+      headers: {
+        Authorization: `Bearer ${ensureToken()}`,
+        ...(body ? { "Content-Type": "application/json" } : {}),
+      },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) throw new MarketError(data?.message ?? `交易所伺服器錯誤（${res.status}）`);
+    return data;
+  }
+  async function loadPlayer() {
+    await api("/api/register", { method: "POST", body: { token: ensureToken() } });
+    const [me, esc, listings, mine, pending] = await Promise.all([
+      api("/api/me"), api("/api/escrow"),
+      api(`/api/listings?kind=${encodeURIComponent(search.kind)}&q=${encodeURIComponent(search.q)}&sort=${search.sort}`),
+      api("/api/my/listings"), api("/api/withdraw/pending"),
+    ]);
+    player = {
+      account: me.account, escrow: esc.escrow, listings: listings.listings,
+      myListings: mine.listings, receipts: pending.receipts,
+    };
+  }
+  function appliedReceipts() {
+    try { return new Set(JSON.parse(localStorage.getItem(APPLIED_RECEIPTS_KEY) ?? "[]")); }
+    catch { return new Set(); }
+  }
+  // 提領收據寫回本機（已套用過就跳過寫入，只補 confirm），成功後向後端確認。
+  async function settleReceipt(receipt) {
+    const applied = appliedReceipts();
+    let summary = "收據已處理";
+    if (!applied.has(receipt.receiptId)) {
+      const fresh = readSave();
+      const result = applyWithdrawPayload(fresh.account, receipt.payload);
+      commit(fresh.accountRaw, result.account);
+      applied.add(receipt.receiptId);
+      localStorage.setItem(APPLIED_RECEIPTS_KEY, JSON.stringify([...applied].slice(-200)));
+      summary = result.summary;
+    }
+    await api("/api/withdraw/confirm", { method: "POST", body: { receiptId: receipt.receiptId } });
+    return summary;
+  }
+  async function playerAction(run) {
+    if (playerBusy || busy) return;
+    playerBusy = true;
+    try {
+      const message = await run();
+      await loadPlayer();
+      if (message) status(message);
+    } catch (error) {
+      status(error instanceof MarketError ? error.message : `操作失敗：${error.message}`);
+      try { await loadPlayer(); } catch { /* 保持舊資料 */ }
+    } finally {
+      playerBusy = false;
+      closeConfirm();
+      render();
+    }
+  }
+  function section(list, title) {
+    const h = document.createElement("h3");
+    h.className = "market-section";
+    h.textContent = title;
+    list.append(h);
+    return h;
+  }
+  function note(list, text) {
+    const p = document.createElement("p");
+    p.className = "market-note";
+    p.textContent = text;
+    list.append(p);
+  }
+  function inputRow(list, { label, placeholder, buttonText, onClick, type = "text", value = "" }) {
+    const el = document.createElement("div");
+    el.className = "market-row";
+    const main = document.createElement("div");
+    main.className = "market-row-main";
+    const t = document.createElement("strong"); t.textContent = label;
+    const input = document.createElement("input");
+    input.type = type; input.placeholder = placeholder; input.value = value;
+    input.className = "market-input";
+    main.append(t, input);
+    const btn = document.createElement("button");
+    btn.type = "button"; btn.textContent = buttonText;
+    btn.onclick = () => onClick(input.value.trim());
+    el.append(main, btn);
+    list.append(el);
+    return input;
+  }
+  const gearTitle = gear => `裝備 #${gear.itemId}`;
+  const gearDetail = gear => [
+    QUALITY_NAMES[Math.min(5, Math.max(0, Math.trunc(gear.quality ?? 0)))] ?? "",
+    `T${gear.tier ?? 1}`, gear.refine ? `+${gear.refine}` : "",
+    gear.ilvl ? `ilvl ${gear.ilvl}` : "",
+    gear.affixes?.length ? `詞綴 ${gear.affixes.length}` : "",
+    (gear.cards ?? []).some(c => c !== null) ? "有插卡" : "",
+  ].filter(Boolean).join(" · ");
+  const escrowTitle = e => e.kind === "gear" ? gearTitle(e.gear)
+    : `${{ cards: "卡片", materials: "材料", jewels: "寶石" }[e.kind]} #${e.itemId} ×${fmt(e.qty)}`;
+
+  function renderPlayer(list, save) {
+    if (!apiBase()) {
+      note(list, "玩家交易所尚未開通（後端未部署）。NPC 賣出／買入不受影響。");
+      return;
+    }
+    if (!player) {
+      note(list, "連線交易所中…");
+      playerAction(async () => { await loadPlayer(); return ""; });
+      return;
+    }
+    const acc = player.account;
+    section(list, `我的帳本：${acc.nickname}`);
+    note(list, `帳本餘額 ${fmt(acc.balance)} 點 · 待領款 ${fmt(acc.pending)} 點 · 本機倉庫 ${fmt(save.account.kafra ?? 0)} 點。`
+      + "上架成交收 5% 手續費（燃燒）。裝備同一件只能存入交易所一次（防複製），提領回倉庫後不能再存入。");
+    if (acc.pending > 0) {
+      list.append(row({
+        title: `待領款 ${fmt(acc.pending)} 點`, detail: "成交收入，領進帳本餘額後可提領回倉庫",
+        priceText: `${fmt(acc.pending)} 點`, buttonText: "領款",
+        onClick: () => playerAction(async () => {
+          const r = await api("/api/claim", { method: "POST", body: {} });
+          return `已領款 ${fmt(r.claimed)} 點進帳本`;
+        }),
+      }));
+    }
+    for (const receipt of player.receipts) {
+      list.append(row({
+        title: "未完成提領收據", detail: "上次提領未完成，按下完成寫回倉庫（不會重複發放）",
+        priceText: "", buttonText: "完成提領",
+        onClick: () => playerAction(() => settleReceipt(receipt)),
+      }));
+    }
+    inputRow(list, {
+      label: "暱稱", placeholder: "2–16 字", buttonText: "設定暱稱", value: acc.nickname,
+      onClick: value => playerAction(async () => {
+        if (!validNickname(value)) throw new MarketError("暱稱須為 2–16 字（中英數、空白、_、-）");
+        await api("/api/nickname", { method: "POST", body: { nickname: value } });
+        return "暱稱已更新";
+      }),
+    });
+    inputRow(list, {
+      label: "存入 kafra 到帳本", placeholder: "金額（每日上限 1,000,000）", type: "number",
+      buttonText: "存入",
+      onClick: value => askConfirm({
+        text: `存入 ${value} 卡普拉點數到交易所帳本？存入後要用提領才能拿回倉庫。`,
+        run: () => playerAction(async () => {
+          const amount = Math.trunc(Number(value));
+          if (!(amount > 0)) throw new MarketError("金額必須大於 0");
+          const fresh = readSave();
+          if ((fresh.account.kafra ?? 0) < amount) throw new MarketError("本機倉庫點數不足");
+          await api("/api/deposit/kafra", { method: "POST", body: { amount } });
+          const after = readSave();
+          commit(after.accountRaw, applyDepositKafra(after.account, amount).account);
+          return `已存入 ${fmt(amount)} 點到帳本`;
+        }),
+      }),
+    });
+    inputRow(list, {
+      label: "提領 kafra 回倉庫", placeholder: "金額", type: "number", buttonText: "提領",
+      onClick: value => playerAction(async () => {
+        const amount = Math.trunc(Number(value));
+        if (!(amount > 0)) throw new MarketError("金額必須大於 0");
+        const receipt = await api("/api/withdraw", { method: "POST", body: { type: "kafra", amount } });
+        return settleReceipt(receipt);
+      }),
+    });
+
+    section(list, "存入物品到託管");
+    const gearRows = sellableGear(save.account, save.characters).slice(0, 50);
+    for (const { gear } of gearRows) {
+      list.append(row({
+        icon: iconUrl("items", gear.itemId), title: gearTitle(gear), detail: gearDetail(gear),
+        priceText: "", buttonText: "存入",
+        onClick: () => askConfirm({
+          text: `存入${gearTitle(gear)}到交易所託管？同一件裝備只能存入一次，提領回來後不能再存入。`,
+          run: () => playerAction(async () => {
+            await api("/api/deposit/gear", { method: "POST", body: { gear } });
+            const fresh = readSave();
+            commit(fresh.accountRaw, applyDepositGear(fresh.account, fresh.characters, gear.uid).account);
+            return "裝備已存入託管，可在下方上架";
+          }),
+        }),
+      }));
+    }
+    for (const kind of ["cards", "materials", "jewels"]) {
+      for (const [id, count] of Object.entries(save.account[kind] ?? {})) {
+        if (!(count > 0)) continue;
+        list.append(row({
+          icon: kind === "jewels" ? null : iconUrl(kind === "cards" ? "cards" : "items", id),
+          title: `${{ cards: "卡片", materials: "材料", jewels: "寶石" }[kind]} #${id} ×${fmt(count)}`,
+          detail: "疊加物每日存入總上限 200 個", priceText: "", buttonText: "存入",
+          onClick: () => askConfirm({
+            text: `存入 #${id} 到託管，選擇數量後確認。`, maxQty: Math.min(999, Math.trunc(count)),
+            run: qty => playerAction(async () => {
+              await api("/api/deposit/stack", { method: "POST", body: { kind, id, qty } });
+              const fresh = readSave();
+              commit(fresh.accountRaw, applyDepositStack(fresh.account, kind, id, qty).account);
+              return `已存入 ${qty} 個到託管`;
+            }),
+          }),
+        }));
+      }
+    }
+    if (!gearRows.length) note(list, "倉庫沒有可存入的未裝備裝備。");
+
+    section(list, "我的託管（上架／提領）");
+    if (!player.escrow.length) note(list, "託管是空的，先存入物品。");
+    for (const e of player.escrow) {
+      const el = row({
+        icon: e.kind === "gear" ? iconUrl("items", e.gear.itemId)
+          : e.kind === "jewels" ? null : iconUrl(e.kind === "cards" ? "cards" : "items", e.itemId),
+        title: escrowTitle(e),
+        detail: e.kind === "gear" ? gearDetail(e.gear) : "上架數量預設全部",
+        priceText: "", buttonText: "提領回倉庫",
+        onClick: () => playerAction(async () => {
+          const receipt = await api("/api/withdraw", {
+            method: "POST", body: { type: "escrow", escrowId: e.id },
+          });
+          return settleReceipt(receipt);
+        }),
+      });
+      const priceInput = document.createElement("input");
+      priceInput.type = "number"; priceInput.min = "1"; priceInput.placeholder = "售價";
+      priceInput.className = "market-input market-price-input";
+      const listBtn = document.createElement("button");
+      listBtn.type = "button"; listBtn.textContent = "上架";
+      listBtn.onclick = () => {
+        const price = Math.trunc(Number(priceInput.value));
+        if (!(price > 0)) { status("請先輸入售價（正整數）"); return; }
+        askConfirm({
+          text: `以 ${fmt(price)} 點上架${escrowTitle(e)}？成交後實收 ${fmt(sellerGets(price))} 點（扣 5% 手續費）。`,
+          run: () => playerAction(async () => {
+            await api("/api/listings", { method: "POST", body: { escrowId: e.id, price } });
+            return "已上架";
+          }),
+        });
+      };
+      el.append(priceInput, listBtn);
+      list.append(el);
+    }
+
+    section(list, "我的上架");
+    if (!player.myListings.length) note(list, "目前沒有上架中的物品。");
+    for (const l of player.myListings) {
+      list.append(row({
+        icon: l.kind === "gear" ? iconUrl("items", l.gear.itemId)
+          : l.kind === "jewels" ? null : iconUrl(l.kind === "cards" ? "cards" : "items", l.itemId),
+        title: escrowTitle(l), detail: l.kind === "gear" ? gearDetail(l.gear) : "",
+        priceText: `${fmt(l.price)} 點`, buttonText: "下架",
+        onClick: () => playerAction(async () => {
+          await api(`/api/listings/${l.id}/cancel`, { method: "POST", body: {} });
+          return "已下架，物品回到託管";
+        }),
+      }));
+    }
+
+    section(list, "玩家上架清單");
+    const controls = document.createElement("div");
+    controls.className = "market-row";
+    const kindSelect = document.createElement("select");
+    kindSelect.className = "market-input";
+    for (const [value, label] of [["", "全部種類"], ["gear", "裝備"], ["cards", "卡片"], ["materials", "材料"], ["jewels", "寶石"]]) {
+      const opt = document.createElement("option");
+      opt.value = value; opt.textContent = label; opt.selected = search.kind === value;
+      kindSelect.append(opt);
+    }
+    const qInput = document.createElement("input");
+    qInput.placeholder = "搜尋物品編號"; qInput.value = search.q; qInput.className = "market-input";
+    const sortSelect = document.createElement("select");
+    sortSelect.className = "market-input";
+    for (const [value, label] of [["new", "最新"], ["price_asc", "價格低→高"], ["price_desc", "價格高→低"]]) {
+      const opt = document.createElement("option");
+      opt.value = value; opt.textContent = label; opt.selected = search.sort === value;
+      sortSelect.append(opt);
+    }
+    const searchBtn = document.createElement("button");
+    searchBtn.type = "button"; searchBtn.textContent = "搜尋";
+    searchBtn.onclick = () => {
+      search.kind = kindSelect.value; search.q = qInput.value.trim(); search.sort = sortSelect.value;
+      playerAction(async () => "");
+    };
+    controls.append(kindSelect, qInput, sortSelect, searchBtn);
+    list.append(controls);
+    if (!player.listings.length) note(list, "目前沒有符合的上架物品。");
+    for (const l of player.listings) {
+      const mine = l.sellerId === acc.id;
+      const el = row({
+        icon: l.kind === "gear" ? iconUrl("items", l.gear.itemId)
+          : l.kind === "jewels" ? null : iconUrl(l.kind === "cards" ? "cards" : "items", l.itemId),
+        title: escrowTitle(l),
+        detail: `${l.kind === "gear" ? gearDetail(l.gear) + " · " : ""}賣家 ${l.sellerName ?? "無名玩家"}`,
+        priceText: `${fmt(l.price)} 點`, buttonText: mine ? "我的上架" : "購買",
+        onClick: () => askConfirm({
+          text: `以 ${fmt(l.price)} 點購買${escrowTitle(l)}？從帳本餘額扣款，物品進你的託管。`,
+          run: () => playerAction(async () => {
+            await api(`/api/listings/${l.id}/buy`, { method: "POST", body: {} });
+            return "購買成功，物品已進託管，可提領回倉庫";
+          }),
+        }),
+      });
+      el.querySelector("button").disabled = mine || playerBusy;
+      list.append(el);
+    }
+
+    section(list, "帳號 token（換裝置用）");
+    note(list, "token 是你的交易所帳號鑰匙，遺失無法找回、不要給別人。換裝置時在新裝置貼上恢復。");
+    const tokenInput = inputRow(list, {
+      label: "我的 token", placeholder: "", buttonText: "複製 token", value: ensureToken(),
+      onClick: async value => {
+        try { await navigator.clipboard.writeText(value); status("token 已複製，請存到安全的地方"); }
+        catch { status("複製失敗，請手動選取 token 文字複製"); }
+      },
+    });
+    tokenInput.readOnly = true;
+    inputRow(list, {
+      label: "恢復 token", placeholder: "貼上舊裝置的 token", buttonText: "恢復帳號",
+      onClick: value => askConfirm({
+        text: "恢復舊 token 會切換到那個交易所帳號，目前這台裝置的帳本將無法再存取（除非你也備份了目前 token）。確定？",
+        run: () => playerAction(async () => {
+          if (!validPlayerToken(value)) throw new MarketError("token 格式錯誤");
+          localStorage.setItem(TOKEN_KEY, value.trim());
+          player = null;
+          await loadPlayer();
+          return "已切換到恢復的帳號";
+        }),
+      }),
+    });
+  }
+
   function render() {
     get("tab-sell").setAttribute("aria-selected", String(tab === "sell"));
     get("tab-buy").setAttribute("aria-selected", String(tab === "buy"));
+    get("tab-player").setAttribute("aria-selected", String(tab === "player"));
     const list = get("list");
     list.replaceChildren();
     let save;
@@ -254,7 +602,8 @@ export function createPanel() {
     get("kafra").textContent = `卡普拉點數 ${fmt(save.account.kafra ?? 0)}`;
     try {
       if (tab === "sell") renderSell(list, save.account, save.characters);
-      else renderBuy(list, save.account);
+      else if (tab === "buy") renderBuy(list, save.account);
+      else renderPlayer(list, save);
     } catch (error) {
       status(error instanceof MarketError ? error.message : `讀取失敗：${error.message}`);
     }
@@ -262,6 +611,7 @@ export function createPanel() {
 
   get("tab-sell").onclick = () => { tab = "sell"; closeConfirm(); render(); };
   get("tab-buy").onclick = () => { tab = "buy"; closeConfirm(); render(); };
+  get("tab-player").onclick = () => { tab = "player"; closeConfirm(); render(); };
   get("cancel").onclick = closeConfirm;
   get("ok").onclick = () => {
     if (!pending || busy) return;

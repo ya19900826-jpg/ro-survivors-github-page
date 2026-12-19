@@ -265,3 +265,95 @@ export function applyBuy(account, marketState, entryId, qty, dateKey) {
   state.bought[entryId] = boughtToday + count;
   return { account: acc, marketState: state, cost, entry };
 }
+
+// ---- 玩家交易所（第二階段）----
+// 部署 Cloudflare Worker 後，把 workers.dev 網址填進來（不要尾斜線）。
+// 未填時玩家交易所分頁顯示「尚未開通」。也可由 localStorage
+// "ro-survivors.market.api.v1" 覆寫（測試用）。
+export const PLAYER_API_BASE = "https://ro-player-market.ya19900826.workers.dev";
+export const TOKEN_KEY = "ro-survivors.market.token.v1";
+export const APPLIED_RECEIPTS_KEY = "ro-survivors.market.applied.v1";
+export const API_OVERRIDE_KEY = "ro-survivors.market.api.v1";
+export const PLAYER_FEE_RATE = 0.05;
+
+export function playerApiBase(storage) {
+  const override = storage?.getItem?.(API_OVERRIDE_KEY);
+  const base = (override || PLAYER_API_BASE || "").trim().replace(/\/+$/, "");
+  return /^https:\/\/[^\s]+$/.test(base) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(base)
+    ? base : "";
+}
+
+export function generateToken(randomBytes) {
+  const bytes = randomBytes ?? crypto.getRandomValues(new Uint8Array(32));
+  return [...bytes].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+export function validPlayerToken(token) {
+  return typeof token === "string" && /^[A-Za-z0-9_-]{32,128}$/.test(token.trim());
+}
+export function validNickname(name) {
+  return typeof name === "string" && /^[\p{L}\p{N} _-]{2,16}$/u.test(name.trim());
+}
+export function sellerGets(price) {
+  return Math.floor(price * (1 - PLAYER_FEE_RATE));
+}
+
+// 存入：後端登記成功後才呼叫，扣本機倉庫（重讀驗證由呼叫端做）。
+export function applyDepositGear(account, characters, uid) {
+  const acc = normalize(account);
+  if (equippedUids(characters).has(uid)) {
+    throw new MarketError("這件裝備正穿在角色身上，不能存入");
+  }
+  const index = acc.inventory.findIndex(g => g.uid === uid);
+  if (index < 0) throw new MarketError("裝備已不在倉庫，存入中止（後端託管仍在，請聯絡管理員處理）");
+  const [gear] = acc.inventory.splice(index, 1);
+  return { account: acc, gear };
+}
+export function applyDepositStack(account, kind, id, qty) {
+  if (!["cards", "materials", "jewels"].includes(kind)) throw new MarketError("此種類不能存入");
+  const acc = normalize(account);
+  const count = clampInt(qty, 0, 999);
+  if (count <= 0) throw new MarketError("數量必須大於 0");
+  const owned = acc[kind][id] ?? 0;
+  if (!isFinite(owned) || owned < count) throw new MarketError("持有數量不足，存入中止");
+  if (owned === count) delete acc[kind][id];
+  else acc[kind][id] = owned - count;
+  return { account: acc };
+}
+export function applyDepositKafra(account, amount) {
+  const acc = normalize(account);
+  const value = clampInt(amount, 0, 1_000_000);
+  if (value <= 0) throw new MarketError("金額必須大於 0");
+  if (acc.kafra < value) throw new MarketError(`卡普拉點數不足（需要 ${value}，持有 ${acc.kafra}）`);
+  acc.kafra -= value;
+  return { account: acc };
+}
+
+// 提領收據寫回本機。裝備 uid 已在倉庫就拒絕（防重複寫入）。
+export function applyWithdrawPayload(account, payload) {
+  const acc = normalize(account);
+  if (!isRecord(payload)) throw new MarketError("提領收據資料異常");
+  if (payload.type === "kafra") {
+    const amount = clampInt(payload.amount, 0, 1_000_000);
+    if (amount <= 0) throw new MarketError("提領金額異常");
+    acc.kafra += amount;
+    return { account: acc, summary: `提領 ${amount} 卡普拉點數回倉庫` };
+  }
+  if (payload.type === "gear") {
+    if (!validGear(payload.gear)) throw new MarketError("提領裝備資料異常");
+    if (acc.inventory.some(g => g.uid === payload.gear.uid)) {
+      throw new MarketError("這件裝備已在倉庫，不重複寫入");
+    }
+    acc.inventory.push(payload.gear);
+    return { account: acc, summary: `提領裝備 #${payload.gear.itemId} 回倉庫` };
+  }
+  if (payload.type === "stack") {
+    if (!["cards", "materials", "jewels"].includes(payload.kind)) {
+      throw new MarketError("提領種類異常");
+    }
+    const qty = clampInt(payload.qty, 0, 999);
+    if (qty <= 0 || payload.itemId === undefined) throw new MarketError("提領數量異常");
+    acc[payload.kind][payload.itemId] = (acc[payload.kind][payload.itemId] ?? 0) + qty;
+    return { account: acc, summary: `提領 ${payload.kind} #${payload.itemId} ×${qty} 回倉庫` };
+  }
+  throw new MarketError("未知提領類型");
+}
