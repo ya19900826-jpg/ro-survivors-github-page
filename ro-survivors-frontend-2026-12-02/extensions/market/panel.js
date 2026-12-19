@@ -5,7 +5,7 @@ import {
   sellableGear, stackSellPrice, applySellGear, applySellStack, applyBuy,
   playerApiBase, generateToken, validPlayerToken, validNickname, sellerGets,
   applyDepositGear, applyDepositStack, applyDepositKafra, applyWithdrawPayload,
-  TOKEN_KEY, APPLIED_RECEIPTS_KEY,
+  TOKEN_KEY, APPLIED_RECEIPTS_KEY, GEAR_CATEGORIES, gearCategory, gearCategoryName,
 } from "./logic.js";
 
 const QUALITY_NAMES = ["普通", "優良", "稀有", "史詩", "傳說", "神話"];
@@ -50,6 +50,29 @@ export function createPanel() {
   let pending = null;     // {describe(qty), run(qty), maxQty}
 
   const status = text => { get("status").textContent = text; };
+
+  // 篩選狀態（切分頁保留）
+  const sellFilter = { cat: "all", quality: "all" };
+  let buyFilter = "all";
+  let playerCat = "all"; // 玩家交易所裝備分類（all = 不篩）
+
+  function chipRow(list, options, current, onPick) {
+    const el = document.createElement("div");
+    el.className = "market-chips";
+    el.setAttribute("role", "group");
+    for (const opt of options) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "market-chip";
+      btn.textContent = opt.count === undefined ? opt.name : `${opt.name} ${opt.count}`;
+      btn.setAttribute("aria-pressed", String(current === opt.id));
+      if (current === opt.id) btn.classList.add("active");
+      btn.onclick = () => { onPick(opt.id); render(); };
+      el.append(btn);
+    }
+    list.append(el);
+    return el;
+  }
 
   function readJson(key) {
     const raw = localStorage.getItem(key);
@@ -139,7 +162,34 @@ export function createPanel() {
 
   function renderSell(list, account, characters) {
     const gearRows = sellableGear(account, characters);
-    const shown = gearRows.slice(0, 200);
+    const stackKinds = ["cards", "materials"].filter(kind =>
+      Object.values(account[kind] ?? {}).some(count => count > 0));
+    const catCounts = new Map();
+    for (const { gear } of gearRows) {
+      const cat = gearCategory(gear.itemId);
+      catCounts.set(cat, (catCounts.get(cat) ?? 0) + 1);
+    }
+    chipRow(list, [
+      { id: "all", name: "全部" },
+      ...GEAR_CATEGORIES.filter(c => catCounts.has(c.id))
+        .map(c => ({ id: c.id, name: c.name, count: catCounts.get(c.id) })),
+      ...stackKinds.map(kind => ({ id: kind, name: kind === "cards" ? "卡片" : "材料" })),
+    ], sellFilter.cat, id => { sellFilter.cat = id; });
+    const gearCatActive = sellFilter.cat === "all"
+      || GEAR_CATEGORIES.some(c => c.id === sellFilter.cat);
+    if (gearCatActive && gearRows.length) {
+      const qualities = [...new Set(gearRows.map(({ gear }) =>
+        Math.min(5, Math.max(0, Math.trunc(gear.quality ?? 0)))))].sort();
+      chipRow(list, [
+        { id: "all", name: "全部品質" },
+        ...qualities.map(q => ({ id: String(q), name: QUALITY_NAMES[q] })),
+      ], sellFilter.quality, id => { sellFilter.quality = id; });
+    }
+    const filteredGear = gearRows.filter(({ gear }) =>
+      (sellFilter.cat === "all" || gearCategory(gear.itemId) === sellFilter.cat)
+      && (sellFilter.quality === "all"
+        || Math.min(5, Math.max(0, Math.trunc(gear.quality ?? 0))) === Number(sellFilter.quality)));
+    const shown = gearCatActive ? filteredGear.slice(0, 200) : [];
     for (const { gear, price } of shown) {
       const sockets = (gear.cards ?? []).filter(c => c !== null && c !== undefined);
       const detail = [
@@ -152,12 +202,12 @@ export function createPanel() {
       ].filter(Boolean).join(" · ");
       list.append(row({
         icon: iconUrl("items", gear.itemId),
-        title: `裝備 #${gear.itemId}`,
+        title: `${gearCategoryName(gearCategory(gear.itemId))} #${gear.itemId}`,
         detail,
         priceText: `${fmt(price)} 點`,
         buttonText: "賣出",
         onClick: () => askConfirm({
-          text: `賣出裝備 #${gear.itemId}（${detail}），獲得 ${fmt(price)} 卡普拉點數？`
+          text: `賣出${gearCategoryName(gearCategory(gear.itemId))} #${gear.itemId}（${detail}），獲得 ${fmt(price)} 卡普拉點數？`
             + (sockets.length ? `插著的 ${sockets.length} 張卡片會退回卡片倉庫。` : ""),
           run: () => execute(() => {
             const fresh = readSave(); // 交易當下重讀驗證
@@ -169,12 +219,13 @@ export function createPanel() {
         }),
       }));
     }
-    if (gearRows.length > shown.length) {
+    if (filteredGear.length > shown.length) {
       const note = document.createElement("p");
-      note.textContent = `裝備太多，只顯示價格最高的 ${shown.length} 件（共 ${gearRows.length} 件未裝備）。`;
+      note.textContent = `裝備太多，只顯示價格最高的 ${shown.length} 件（此分類共 ${filteredGear.length} 件）。`;
       list.append(note);
     }
     for (const kind of ["cards", "materials"]) {
+      if (sellFilter.cat !== "all" && sellFilter.cat !== kind) continue;
       const map = account[kind] ?? {};
       for (const [id, count] of Object.entries(map)) {
         if (!(count > 0)) continue;
@@ -198,9 +249,11 @@ export function createPanel() {
         }));
       }
     }
-    if (!list.children.length) {
+    if (!list.querySelector(".market-row")) {
       const empty = document.createElement("p");
-      empty.textContent = "倉庫沒有可賣的未裝備裝備、卡片或材料。";
+      empty.textContent = gearRows.length || stackKinds.length
+        ? "此分類沒有可賣的物品，換個分類看看。"
+        : "倉庫沒有可賣的未裝備裝備、卡片或材料。";
       list.append(empty);
     }
   }
@@ -214,7 +267,14 @@ export function createPanel() {
     const head = document.createElement("p");
     head.textContent = `今日（${dateKey}）庫存，每日輪替、限購，隔日重置。`;
     list.append(head);
+    chipRow(list, [
+      { id: "all", name: "全部" },
+      { id: "materials", name: "材料" },
+      { id: "cards", name: "卡片" },
+      { id: "jewels", name: "寶石" },
+    ], buyFilter, id => { buyFilter = id; });
     for (const entry of BUY_CATALOG) {
+      if (buyFilter !== "all" && entry.kind !== buyFilter) continue;
       const bought = state.bought[entry.entryId] ?? 0;
       const left = (stock.get(entry.entryId) ?? 0) - bought;
       const limitLeft = entry.dailyLimit - bought;
@@ -270,15 +330,32 @@ export function createPanel() {
     if (!res.ok) throw new MarketError(data?.message ?? `交易所伺服器錯誤（${res.status}）`);
     return data;
   }
+  const LISTING_SCAN_PAGES = 10; // 分類篩選最多掃 10 頁 × 30 = 300 筆
+  async function loadListings() {
+    const base = `/api/listings?kind=${encodeURIComponent(search.kind)}`
+      + `&q=${encodeURIComponent(search.q)}&sort=${search.sort}`;
+    const first = await api(base);
+    if (playerCat === "all" || first.listings.length < first.pageSize) {
+      return { listings: first.listings, truncated: false };
+    }
+    const pages = await Promise.all(
+      Array.from({ length: LISTING_SCAN_PAGES - 1 }, (_, i) => api(`${base}&page=${i + 2}`)));
+    const all = [first, ...pages].flatMap(p => p.listings);
+    return {
+      listings: all,
+      truncated: pages[pages.length - 1].listings.length >= first.pageSize,
+    };
+  }
   async function loadPlayer() {
     await api("/api/register", { method: "POST", body: { token: ensureToken() } });
     const [me, esc, listings, mine, pending] = await Promise.all([
       api("/api/me"), api("/api/escrow"),
-      api(`/api/listings?kind=${encodeURIComponent(search.kind)}&q=${encodeURIComponent(search.q)}&sort=${search.sort}`),
+      loadListings(),
       api("/api/my/listings"), api("/api/withdraw/pending"),
     ]);
     player = {
       account: me.account, escrow: esc.escrow, listings: listings.listings,
+      listingsTruncated: listings.truncated,
       myListings: mine.listings, receipts: pending.receipts,
     };
   }
@@ -347,7 +424,9 @@ export function createPanel() {
     list.append(el);
     return input;
   }
-  const gearTitle = gear => `裝備 #${gear.itemId}`;
+  const gearTitle = gear => `${gearCategoryName(gearCategory(gear.itemId))} #${gear.itemId}`;
+  const catMatch = entry => playerCat === "all"
+    || (entry.kind === "gear" && gearCategory(entry.gear.itemId) === playerCat);
   const gearDetail = gear => [
     QUALITY_NAMES[Math.min(5, Math.max(0, Math.trunc(gear.quality ?? 0)))] ?? "",
     `T${gear.tier ?? 1}`, gear.refine ? `+${gear.refine}` : "",
@@ -425,7 +504,9 @@ export function createPanel() {
     });
 
     section(list, "存入物品到託管");
-    const gearRows = sellableGear(save.account, save.characters).slice(0, 50);
+    const allGearRows = sellableGear(save.account, save.characters);
+    const gearRows = allGearRows
+      .filter(({ gear }) => catMatch({ kind: "gear", gear })).slice(0, 50);
     for (const { gear } of gearRows) {
       list.append(row({
         icon: iconUrl("items", gear.itemId), title: gearTitle(gear), detail: gearDetail(gear),
@@ -460,11 +541,17 @@ export function createPanel() {
         }));
       }
     }
-    if (!gearRows.length) note(list, "倉庫沒有可存入的未裝備裝備。");
+    if (!gearRows.length) {
+      note(list, allGearRows.length && playerCat !== "all"
+        ? "此分類沒有可存入的未裝備裝備（分類篩選在下方上架清單調整）。"
+        : "倉庫沒有可存入的未裝備裝備。");
+    }
 
     section(list, "我的託管（上架／提領）");
+    const escrowShown = player.escrow.filter(catMatch);
     if (!player.escrow.length) note(list, "託管是空的，先存入物品。");
-    for (const e of player.escrow) {
+    else if (!escrowShown.length) note(list, "此分類的託管是空的（分類篩選在下方上架清單調整）。");
+    for (const e of escrowShown) {
       const el = row({
         icon: e.kind === "gear" ? iconUrl("items", e.gear.itemId)
           : e.kind === "jewels" ? null : iconUrl(e.kind === "cards" ? "cards" : "items", e.itemId),
@@ -499,8 +586,10 @@ export function createPanel() {
     }
 
     section(list, "我的上架");
+    const mineShown = player.myListings.filter(catMatch);
     if (!player.myListings.length) note(list, "目前沒有上架中的物品。");
-    for (const l of player.myListings) {
+    else if (!mineShown.length) note(list, "此分類目前沒有上架中的物品。");
+    for (const l of mineShown) {
       list.append(row({
         icon: l.kind === "gear" ? iconUrl("items", l.gear.itemId)
           : l.kind === "jewels" ? null : iconUrl(l.kind === "cards" ? "cards" : "items", l.itemId),
@@ -536,12 +625,29 @@ export function createPanel() {
     searchBtn.type = "button"; searchBtn.textContent = "搜尋";
     searchBtn.onclick = () => {
       search.kind = kindSelect.value; search.q = qInput.value.trim(); search.sort = sortSelect.value;
+      if (search.kind !== "" && search.kind !== "gear") playerCat = "all";
       playerAction(async () => "");
     };
     controls.append(kindSelect, qInput, sortSelect, searchBtn);
     list.append(controls);
-    if (!player.listings.length) note(list, "目前沒有符合的上架物品。");
-    for (const l of player.listings) {
+    chipRow(list, [
+      { id: "all", name: "全部裝備" },
+      ...GEAR_CATEGORIES.map(c => ({ id: c.id, name: c.name })),
+    ], playerCat, id => {
+      playerCat = id;
+      if (id !== "all") search.kind = "gear";
+      playerAction(async () => "");
+    });
+    const listingsShown = player.listings.filter(catMatch);
+    if (playerCat !== "all" && player.listingsTruncated) {
+      note(list, `分類篩選掃描前 ${LISTING_SCAN_PAGES * 30} 筆上架，更舊的同分類物品可能未顯示；可用搜尋編號縮小範圍。`);
+    }
+    if (!listingsShown.length) {
+      note(list, playerCat !== "all"
+        ? "此分類目前沒有上架物品，換個分類看看。"
+        : "目前沒有符合的上架物品。");
+    }
+    for (const l of listingsShown) {
       const mine = l.sellerId === acc.id;
       const el = row({
         icon: l.kind === "gear" ? iconUrl("items", l.gear.itemId)

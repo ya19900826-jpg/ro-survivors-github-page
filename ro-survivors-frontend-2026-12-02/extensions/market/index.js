@@ -22,20 +22,30 @@ async function openPanel(button) {
   }
 }
 
-// 廣場既有 NPC 的世界座標（相對噴泉中心，取自主程式 addNpc 佈局）。
+// 廣場既有 NPC 的世界座標（相對噴泉中心，取自主程式 addNpc 佈局）與
+// 精靈高度 top（assets/sprites/npc_*.json idle 錨點中位數）。
 // MOD 的 town hook 拿不到 lobby/鏡頭物件，改用這些 NPC 標籤的螢幕位置
-// 反推世界→螢幕仿射變換，把交易所 NPC 錨定在廣場中央空地，鏡頭移動時跟著走。
+// 反推相機投影。標籤位置 = project(x, y, spriteLift(top+6))，是真透視
+// 投影（bundle world3d.project）且每隻 NPC 高度不同；舊版用仿射擬合
+// 把標籤當地面點，滾輪 zoom 時 pitch/fov/距離全變，誤差放大到 NPC 飄走。
+// 改法：把標籤當已知 3D 點 (x, y, top+6)，最小二乘擬合 3x4 投影矩陣
+// （高度共同比例因子被矩陣吸收），再投影目標地面點，zoom 全程精確。
 const PLAZA_NPCS = [
-  { names: ["寵物管理員", "Cuidadora de pets"], x: -250, y: 352 },
-  { names: ["事蹟記錄者", "Cronista de hazañas"], x: -153, y: 384 },
-  { names: ["遠征隊長", "Capitán de expediciones"], x: 141, y: 378 },
-  { names: ["圖書館員", "Bibliotecario"], x: -211, y: 910 },
-  { names: ["郵差", "Cartero"], x: 211, y: 910 },
-  { names: ["Vendedor de minerales"], x: 475, y: 584 },
-  { names: ["Herrero Hollgrehenn"], x: 652, y: 408 },
-  { names: ["Anfitriona del Festival"], x: 377, y: 135 },
+  { names: ["寵物管理員", "Cuidadora de pets"], x: -250, y: 352, top: 88 },
+  { names: ["事蹟記錄者", "Cronista de hazañas"], x: -153, y: 384, top: 79 },
+  { names: ["遠征隊長", "Capitán de expediciones"], x: 141, y: 378, top: 87 },
+  { names: ["圖書館員", "Bibliotecario"], x: -211, y: 910, top: 80 },
+  { names: ["郵差", "Cartero"], x: 211, y: 910, top: 86 },
+  { names: ["礦石商人", "Vendedor de minerales"], x: 475, y: 584, top: 72 },
+  { names: ["鐵匠忽克連", "Herrero Hollgrehenn"], x: 652, y: 408, top: 98 },
+  { names: ["節慶主持人", "Anfitriona del Festival"], x: 377, y: 135, top: 83 },
+  { names: ["武器商人", "Armero"], x: 362, y: 720, top: 95 },
+  { names: ["珠寶商", "Joyero"], x: 560, y: 496, top: 86 },
+  { names: ["預設組合卡普拉", "Kafra de presets"], x: -362, y: 720, top: 82 },
+  { names: ["造型師", "Estilista"], x: -475, y: 584, top: 102 },
+  { names: ["塔之守護者", "Guardián de la Torre"], x: -652, y: 408, top: 92 },
 ];
-const NPC_TARGET = { x: 0, y: 560 };
+const NPC_TARGET = { x: 0, y: 560, top: 88 };
 // npc_kafra 精靈圖 idle 第 0 方向影格（assets/sprites/npc_kafra.json）
 const NPC_FRAMES = [
   [0, 0, 35, 93], [36, 0, 38, 91], [288, 0, 42, 83],
@@ -43,50 +53,70 @@ const NPC_FRAMES = [
 ];
 const NPC_SHEET = { w: 506, h: 93 };
 
-// 最小二乘仿射擬合：screen = [a b; c d] * world + [e, f]。點不足或退化回 null。
-function fitAffine(points) {
-  if (points.length < 3) return null;
-  let sx = 0, sy = 0, sxx = 0, sxy = 0, syy = 0;
-  let su = 0, sv = 0, sxu = 0, syu = 0, sxv = 0, syv = 0;
-  for (const p of points) {
-    sx += p.x; sy += p.y; sxx += p.x * p.x; sxy += p.x * p.y; syy += p.y * p.y;
-    su += p.u; sv += p.v; sxu += p.x * p.u; syu += p.y * p.u;
-    sxv += p.x * p.v; syv += p.y * p.v;
+// 解線性方程組（高斯消去 + 部分主元），奇異回 null。
+function solveLinear(matrix, rhs) {
+  const n = rhs.length;
+  const m = matrix.map((row, i) => [...row, rhs[i]]);
+  for (let col = 0; col < n; col++) {
+    let pivot = col;
+    for (let r = col + 1; r < n; r++) {
+      if (Math.abs(m[r][col]) > Math.abs(m[pivot][col])) pivot = r;
+    }
+    if (Math.abs(m[pivot][col]) < 1e-12) return null;
+    [m[col], m[pivot]] = [m[pivot], m[col]];
+    const div = m[col][col];
+    for (let j = col; j <= n; j++) m[col][j] /= div;
+    for (let r = 0; r < n; r++) {
+      if (r === col || !m[r][col]) continue;
+      const factor = m[r][col];
+      for (let j = col; j <= n; j++) m[r][j] -= factor * m[col][j];
+    }
   }
-  const n = points.length;
-  // 解 3x3 正規方程（兩組右側共用同一矩陣）
-  const m = [[sxx, sxy, sx], [sxy, syy, sy], [sx, sy, n]];
-  const det =
-    m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) -
-    m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) +
-    m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
-  if (!Number.isFinite(det) || Math.abs(det) < 1e-6) return null;
-  const solve = rhs => {
-    const inv = [
-      [(m[1][1] * m[2][2] - m[1][2] * m[2][1]) / det,
-       (m[0][2] * m[2][1] - m[0][1] * m[2][2]) / det,
-       (m[0][1] * m[1][2] - m[0][2] * m[1][1]) / det],
-      [(m[1][2] * m[2][0] - m[1][0] * m[2][2]) / det,
-       (m[0][0] * m[2][2] - m[0][2] * m[2][0]) / det,
-       (m[0][2] * m[1][0] - m[0][0] * m[1][2]) / det],
-      [(m[1][0] * m[2][1] - m[1][1] * m[2][0]) / det,
-       (m[0][1] * m[2][0] - m[0][0] * m[2][1]) / det,
-       (m[0][0] * m[1][1] - m[0][1] * m[1][0]) / det],
-    ];
-    return inv.map(row => row[0] * rhs[0] + row[1] * rhs[1] + row[2] * rhs[2]);
-  };
-  const [a, b, e] = solve([sxu, syu, su]);
-  const [c, d, f] = solve([sxv, syv, sv]);
-  if (![a, b, c, d, e, f].every(Number.isFinite)) return null;
-  return { a, b, c, d, e, f };
+  return m.map(row => row[n]);
 }
 
-const applyAffine = (t, x, y) => ({
-  u: t.a * x + t.b * y + t.e,
-  v: t.c * x + t.d * y + t.f,
-});
+// 擬合 3x4 投影矩陣：points = [{x, y, h, u, v}]（h = top+6）。
+// 座標正規化保數值穩定。模型精確，不加距離權重（加權反而放大標籤取整誤差）。
+// 回傳 project(x, y, h) -> {u, v}，點不足/退化回 null。
+function fitCamera(points) {
+  if (points.length < 7) return null;
+  const W = innerWidth || 1024, H = innerHeight || 768;
+  const norm = p => ({
+    x: p.x / 500, y: (p.y - NPC_TARGET.y) / 500, h: p.h / 100,
+    u: (p.u - W / 2) / W, v: (p.v - H / 2) / H, w: 1,
+  });
+  const pts = points.map(norm);
+  const size = 11;
+  const ata = Array.from({ length: size }, () => new Array(size).fill(0));
+  const atb = new Array(size).fill(0);
+  for (const p of pts) {
+    const rows = [
+      [[p.x, p.y, p.h, 1, 0, 0, 0, 0, -p.u * p.x, -p.u * p.y, -p.u * p.h], p.u],
+      [[0, 0, 0, 0, p.x, p.y, p.h, 1, -p.v * p.x, -p.v * p.y, -p.v * p.h], p.v],
+    ];
+    for (const [row, rhs] of rows) {
+      for (let i = 0; i < size; i++) {
+        for (let j = 0; j < size; j++) ata[i][j] += p.w * row[i] * row[j];
+        atb[i] += p.w * row[i] * rhs;
+      }
+    }
+  }
+  const q = solveLinear(ata, atb);
+  if (!q || !q.every(Number.isFinite)) return null;
+  return (x, y, h = 0) => {
+    const nx = x / 500, ny = (y - NPC_TARGET.y) / 500, nh = h / 100;
+    const den = q[8] * nx + q[9] * ny + q[10] * nh + 1;
+    if (!Number.isFinite(den) || Math.abs(den) < 1e-9) return null;
+    return {
+      u: ((q[0] * nx + q[1] * ny + q[2] * nh + q[3]) / den) * W + W / 2,
+      v: ((q[4] * nx + q[5] * ny + q[6] * nh + q[7]) / den) * H + H / 2,
+    };
+  };
+}
 
-// 讀既有 NPC 標籤的螢幕位置（transform translate），配上已知世界座標。
+// 讀既有 NPC 標籤的螢幕位置（transform translate），配上世界座標與高度。
+// project() 對鏡頭後方/超出遠平面的點回 (-100000, -100000)，必須剔除，
+// 否則 zoom in 時這類點會把擬合整個拉走（舊版飄走的主因之一）。
 function collectLabelPoints(root) {
   const labels = root.querySelectorAll(".lobby-name.npc");
   const points = [];
@@ -95,26 +125,45 @@ function collectLabelPoints(root) {
       const text = label.textContent.trim();
       if (!npc.names.some(name => text.startsWith(name))) continue;
       const match = /translate\((-?[\d.]+)px,\s*(-?[\d.]+)px\)/.exec(label.style.transform || "");
-      if (match) points.push({ x: npc.x, y: npc.y, u: Number(match[1]), v: Number(match[2]) });
+      if (match) {
+        const u = Number(match[1]), v = Number(match[2]);
+        if (Math.abs(u) < 20000 && Math.abs(v) < 20000) {
+          points.push({ x: npc.x, y: npc.y, h: npc.top + 6, u, v });
+        }
+      }
       break;
     }
   }
   return points;
 }
 
-// 擬合並剔除被標籤防重疊推開的離群點（殘差 > 28px 且剔除後仍有 4 點）。
+// 擬合並剔除離群標籤（防重疊被上推、nearestWalkable 微調位置）：
+// 殘差明顯大於其他點者逐一剔除，保留至少 8 點。
 function plazaTransform(root) {
   let points = collectLabelPoints(root);
-  let transform = fitAffine(points);
-  for (let round = 0; round < 3 && transform && points.length > 4; round++) {
-    const worst = points
-      .map(p => ({ p, err: Math.hypot(applyAffine(transform, p.x, p.y).u - p.u, applyAffine(transform, p.x, p.y).v - p.v) }))
-      .sort((m, n) => n.err - m.err)[0];
-    if (!worst || worst.err <= 28) break;
-    points = points.filter(p => p !== worst.p);
-    transform = fitAffine(points);
+  let project = fitCamera(points);
+  for (let round = 0; round < 4 && project && points.length > 8; round++) {
+    const errors = points.map(p => {
+      const got = project(p.x, p.y, p.h);
+      return got ? Math.hypot(got.u - p.u, got.v - p.v) : Infinity;
+    });
+    const sorted = [...errors].sort((a, b) => a - b);
+    const median = sorted[sorted.length >> 1];
+    const worst = Math.max(...errors);
+    if (!(worst > Math.max(10, median * 4))) break;
+    points = points.filter((_, i) => errors[i] !== worst);
+    project = fitCamera(points);
   }
-  return transform;
+  if (!project) return null;
+  // 品質門檻：極端視角下可用標籤太少/太擠，擬合病態時寧可不錨定
+  // （退回浮動按鈕或保持上一幀位置），不要把 NPC 甩到錯誤位置。
+  const errors = points.map(p => {
+    const got = project(p.x, p.y, p.h);
+    return got ? Math.hypot(got.u - p.u, got.v - p.v) : Infinity;
+  }).sort((a, b) => a - b);
+  const median = errors[errors.length >> 1];
+  if (!(median <= 4)) return null;
+  return project;
 }
 
 function floatingButton() {
@@ -181,22 +230,23 @@ function plazaNpc() {
 
   const place = () => {
     if (destroyed) return;
-    const transform = plazaTransform(labelsRoot);
-    if (transform) {
-      const head = applyAffine(transform, NPC_TARGET.x, NPC_TARGET.y);
-      const scale = Math.min(1.7, Math.max(0.45, Math.hypot(transform.a, transform.c)));
+    const project = plazaTransform(labelsRoot);
+    const feet = project?.(NPC_TARGET.x, NPC_TARGET.y, 0);
+    const head = project?.(NPC_TARGET.x, NPC_TARGET.y, NPC_TARGET.top + 6);
+    if (feet && head && Number.isFinite(feet.u) && Number.isFinite(feet.v)) {
+      // 精靈縮放 = 目標處每單位高度的螢幕像素（跟其他 NPC 同步 zoom）
+      const scale = Math.min(4.5, Math.max(0.35, (feet.v - head.v) / (NPC_TARGET.top + 6)));
       const [fx, fy, fw, fh] = NPC_FRAMES[frame % NPC_FRAMES.length];
-      const spriteH = fh * scale;
       sprite.style.width = `${fw * scale}px`;
-      sprite.style.height = `${spriteH}px`;
+      sprite.style.height = `${fh * scale}px`;
       sprite.style.backgroundSize = `${NPC_SHEET.w * scale}px ${NPC_SHEET.h * scale}px`;
       sprite.style.backgroundPosition = `${-fx * scale}px ${-fy * scale}px`;
-      const feetY = head.v + spriteH;
-      const onScreen = head.u > -90 && head.u < innerWidth + 90 && feetY > -40 && head.v < innerHeight + 40;
+      const onScreen = feet.u > -120 && feet.u < innerWidth + 120
+        && feet.v > -40 && head.v < innerHeight + 40;
       npc.style.display = onScreen ? "flex" : "none";
       npc.style.transform =
-        `translate(${Math.round(head.u)}px, ${Math.round(feetY)}px) translate(-50%, -100%)`;
-      npc.style.zIndex = String(Math.max(0, Math.round(feetY)));
+        `translate(${Math.round(feet.u)}px, ${Math.round(feet.v)}px) translate(-50%, -100%)`;
+      npc.style.zIndex = String(Math.max(0, Math.round(feet.v)));
       anchored = true;
       fallback.style.display = "none";
     } else if (!anchored) {
@@ -246,4 +296,4 @@ export const market = {
 };
 
 // 測試用（不影響遊戲）
-export const __npcTest = { fitAffine, applyAffine, plazaTransform, PLAZA_NPCS, NPC_TARGET };
+export const __npcTest = { fitCamera, plazaTransform, collectLabelPoints, PLAZA_NPCS, NPC_TARGET };
