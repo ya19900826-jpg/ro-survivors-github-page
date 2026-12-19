@@ -15061,6 +15061,171 @@
         "Compound on: Weapon",
         "Weight: 1"
       ]
+    },
+    "4235": {
+      "name": "Christmas Cookie Card",
+      "image": "cards/4235.png",
+      "description": [
+        "VIT +1.",
+        "Every 25 monsters defeated restores 5% of max HP.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Headgear",
+        "Weight: 1"
+      ]
+    },
+    "4196": {
+      "name": "Marin Card",
+      "image": "cards/4196.png",
+      "description": [
+        "5% chance on hit to chill the target for 2 seconds, halving its movement speed (bosses: 1 second).",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Weapon",
+        "Weight: 1"
+      ]
+    },
+    "4323": {
+      "name": "Garm Baby Card",
+      "image": "cards/4323.png",
+      "description": [
+        "Damage against frozen or chilled enemies +25%.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Weapon",
+        "Weight: 1"
+      ]
+    },
+    "4293": {
+      "name": "Cookie Card",
+      "image": "cards/4293.png",
+      "description": [
+        "Movement speed +5%.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Shoes",
+        "Weight: 1"
+      ]
+    },
+    "4297": {
+      "name": "Cruiser Card",
+      "image": "cards/4297.png",
+      "description": [
+        "Damage +12% when the target is at least 240 away as the hit lands.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Accessory",
+        "Weight: 1"
+      ]
+    },
+    "4206": {
+      "name": "Myst Case Card",
+      "image": "cards/4206.png",
+      "description": [
+        "Flee +2%.",
+        "Zeny +15%.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Garment",
+        "Weight: 1"
+      ]
+    },
+    "4109": {
+      "name": "Christmas Jakk Card",
+      "image": "cards/4109.png",
+      "description": [
+        "Critical chance +3%.",
+        "On a critical hit, a pumpkin bursts on the target and deals 100% of that hit to other enemies within 90. Cooldown: 3 seconds.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Headgear",
+        "Weight: 1"
+      ]
+    },
+    "4417": {
+      "name": "Ice Titan Card",
+      "image": "cards/4417.png",
+      "description": [
+        "VIT +2.",
+        "10% chance when hit in melee to freeze the attacker for 2 seconds. Bosses are immune.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Armor",
+        "Weight: 1"
+      ]
+    },
+    "4415": {
+      "name": "Snowier Card",
+      "image": "cards/4415.png",
+      "description": [
+        "Max HP +8%.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Garment",
+        "Weight: 1"
+      ]
+    },
+    "4243": {
+      "name": "Antonio Card",
+      "image": "cards/4243.png",
+      "description": [
+        "Damage taken -3%.",
+        "Every 20 seconds a piece of meat drops beside you; picking it up restores 5% of max HP.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Shield",
+        "Weight: 1"
+      ]
+    },
+    "95101": {
+      "name": "Christmas Goblin Card",
+      "image": "cards/4060.png",
+      "description": [
+        "AGI +2.",
+        "5% chance on hit to slow the target for 3 seconds (bosses: 1.5 seconds).",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Shoes",
+        "Weight: 1"
+      ]
+    },
+    "95102": {
+      "name": "Christmas Orc Card",
+      "image": "cards/4066.png",
+      "description": [
+        "STR +1, Armor +1.",
+        "Below 40% HP: damage taken -10%, damage dealt +5%.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Shield",
+        "Weight: 1"
+      ]
+    },
+    "4318": {
+      "name": "Stormy Knight Card",
+      "image": "cards/4318.png",
+      "description": [
+        "Damage +10%.",
+        "3% chance on hit to cast Storm Gust on the target: deals 3x the higher of ATK and MATK to enemies within 140 and freezes normal and elite monsters for 2 seconds. Cooldown: 8 seconds.",
+        "Does not stack with another copy of this card.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Weapon",
+        "Weight: 1"
+      ]
+    },
+    "4324": {
+      "name": "Garm Card",
+      "image": "cards/4324.png",
+      "description": [
+        "Max HP +4%, movement speed +5%.",
+        "When your HP drops below 30%, nearby normal and elite monsters freeze for 3 seconds and you take no damage for 2 seconds. Cooldown: 60 seconds.",
+        "Does not stack with another copy of this card.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Accessory",
+        "Weight: 1"
+      ]
     }
   },
   "equipment": {

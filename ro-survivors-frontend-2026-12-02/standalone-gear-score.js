@@ -1,5 +1,6 @@
 import { BLEED_ON_HIT, HIT_DRAIN_FRACTION, METEOR_ON_HIT, NIGHTMARE_CURSE, createTriggeredSkill } from "./standalone-card-triggers.js";
 import { PUNK, TIMEHOLDER } from "./standalone-clock-tower-cards.js";
+import { COOKIE_FEAST, MARIN_CHILL, PUMPKIN, ICE_TITAN_GUARD, ANTONIO_GIFT, GOBLIN_SNOWBALL, STORM_GUST, GARM_HOWL } from "./standalone-xmas-cards.js";
 
 // Score stat changes, never card IDs. Conditional effects use an estimated
 // coverage, not the particular enemies in the currently selected stage.
@@ -8,6 +9,8 @@ const REGEN_KNEE = 3; // HP/s per card
 const DAMAGE_UNIT = 500; // total base damage per cast at neutral power
 const RANGE_UNIT = 100; // world units
 const CONTROL_SHARE = 0.5; // bosses ignore crowd control
+const KILLS_PER_SECOND = 1; // estimate for kill-count effects
+const HEAL_SHARE = 0.25; // healed max HP per minute, valued against max HP %
 
 // Read the unmodified skill at its triggered level. Never fire it, roll for
 // hits, or use the wearer's build to determine the value of the card itself.
@@ -44,13 +47,17 @@ function extendedScore(ext, weights, skills) {
     killerMantisChance = 0, darkLordMeteorChance = 0, mayaCounter = 0,
     basicAttackSpeed = 0, killExpBonus = 0, extraDamageTaken = 0, nightmareCurseChance = 0,
     silenceResist = 0, nightmareSlowResist = 0,
+    xmasCookieHeal = 0, xmasChillChance = 0, xmasFrozenDamage = 0, xmasFarDamage = 0, xmasPumpkin = 0,
+    xmasIceGuard = 0, xmasGiftHeal = 0, xmasSnowball = 0, xmasLowHpGuard = 0, xmasStormGust = 0, xmasHowl = 0,
   } = ext;
   // All monsters grant this bonus. Keep its damage cost outside the limited-target discount.
   const killExpScore = killExpBonus * weights.expMult / (1 + extraDamageTaken);
   const limited = orcArcherChance * weights.expMult
     + (silenceResist + nightmareSlowResist) * weights.stunChance * CONTROL_SHARE
-    + (orcDamage + physicalMobDamage) * weights.damageMult
-    + (neutralResist + demonResist + clockGuard) * weights.damageReduction;
+    + (orcDamage + physicalMobDamage + xmasFrozenDamage + xmasFarDamage) * weights.damageMult
+    + (neutralResist + demonResist + clockGuard + xmasLowHpGuard) * weights.damageReduction
+    // The pumpkin repeats one critical hit on the enemies around the target.
+    + (xmasPumpkin ? xmasPumpkin * (weights.areaMult ?? 0) * PUMPKIN.radius / (RANGE_UNIT + PUMPKIN.radius) : 0);
   const triggered = darkLordMeteorChance
     ? scoreTriggeredSkill(darkLordMeteorChance, createTriggeredSkill(skills, METEOR_ON_HIT), weights)
     : 0;
@@ -74,7 +81,23 @@ function extendedScore(ext, weights, skills) {
     + mayaCounter * (weights.damageReduction + weights.damageMult * Math.log2(1 + 10))
     + hunterFlyChance * HIT_DRAIN_FRACTION * weights.lifesteal
     + killerMantisChance * weights.dotDmg * Math.log2(1 + bleed)
+    + xmasScore(ext, weights)
     + triggered;
+}
+
+// Snow Festival cards. Healing is max HP restored per minute; slows count as half a stun.
+function xmasScore({ xmasCookieHeal = 0, xmasGiftHeal = 0, xmasChillChance = 0, xmasSnowball = 0,
+  xmasIceGuard = 0, xmasStormGust = 0, xmasHowl = 0 }, weights) {
+  if (!(xmasCookieHeal || xmasGiftHeal || xmasChillChance || xmasSnowball || xmasIceGuard || xmasStormGust || xmasHowl)) return 0;
+  const control = (weights.stunChance ?? 0) * CONTROL_SHARE;
+  const healed = xmasCookieHeal * 60 * KILLS_PER_SECOND / COOKIE_FEAST.kills + xmasGiftHeal * 60 / ANTONIO_GIFT.every;
+  return healed * (weights.maxHpPct ?? 0) * HEAL_SHARE
+    + (xmasChillChance * MARIN_CHILL.seconds + xmasSnowball * GOBLIN_SNOWBALL.seconds) * .5 * control
+    + xmasIceGuard * ICE_TITAN_GUARD.seconds * control
+    + (xmasStormGust ? control * STORM_GUST.freeze / STORM_GUST.cooldown
+      + LIMITED_TARGET_SHARE * (weights.areaMult ?? 0) * STORM_GUST.radius / (RANGE_UNIT + STORM_GUST.radius) : 0)
+    + (xmasHowl ? control * GARM_HOWL.freeze / GARM_HOWL.cooldown
+      + (weights.damageReduction ?? 0) * GARM_HOWL.immune / GARM_HOWL.cooldown : 0);
 }
 
 export function scoreStatChanges(before, after, weights, relativeWeights, isCard = false, skills) {

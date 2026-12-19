@@ -1,5 +1,5 @@
 import {towerSkillSelection} from "./standalone-tower-skills.js";
-import {WAR_JOBS,WAR_CARDS,WAR_ACTIONS,WAR_MONSTERS,WAR_VISUALS,WAR_WEAPONS,WAR_TALENTS} from "./standalone-guild-war-catalog.js";
+import {WAR_JOBS,WAR_CARDS,WAR_ACTIONS,WAR_MONSTERS,WAR_VISUALS,WAR_WEAPONS,WAR_DEFENSE,WAR_TALENTS} from "./standalone-guild-war-catalog.js";
 export {WAR_JOBS,WAR_CARDS,WAR_ACTIONS,WAR_MONSTERS,WAR_WEAPONS,WAR_TALENTS};
 
 export const HOUR = 3600000;
@@ -10,12 +10,19 @@ export const WAR_MAP = "prt_throne";
 export const CELL = 32;
 export const CENTER = Object.freeze({id:0,x:70*CELL,y:50*CELL});
 export const HALL = Object.freeze({x0:50*CELL,x1:90*CELL-1,y0:15*CELL,y1:100*CELL-1});
-export const WAR_PROTOCOL = 5;
+export const WAR_PROTOCOL = 10;
+// Siege stats are independent of expedition difficulty and the shared loot pool.
+export const WAR_GUARDIANS = Object.freeze({
+  orc_hero:{name:"獸人英雄",hp:48000,damage:75,speed:96},
+  osiris:{name:"俄塞里斯",hp:42000,damage:72,speed:112},
+  baphomet:{name:"巴風特",hp:45000,damage:85,speed:90},
+});
 export const targetNid = id => id<0 ? -2*id : id*2+1;
-export const METAL_HP = 142000;
+export const METAL_HP = 182000;
 export const METAL_REGEN = Object.freeze({delayMs:10000,intervalMs:3000,percent:1});
 export const METAL_PROTECTION_MS = 30000;
 export const WAR_RESTART_MS = 5000;
+export const DEFENDER_PRIORITY_MS = 5000;
 export const PVP_RATIO = 0.10;
 export const RESPAWN = 7000;
 export const warRespawnMs = (deaths=1) => Math.min(30000,RESPAWN+3000*Math.max(0,deaths-1));
@@ -30,37 +37,69 @@ export function warXpNext(level){
   return Math.max(4,Math.ceil(xp*Math.min(1,.35+.65*(level-1)/24)));
 }
 export const SLOTS = {
-  weapon:["武器",2],headgear:["頭飾",1],shield:["盾牌",1],armor:["鎧甲",1],
-  garment:["披肩",1],shoes:["鞋子",1],accessory:["飾品",2],
+  weapon:["武器",4],headgear:["頭飾",2],shield:["盾牌",2],armor:["鎧甲",2],
+  garment:["披肩",2],shoes:["鞋子",2],accessory:["飾品一",2],accessory2:["飾品二",2],
 };
-// All issued variants keep their original index when filtered by job.
+const {shield,weapon,...otherSlots}=SLOTS;
+const TWO_HANDED={weapon,...otherSlots};
+const DUAL_WIELD={weapon:["主手",weapon[1]],offhand:["副手",weapon[1]],...otherSlots};
+export const cardCapacity=slots=>Object.values(slots).reduce((n,[,count])=>n+count,0);
+// A second piece of the same type must keep its own cards across sorting and re-entry.
+export const cardType=slot=>slot==="offhand"?"weapon":slot==="accessory2"?"accessory":slot;
+export const cardList=(build,slot)=>slot==="offhand"?build.offhandCards:slot==="accessory2"?build.accessory2Cards:build.cards;
+export const warCards=build=>[...build.cards,...(build.accessory2Cards??[]),...(build.offhandCards??[])];
+// Only call for persisted kits, never to repair an incomplete join packet.
+export function restoreWarAccessories(build){
+  if(build?.gear&&Object.hasOwn(build.gear,"accessory")&&!Object.hasOwn(build.gear,"accessory2")&&
+     !Object.hasOwn(build,"accessory2Cards")){
+    build.gear.accessory2=build.gear.accessory===0?1:0;
+    build.accessory2Cards=[];
+  }
+}
+// One source for the displayed bonuses and the actual equipment stats.
+// Native base defense and flat armor are distinct in the battle engine.
+const bonuses={
+  power:["攻擊"],matk:["魔法攻擊"],def:["防禦"],armor:["護甲"],maxHp:["生命"],regen:["每秒恢復"],
+  haste:["急速",true],critChance:["暴擊",true],damageReduction:["減傷",true],flee:["閃避",true],
+  speedMult:["移速",true],damageMult:["傷害",true],areaMult:["範圍",true],
+};
+function issued(name,stats,hand){
+  const effects=Object.entries(stats).map(([key,n])=>{
+    const [label,percent]=bonuses[key];
+    return label+" "+(n>0?"+":"")+(percent?Math.round(n*100)+"%":n);
+  });
+  return [name,[hand,...effects].filter(Boolean).join(" · "),stats];
+}
+function pieces(slot,entries){
+  return entries.map(([name,stats])=>issued(name,{def:WAR_DEFENSE[slot],...stats}));
+}
+const accessories=[issued("雙獅徽章",{critChance:.08}),issued("星紋指環",{areaMult:.12})];
 export const STANDARD = {
-  weapon:Object.values(WAR_WEAPONS).map(({name,attack,twoHanded})=>{
-    const [effect,stats]=attack==="atk_rod"||attack==="atk_book" ? ["魔法攻擊 +20%",{magic:.20}]
-      : ["atk_bow","atk_gun","atk_shuriken","atk_instrument","atk_whip"].includes(attack)
-        ? ["普攻速度 +10%",{basicAttackSpeed:.10}] : ["攻擊 +35",{power:35}];
-    return ["制式"+name,(twoHanded?"雙手":"單手")+" · "+effect,stats];
-  }),
-  headgear:[["騎兵頭盔","生命 +80",{maxHp:80}],["戰術頭巾","急速 +6%",{haste:.06}],
-    ["斥候護額","生命 +80",{maxHp:80}],["法術頭冠","生命 +80",{maxHp:80}]],
-  shield:[["守衛圓盾","減傷 6%",{damageReduction:.06}],["斥候小盾","閃避 +6%",{flee:.06}]],
-  armor:[["守城重甲","生命 +180，移速 −5%",{maxHp:180,speedMult:-.05}],["突擊輕甲","傷害 +7%",{damageMult:.07}],
-    ["遊擊皮甲","生命 +120",{maxHp:120}],["守護法袍","生命 +120",{maxHp:120}]],
-  garment:[["守衛披風","每秒恢復 4 HP",{regen:4}],["風行斗篷","移速 +8%",{speedMult:.08}]],
-  shoes:[["鋼鐵戰靴","護甲 +5",{armor:5}],["追擊短靴","移速 +7%",{speedMult:.07}],
-    ["斥候長靴","護甲 +5",{armor:5}],["施法長靴","護甲 +5",{armor:5}]],
-  accessory:[["雙獅徽章","暴擊 +8%",{critChance:.08}],["星紋指環","範圍 +12%",{areaMult:.12}]],
+  weapon:Object.values(WAR_WEAPONS).map(({name,atk,matk,twoHanded})=>
+    issued("制式"+name,matk?{power:atk,matk}:{power:atk},twoHanded?"雙手":"單手")),
+  headgear:pieces("headgear",[["騎兵頭盔",{maxHp:80}],["戰術頭巾",{haste:.06}],
+    ["斥候護額",{maxHp:80,critChance:.01}],["法術頭冠",{haste:.04,critChance:.02}]]),
+  shield:pieces("shield",[["守衛圓盾",{damageReduction:.06}],["斥候小盾",{flee:.06}]]),
+  armor:pieces("armor",[["守城重甲",{maxHp:180,speedMult:-.05}],["突擊輕甲",{damageMult:.07}],
+    ["遊擊皮甲",{maxHp:120,speedMult:.01}],["守護法袍",{maxHp:120,damageReduction:.01}]]),
+  garment:pieces("garment",[["守衛披風",{regen:4}],["風行斗篷",{speedMult:.08}]]),
+  shoes:pieces("shoes",[["鋼鐵戰靴",{armor:5}],["追擊短靴",{speedMult:.07}],
+    ["斥候長靴",{armor:5.4}],["施法長靴",{armor:5,speedMult:.01}]]),
+  accessory:accessories,accessory2:accessories,
 };
 // This display equipment is only used to load sprite sheets. Never pass it
 // to the combat loadout or grant the talents shown by a mount or falcon.
-export function warAppearance(job, look, weaponIndex) {
+export function warAppearance(job, look, {weapon:weaponIndex,offhand}) {
   const {gender,hair,hairColor,cloth}=look;
   const source=look.equip ?? {};
   const issued=WAR_WEAPONS[weaponIndex];
   const equip={
     weapon:WAR_VISUALS.weapon[weaponIndex].includes(source.weapon) ? source.weapon : issued.id,
   };
-  if(!issued.twoHanded)equip.shield=WAR_VISUALS.shield.includes(source.shield) ? source.shield : 2101;
+  if(offhand!==undefined){
+    equip.weapon=issued.id;
+    equip.offhand=WAR_WEAPONS[offhand].id;
+  }else if(!issued.twoHanded)equip.shield=WAR_VISUALS.shield.includes(source.shield) ? source.shield : 2101;
   for(const slot of ["headTop","headMid","headLow"]) {
     if(WAR_VISUALS.headgear.includes(source[slot]))equip[slot]=source[slot];
   }
@@ -82,7 +121,11 @@ function armorSet(job){
   if(base==="mage"||["soul_linker","acolyte","priest"].includes(job))return CASTER;
   return SCOUT;
 }
-export function gearOptions(job,slot,gender){
+export function gearOptions(job,slot,gender,mainHand){
+  if(slot==="offhand"){
+    if(!WAR_WEAPONS[mainHand]?.offhand?.includes(job))return [];
+    return gearOptions(job,"weapon",gender).filter(i=>WAR_WEAPONS[i].offhand?.includes(job));
+  }
   if(slot==="weapon")return [...STANDARD.weapon.keys()].filter(i=>{
     const w=WAR_WEAPONS[i];
     return w.jobs.includes(job)&&(!w.gender||w.gender===gender);
@@ -90,45 +133,61 @@ export function gearOptions(job,slot,gender){
   if(["headgear","armor","shoes"].includes(slot))return [armorSet(job),1];
   return [...STANDARD[slot].keys()];
 }
-export function warSlots(weapon){
-  if(!WAR_WEAPONS[weapon].twoHanded)return SLOTS;
-  const {shield,...rest}=SLOTS;
-  return rest;
+export function warSlots({weapon,offhand}){
+  if(WAR_WEAPONS[weapon].twoHanded)return TWO_HANDED;
+  return offhand!==undefined?DUAL_WIELD:SLOTS;
 }
-export function skillFits(id,weapon){
+export function skillFits(id,weapon,offhand){
   const action=WAR_ACTIONS[id],w=WAR_WEAPONS[weapon];
-  return !(action.shield&&w.twoHanded)&&(!action.weapons||action.weapons.includes(w.id));
+  return !(action.shield&&(w.twoHanded||offhand!==undefined))&&(!action.weapons||action.weapons.includes(w.id));
+}
+export function equipOffhand(build,slot,index){
+  if(slot!=="shield"){
+    delete build.gear.shield;
+    build.cards=build.cards.filter(id=>WAR_CARDS[id].slot!=="shield");
+  }
+  if(slot==="offhand"){
+    build.gear.offhand=index;
+    build.offhandCards??=[];
+  }else{
+    delete build.gear.offhand;
+    delete build.offhandCards;
+    if(slot==="shield")build.gear.shield=index;
+  }
 }
 export function equipWeapon(build,weapon){
   build.gear.weapon=weapon;
-  if(WAR_WEAPONS[weapon].twoHanded){
-    delete build.gear.shield;
-    build.cards=build.cards.filter(id=>WAR_CARDS[id].slot!=="shield");
-  }else build.gear.shield??=0;
+  if(WAR_WEAPONS[weapon].twoHanded)equipOffhand(build,null);
+  else if(!WAR_WEAPONS[weapon].offhand||build.gear.offhand===undefined)equipOffhand(build,"shield",build.gear.shield??0);
 }
 export function freshBuild(job) {
   const def=WAR_JOBS[job], weapon=Object.values(WAR_WEAPONS).findIndex(w=>w.id===def.weapon);
   const gear={weapon};
-  for(const slot of Object.keys(warSlots(weapon)))if(slot!=="weapon")gear[slot]=gearOptions(job,slot)[0];
+  for(const slot of Object.keys(warSlots(gear)))if(slot!=="weapon")gear[slot]=gearOptions(job,slot)[0];
   if(gear.armor===SCOUT)Object.assign(gear,{headgear:1,armor:1,garment:1,shoes:1});
   if(gear.armor===CASTER)Object.assign(gear,{headgear:1,accessory:1});
-  return {skills:[],gear,cards:[],talents:{},spec:null};
+  gear.accessory2=gear.accessory===0?1:0;
+  return {skills:[],gear,cards:[],accessory2Cards:[],talents:{},spec:null};
 }
 
 // The game bundle stays out of the server. Use its exported branch thresholds,
 // prerequisite ranks and mutually exclusive paths to check the final tree.
-export function validWarTalents(job,talents,spec,gender){
+export function validWarTalents(job,talents,spec,gender,{advancedJob,secondarySpec}={}){
   const def=WAR_JOBS[job];
   if(!def||!talents||typeof talents!=="object"||Array.isArray(talents)||
      (spec!==null&&(!def.base||![0,1,2].includes(spec))))return false;
+  if(advancedJob!=null&&(!["m","f"].includes(gender)||def.advancements?.[gender]!==advancedJob))return false;
+  if(secondarySpec!=null&&(!advancedJob||spec===null||secondarySpec===spec||![0,1,2].includes(secondarySpec)))return false;
+  const limit=advancedJob?def.advancedPoints:def.points;
   const totals={},paths=new Map(),entries=Object.entries(talents);
   for(const [id,rank] of entries){
     if(!Object.hasOwn(WAR_TALENTS,id))return false;
     const t=WAR_TALENTS[id];
-    if((t.gender&&t.gender!==gender)||(t.job!==job&&t.job!==def.base)||(def.base&&t.job===job&&spec!==t.branch)||
+    if((t.gender&&t.gender!==gender)||(t.job!==job&&t.job!==def.base)||
+       (def.base&&t.job===job&&spec!==t.branch&&secondarySpec!==t.branch)||
        !Number.isInteger(rank)||rank<1||rank>t.max)return false;
     totals[t.job]=(totals[t.job]??0)+rank;
-    if(totals[t.job]>WAR_JOBS[t.job].points)return false;
+    if(totals[t.job]>(t.job===job?limit:WAR_JOBS[t.job].points))return false;
     for(const req of [t.req,t.req2])if(req&&talents[req]!==WAR_TALENTS[req].max)return false;
     if(t.path){
       const group=t.job+"."+t.branch+"."+t.path.slice(0,t.path.lastIndexOf("."));
@@ -149,14 +208,14 @@ export function validWarTalents(job,talents,spec,gender){
 }
 // Ordinary starter-pool skills do not require a learn node. Every other
 // spell needs its own learned node, including each advanced mastery.
-export function warSkillPool(job,{gear,talents,spec},gender){
+export function warSkillPool(job,{gear,talents,spec,secondarySpec},gender){
   return WAR_JOBS[job].skills.filter(id=>{
-    if(!skillFits(id,gear.weapon))return false;
+    if(!skillFits(id,gear.weapon,gear.offhand))return false;
     const key=WAR_ACTIONS[id].talent;
     if(!key)return true;
     const node=WAR_TALENTS[key];
     return talents[key]>0&&(!node.gender||node.gender===gender)&&
-      (!WAR_JOBS[node.job].base||spec===node.branch);
+      (!WAR_JOBS[node.job].base||spec===node.branch||secondarySpec===node.branch);
   });
 }
 export function warSkillSelection(job,build,gender){
@@ -170,16 +229,25 @@ export function warSkillSelection(job,build,gender){
 }
 // Only manual choices cross the wire. The server always derives the fixed slots.
 export function warDraft(job, input, gender) {
-  if (!Object.hasOwn(WAR_JOBS,job) || !input || Object.keys(input).some(k=>!["skills","gear","cards","talents","spec"].includes(k))) return null;
-  const {skills,gear,cards,talents,spec}=input, def=WAR_JOBS[job];
-  if(!validWarTalents(job,talents,spec,gender))return null;
+  if (!Object.hasOwn(WAR_JOBS,job) || !input || Object.keys(input).some(k=>!["skills","gear","cards","offhandCards","accessory2Cards","talents","spec","advancedJob","secondarySpec"].includes(k))) return null;
+  const {skills,gear,cards,offhandCards,accessory2Cards,talents,spec,advancedJob,secondarySpec}=input, def=WAR_JOBS[job];
+  if(!validWarTalents(job,talents,spec,gender,input))return null;
   if(!gear||Array.isArray(gear)||!Number.isInteger(gear.weapon)||!WAR_WEAPONS[gear.weapon])return null;
-  const slots=warSlots(gear.weapon);
+  const slots=warSlots(gear);
   if(Object.keys(gear).length!==Object.keys(slots).length||
-     Object.keys(slots).some(k=>!Object.hasOwn(gear,k)||!gearOptions(job,k,gender).includes(gear[k])))return null;
+     Object.keys(slots).some(k=>!Object.hasOwn(gear,k)||!gearOptions(job,k,gender,gear.weapon).includes(gear[k])))return null;
   if (!Array.isArray(skills) || skills.length>def.limit ||
       warSkillSelection(job,input,gender).chosen.length!==skills.length) return null;
-  if (!Array.isArray(cards)||cards.length>9||new Set(cards).size!==cards.length) return null;
+  if(!Array.isArray(cards)||cards.length>cardCapacity(slots))return null;
+  for(const key of ["offhand","accessory2"]){
+    const ids=cardList(input,key);
+    if(!slots[key]){
+      if(ids!==undefined)return null;
+    }else if(!Array.isArray(ids)||ids.length>slots[key][1]||
+      ids.some(id=>!Number.isSafeInteger(id)||WAR_CARDS[id]?.slot!==cardType(key)))return null;
+  }
+  const all=warCards(input);
+  if(all.length>cardCapacity(slots)||new Set(all).size!==all.length)return null;
   const counts={};
   for(const id of cards){
     if(!Number.isSafeInteger(id)||!Object.hasOwn(WAR_CARDS,id))return null;
@@ -188,19 +256,22 @@ export function warDraft(job, input, gender) {
     if(!slots[key]||counts[key]>slots[key][1])return null;
   }
   return {skills:[...skills],gear:Object.fromEntries(Object.keys(slots).map(k=>[k,gear[k]])),
-    cards:[...cards],talents:Object.fromEntries(Object.entries(talents).sort()),spec};
+    cards:[...cards],accessory2Cards:[...accessory2Cards],...slots.offhand?{offhandCards:[...offhandCards]}:{},talents:Object.fromEntries(Object.entries(talents).sort()),spec,
+    ...advancedJob?{advancedJob}:{},...secondarySpec!=null?{secondarySpec}:{}};
 }
 export function warBuild(job,input,gender) {
   const build=warDraft(job,input,gender);
   if(!build)return null;
   build.cards.sort((a,b)=>a-b);
+  build.offhandCards?.sort((a,b)=>a-b);
+  build.accessory2Cards.sort((a,b)=>a-b);
   return build;
 }
 export function warStats(job,build) {
   const s={};
   const add = values=>{for (const [key,n] of Object.entries(values)) s[key]=(s[key]??0)+n;};
-  for (const [slot,variant] of Object.entries(build.gear)) add(STANDARD[slot][variant][2]);
-  for (const id of build.cards) add(WAR_CARDS[id].stats);
+  for (const [slot,variant] of Object.entries(build.gear)) add(STANDARD[slot==="offhand"?"weapon":slot][variant][2]);
+  for (const id of warCards(build)) add(WAR_CARDS[id].stats);
   if (s.rideword && ["acolyte","priest","monk"].includes(job)) add({int:1,armor:1});
   for(const [id,rank] of Object.entries(build.talents)){
     const hp=WAR_TALENTS[id].hp?.[rank-1];
@@ -208,6 +279,6 @@ export function warStats(job,build) {
   }
   const mhp=Math.round((1000+(s.maxHp??0)+12*(s.vit??0))*(1+(s.maxHpPct??0)+(s.alarmHp??0)));
   return {...s,mhp,attack:100+(s.power??0)+2*(s.str??0)+2*(s.dex??0),
-    speed:180*(1+(s.speedMult??0)+.01*(s.agi??0)),magic:1+(s.magic??0)+(s.timeholderMatk??0)+.02*(s.int??0),
+    speed:180*(1+(s.speedMult??0)+.01*(s.agi??0)),magic:1+(s.matk??0)/100+(s.timeholderMatk??0)+.02*(s.int??0),
     haste:1+(s.haste??0)+.01*(s.agi??0)};
 }

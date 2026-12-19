@@ -191,7 +191,7 @@ try {
   await page.locator('[name="hp"]').fill("212000");
   await click("war-save");await click("war-commit");
   await page.getByText("已排入待生效清單。").waitFor();
-  assert.equal(war.status().maxMetal,142000);
+  assert.equal(war.status().maxMetal,182000);
   await loc("war-queue").getByText("取消排程").click();
   await click("war-commit");await page.getByText("排程已取消。").waitFor();
   await page.locator('[name="hp"]').fill("212000");
@@ -200,7 +200,7 @@ try {
   await page.getByText("設定已生效。").waitFor();
   assert.equal(war.status().maxMetal,212000);
   await loc("war-history").getByText("還原變更前設定").first().click();
-  assert.equal(await page.locator('[name="hp"]').inputValue(),"142000");
+  assert.equal(await page.locator('[name="hp"]').inputValue(),"182000");
   await page.locator('[name="schedule"]').selectOption("weekly");
   await page.locator('[value="at"]').check();
   await click("war-save");await click("war-commit");

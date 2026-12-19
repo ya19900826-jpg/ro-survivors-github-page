@@ -7,13 +7,16 @@ import {join} from "node:path";
 import {execFileSync} from "node:child_process";
 import {createGuildWar,standings,newRound,creditCapture,allowedPoint} from "../server/guild-war.mjs";
 import {warLoadout} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-loadout.js";
+import {sniperTree} from "./fixtures/guild-war-sniper.mjs";
 import {warNoticeText} from "../ro-survivors-frontend-2026-12-02/standalone-town-war-news.js";
 import {warStanding} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-ranking.js";
-import {freshBuild,warBuild,warStats,WAR_JOBS,WAR_CARDS,WAR_MONSTERS,WAR_WEAPONS,WAR_ACTIONS,WAR_TALENTS,warSkillPool,warSkillSelection,gearOptions,warSlots,skillFits,equipWeapon,validWarTalents,HOUR,METAL_HP,WAR_RESTART_MS,METAL_PROTECTION_MS,PVP_RATIO,WAR_PROTOCOL,CENTER,CELL} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-rules.js";
+import {freshBuild,warBuild,warStats,STANDARD,WAR_JOBS,WAR_CARDS,WAR_MONSTERS,WAR_WEAPONS,WAR_ACTIONS,WAR_TALENTS,warSkillPool,warSkillSelection,gearOptions,warSlots,skillFits,equipWeapon,equipOffhand,warCards,cardType,cardList,cardCapacity,validWarTalents,HOUR,METAL_HP,WAR_RESTART_MS,METAL_PROTECTION_MS,PVP_RATIO,WAR_PROTOCOL,CENTER,CELL} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-rules.js";
 
 const hero={name:"守衛",look:{job:"swordsman",gender:"m",equip:{weapon:1252}},cards:[4147],level:99};
 const user=(id,guild=id)=>({seat:id,guild,name:guild,emblem:1});
 const build=()=>({...freshBuild("swordsman"),skills:["bash","magnum","sword_dance","shield_bash"]});
+const hitsToBreak=Math.ceil(METAL_HP/3000);
+const baseHeal=METAL_HP/100;
 const team=(id,captures,kills=0,reached=0)=>({id,name:id,emblem:1,captures,kills,reached});
 
 test("each corner is walkable, connected to the metal and drawn only once per party",()=>{
@@ -85,7 +88,7 @@ test("war loadout survives a fresh module and is isolated by membership and job"
   assert.deepEqual(warBuild("swordsman",draft).skills,draft.skills);
   assert.equal(warSkillSelection("swordsman",draft).needsConfirmation,true);
   loadout.save(draft,123);
-  assert.equal(loadout.read().start,123,"a confirmed partial kit is locked on reentry");
+  assert.equal(loadout.read().start,123,"a confirmed partial kit is retained on reentry");
   const key=[...data.keys()][0];
   for(const bad of [{...kit,cards:[4147,4147]},{...kit,skills:["unknown"]},{...kit,level:20},{...kit,gear:{}}]){
     data.set(key,JSON.stringify({build:bad,start:0}));
@@ -104,7 +107,7 @@ test("unavailable browser storage falls back to a copy in the current tab",()=>{
   assert.deepEqual(memory().read(),{start:123,build:build()});
 });
 
-test("five guild war records keep independent builds without copying the hourly lock or changing the draft",async()=>{
+test("five guild war records keep independent builds without copying the round or changing the draft",async()=>{
   const data=new Map(),storage=()=>({getItem:key=>data.get(key),setItem:(key,value)=>data.set(key,value),removeItem:key=>data.delete(key)});
   const saved=warLoadout("one","hunter",storage,"m");
   const kit=freshBuild("hunter");
@@ -167,7 +170,7 @@ test("castle sprites carry the same visible layers for self and peers without im
   assert.equal(joined.spawn[3],warStats(job,kit).mhp);
   assert.deepEqual(kit.cards,[]);
 
-  // Re-entering during the same hour can change a costume, not a locked build.
+  // Re-entering can change a costume. While present the new build stays locked.
   arena.leave(joined.id);
   const changed=arena.join(user("seat"),{...visitor,look:{...look,equip:{headTop:99999,weapon:1104,shield:99999}}},kit,0);
   assert.equal(changed.id,joined.id);
@@ -200,8 +203,9 @@ test("guild war uses the current Tower pools and all distinct monster cards, inc
     assert.ok(warBuild("swordsman",next),id);
     assert.ok(Object.values(warStats("swordsman",next)).every(Number.isFinite));
   }
-  for(const id of [4146,4147,4168,4128,4625])assert.ok(WAR_CARDS[id].mvp);
-  assert.equal(Object.keys(WAR_CARDS).length,147);
+  for(const id of [4146,4147,4168,4128,4625,4318,4324])assert.ok(WAR_CARDS[id].mvp);
+  // 147 before the 14 Snow Festival cards.
+  assert.equal(Object.keys(WAR_CARDS).length,161);
 });
 
 test("Tower starts empty and each class can choose its innate skill in any slot",()=>{
@@ -311,6 +315,8 @@ test("each advanced route requires a point in the exact mastery and a valid spec
       assert.deepEqual(warSkillPool(job,kit,gender).filter(key=>key.startsWith("advanced_")),[id]);
       assert.ok(warBuild(job,kit,gender),id);
       assert.equal(warBuild(job,{...kit,spec:(node.branch+1)%3},gender),null);
+      const dual={...kit,advancedJob:def.advancements[gender],spec:(node.branch+1)%3,secondarySpec:node.branch};
+      assert.ok(warBuild(job,dual,gender),id+" is valid in the second specialization");
       kit.talents[talent]=6;
       assert.equal(warBuild(job,kit,gender),null);
     }
@@ -365,7 +371,7 @@ test("no saved gear, card copies, temporary duplicates, invalid slots or injecte
   const validate=patch=>warBuild("swordsman",{...build(),...patch});
   for(const patch of [
     {cards:[4147,4147]},{cards:[4147,94147]},{cards:[94148]},{cards:[888888]},
-    {cards:[4146,4128]},{cards:[4060,4025,4147]},{cards:["4146"]},
+    {cards:[4146,4128,4075]},{cards:[4060,4025,4147,4017,4019]},{cards:["4146"]},
     {inventory:[{itemId:1101}]},{equipped:{}},{gear:{...build().gear,weapon:1101}},
     {gear:{...build().gear,armor:-1}},{gear:{...build().gear,refine:7}},
     {skills:["bash","bash","bash","bash"]},{skills:["bash","magnum","provoke","endure","hp_recovery"]},
@@ -382,15 +388,16 @@ test("every offered weapon and armor set fits its job and the advertised card sl
       const kit=freshBuild(job);
       equipWeapon(kit,weapon);
       kit.skills=def.skills.filter(id=>skillFits(id,weapon)).slice(0,def.limit);
-      const slots=warSlots(weapon);
+      const slots=warSlots(kit.gear);
       assert.equal("shield" in kit.gear,!WAR_WEAPONS[weapon].twoHanded);
       assert.ok(WAR_WEAPONS[weapon].jobs.includes(job));
       for(const [key,[,count]] of Object.entries(slots)){
-        kit.cards.push(...Object.keys(WAR_CARDS).filter(id=>WAR_CARDS[id].slot===key).slice(0,count).map(Number));
+        const pool=Object.keys(WAR_CARDS).map(Number).filter(id=>WAR_CARDS[id].slot===cardType(key)&&!warCards(kit).includes(id));
+        cardList(kit,key).push(...pool.slice(0,count));
         if(key!=="weapon")for(const index of gearOptions(job,key,gender))
           assert.ok(warBuild(job,{...kit,gear:{...kit.gear,[key]:index}},gender),job+" "+key);
       }
-      assert.equal(kit.cards.length,slots.shield?9:8);
+      assert.equal(warCards(kit).length,slots.shield?18:16);
       assert.deepEqual(warBuild(job,kit,gender)?.gear,kit.gear,job);
     }
   }
@@ -409,7 +416,226 @@ test("every offered weapon and armor set fits its job and the advertised card sl
   assert.equal(warBuild("swordsman",sword),null,"shield bash needs a shield");
 });
 
-test("a promoted hunter uses a bow, has no shield slot and cannot send cross-job attacks or gear",()=>{
+test("two accessories have independent socket limits, stats and persisted card ownership",t=>{
+  const kit=freshBuild("assassin");
+  equipWeapon(kit,3);
+  equipOffhand(kit,"offhand",17);
+  const slots=warSlots(kit.gear);
+  assert.deepEqual(Object.fromEntries(Object.entries(slots).map(([k,v])=>[k,v[1]])),
+    {weapon:4,offhand:4,headgear:2,armor:2,garment:2,shoes:2,accessory:2,accessory2:2});
+  kit.cards=[4625,4291,4019,4023,4010,4033,4002,4007,4006,4009,4123,4100,4004,4021];
+  kit.offhandCards=[4147,4025,4026,4030];
+  kit.accessory2Cards=[4077,4093];
+  const validate=patch=>warBuild("assassin",{...kit,...patch},"m");
+  const checked=validate({});
+  assert.equal(warCards(checked).length,20);
+  assert.equal(warStats("assassin",kit).mhp-warStats("assassin",{...kit,accessory2Cards:[]}).mhp,WAR_CARDS[4093].stats.maxHp);
+  for(const patch of [
+    {accessory2Cards:[4004]},{accessory2Cards:[4077,4093,4015]},{accessory2Cards:[4010]},
+    {accessory2Cards:null},{accessory2Cards:[],cards:[...kit.cards,4015]},
+    {gear:{...kit.gear,accessory2:2}},{accessory2Cards:[],cards:[...kit.cards,4041]},
+    {accessory2Cards:[],cards:[...kit.cards,4012]},{accessory2Cards:[],cards:[...kit.cards,4095]},
+    {accessory2Cards:[],cards:[...kit.cards,4131]},
+  ])assert.equal(validate(patch),null,JSON.stringify(patch));
+  const data=new Map(),memory=warLoadout("dual-accessory","assassin",()=>({
+    getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v),
+  }),"m");
+  memory.saveRecord(1,"雙飾品",kit);
+  assert.deepEqual(memory.readRecord(1).build,kit);
+  const dir=mkdtempSync(join(tmpdir(),"ro-war-"));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const opts={now:()=>1000,file:join(dir,"war.json")};
+  let arena=createGuildWar(opts);
+  const profile={name:"雙飾品",look:{job:"assassin",gender:"m"}};
+  const enter=(build,resume=false)=>arena.join(user("a"),profile,build,0,resume);
+  const {id}=enter(kit);
+  assert.ok(id);
+  arena.save();
+  arena=createGuildWar(opts);
+  assert.equal(enter({...kit,accessory2Cards:[4021,4093],cards:kit.cards.map(id=>id===4021?4077:id)},true).error,"locked");
+  assert.equal(enter(checked,true).id,id);
+  arena.leave(id);
+  equipOffhand(kit,"shield",1);
+  kit.cards.push(4146,4128);
+  assert.equal(warCards(kit).length,18);
+  assert.equal(enter(kit).id,id);
+  arena.leave(id);
+  equipWeapon(kit,13);
+  assert.equal(warCards(kit).length,16);
+  assert.equal(enter(kit).id,id);
+});
+
+test("legacy drafts, records and server snapshots retain the first accessory and leave the new sockets empty",t=>{
+  const dir=mkdtempSync(join(tmpdir(),"ro-war-"));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const opts={now:()=>1000,file:join(dir,"war.json")};
+  const kit={...build(),cards:[4004,4021]};
+  kit.gear.accessory=1;
+  kit.gear.accessory2=0;
+  const arena=createGuildWar(opts),{id}=arena.join(user("legacy"),hero,kit,0);
+  arena.save();
+  const journal=JSON.parse(readFileSync(opts.file,"utf8"));
+  const old=journal.seats[0][1].build;
+  delete old.gear.accessory2;
+  delete old.accessory2Cards;
+  const memory=warLoadout("legacy","swordsman",()=>({getItem:()=>JSON.stringify({build:old,start:0,name:"舊紀錄",at:1})}),"m");
+  assert.deepEqual(memory.read(),{build:kit,start:0});
+  assert.deepEqual(memory.readRecord(1).build,kit);
+  assert.equal(warBuild("swordsman",old,"m"),null);
+  writeFileSync(opts.file,JSON.stringify(journal));
+  assert.equal(createGuildWar(opts).join(user("legacy"),hero,kit,0,true).id,id);
+});
+
+test("new siege weapons use native attack, defense and job restrictions, with one representative per type",()=>{
+  for(const [jobs,expected] of [
+    [["swordsman","knight","crusader"],[0,9,10,11,18,19,20]],
+    [["merchant","blacksmith","alchemist"],[4,5,12,18,21]],
+    [["mage","wizard"],[2,18]],[["sage"],[2,14,18]],
+    [["archer","hunter"],[1,18]],[["thief"],[1,3,17]],
+    [["assassin"],[3,13,17]],[["gunslinger"],[7,22,23]],
+  ])for(const job of jobs)for(const gender of ["m","f"]){
+    assert.deepEqual(gearOptions(job,"weapon",gender),expected,job);
+  }
+  assert.deepEqual(gearOptions("bard","weapon","m"),[1,15,18]);
+  assert.deepEqual(gearOptions("bard","weapon","f"),[1,16,18]);
+  for(const [index,atk,matk=0] of [[0,32],[10,43],[9,33],[11,44],[5,34],[12,45],[7,36],[22,39],[23,42],[2,12,31],[14,12,30],[13,40]]){
+    const w=WAR_WEAPONS[index],job=w.jobs[0],kit=freshBuild(job);
+    equipWeapon(kit,index);
+    const stats=warStats(job,kit);
+    assert.equal(stats.attack,100+atk,w.name);
+    assert.equal(stats.matk??0,matk,w.name);
+    assert.equal(stats.def,w.twoHanded?10:13,w.name);
+    assert.ok(STANDARD.weapon[index][1].includes("攻擊 +"+atk));
+    if(matk)assert.ok(STANDARD.weapon[index][1].includes("魔法攻擊 +"+matk));
+  }
+  for(const [slot,variants] of Object.entries(STANDARD)){
+    if(slot!=="weapon")assert.equal(new Set(variants.map(row=>JSON.stringify(row[2]))).size,variants.length,slot);
+  }
+});
+
+test("each added weapon gets its native attack and legal shield pairing on the battle server",()=>{
+  for(const [job,index,attack] of [["hunter",18,"atk_dagger"],["wizard",18,"atk_dagger"],["swordsman",19,"atk_axe"],
+    ["knight",20,"atk_blunt"],["merchant",21,"atk_sword"],["thief",17,"atk_sword"],["gunslinger",22,"atk_gun"],["gunslinger",23,"atk_gun"]]){
+    const arena=createGuildWar({now:()=>1000});
+    const profile={name:"測試",look:{job,gender:"f",equip:{shield:2103,offhand:1110}}};
+    const kit=freshBuild(job);
+    equipWeapon(kit,index);
+    const {id,profile:admitted}=arena.join(user(job),profile,kit,0);
+    const weapon=WAR_WEAPONS[index];
+    assert.deepEqual(admitted.look.equip,{weapon:weapon.id,...weapon.twoHanded?{}:{shield:2103}});
+    arena.control(id,{t:"native",life:1,seq:1,casts:[[attack,1,null],["atk_katar",1,null]]});
+    assert.deepEqual(arena.tick().events.filter(e=>e.kind==="cast").map(e=>e.cast[0]),[attack]);
+  }
+});
+
+test("assassins may mix daggers and one-handed swords, preserving both hands' cards and using the main attack",()=>{
+  const kit=freshBuild("assassin"),profile={name:"雙刃",look:{job:"assassin",gender:"f"}};
+  equipWeapon(kit,3);
+  equipOffhand(kit,"offhand",3);
+  kit.cards=[4291,4625];
+  kit.offhandCards=[4025,4147];
+  const arena=createGuildWar({now:()=>1500});
+  for(const [main,side,attack] of [[3,3,150],[17,3,157],[17,17,164],[3,17,157]]){
+    equipWeapon(kit,main);
+    equipOffhand(kit,"offhand",side);
+    const checked=warBuild("assassin",kit,"f");
+    assert.deepEqual(checked.cards,[4291,4625]);
+    assert.deepEqual(checked.offhandCards,[4025,4147]);
+    assert.equal(warStats("assassin",checked).attack,attack);
+    assert.equal(warStats("assassin",checked).def,10);
+    const {id,profile:admitted}=arena.join(user("assassin"),profile,kit,0);
+    assert.deepEqual(admitted.look.equip,{weapon:WAR_WEAPONS[main].id,offhand:WAR_WEAPONS[side].id});
+    const basic=WAR_WEAPONS[main].attack;
+    arena.control(id,{t:"native",life:1,seq:1,casts:[["atk_sword",1,null],["atk_dagger",1,null]]});
+    assert.deepEqual(arena.tick().events.filter(e=>e.kind==="cast").map(e=>e.cast[0]),[basic]);
+    arena.leave(id);
+  }
+  for(const offhand of [0,18,21,22])assert.equal(warBuild("assassin",{...kit,gear:{...kit.gear,offhand}},"f"),null);
+});
+
+test("assassins can equip a second dagger, keep four sockets per hand and trade only the offhand for a shield",()=>{
+  const kit=freshBuild("assassin"), dagger=3;
+  assert.equal(cardCapacity(warSlots(kit.gear)),16);
+  equipWeapon(kit,dagger);
+  kit.cards=[4146,4625,4291,4004,4021,4123,4006,4002,4010];
+  assert.equal(cardCapacity(warSlots(kit.gear)),18);
+  assert.equal(warStats("assassin",kit).mayaCounter,.1);
+  equipOffhand(kit,"offhand",dagger);
+  assert.equal(kit.gear.shield,undefined);
+  assert.ok(!kit.cards.includes(4146));
+  kit.offhandCards.push(4147,4025);
+  assert.equal(cardCapacity(warSlots(kit.gear)),20);
+  assert.equal(warCards(kit).length,10);
+  const stats=warStats("assassin",kit);
+  assert.equal(stats.attack,150);
+  assert.equal(stats.mayaCounter,undefined);
+  assert.equal(stats.areaMult,.32);
+  assert.equal(stats.stunChance,.02);
+  const map=new Map(),memory=warLoadout("two","assassin",()=>({
+    getItem:key=>map.get(key),setItem:(key,value)=>map.set(key,value),
+  }),"f");
+  memory.save(kit,0);
+  memory.saveRecord(1,"雙持",kit);
+  assert.deepEqual(memory.readRecord(1).build,kit);
+  assert.deepEqual(memory.read().build,kit);
+  const stable=warBuild("assassin",kit,"f");
+  assert.deepEqual(stable.offhandCards,[4025,4147]);
+  assert.deepEqual(stable.cards.filter(id=>WAR_CARDS[id].slot==="weapon"),[4291,4625]);
+  equipWeapon(kit,dagger);
+  assert.deepEqual(kit.offhandCards,[4147,4025]);
+  equipOffhand(kit,"shield",1);
+  assert.equal(kit.gear.offhand,undefined);
+  assert.equal(kit.offhandCards,undefined);
+  assert.equal(warCards(kit).length,8);
+  assert.equal(warStats("assassin",kit).attack,125);
+  assert.ok(warBuild("assassin",kit,"f"));
+  const restored=memory.read().build;
+  equipWeapon(restored,13);
+  assert.deepEqual(restored.gear,freshBuild("assassin").gear);
+  assert.equal(restored.offhandCards,undefined);
+  assert.deepEqual(restored.cards,kit.cards);
+  assert.ok(warBuild("assassin",restored,"f"));
+});
+
+test("the battle service validates the offhand, both card pools and re-entry independently of the submitted look",()=>{
+  const arena=createGuildWar({now:()=>1500});
+  const profile={name:"雙短劍",look:{job:"thief",promotion:"assassin",gender:"m",equip:{offhand:1110,shield:2103}}};
+  const kit={...freshBuild("assassin"),advancedJob:"assassin_cross"};
+  equipWeapon(kit,3);
+  const shield=structuredClone(kit);
+  equipOffhand(kit,"offhand",3);
+  kit.cards=[4625,4291];
+  kit.offhandCards=[4147,4025];
+  const enter=(patch={},reconnect=false)=>arena.join(user("dual"),profile,{...kit,...patch},0,reconnect);
+  for(const patch of [
+    {gear:{...kit.gear,shield:0}},{gear:{...kit.gear,weapon:13}},{gear:{...kit.gear,offhand:13}},
+    {cards:[4625,4291,4147,4017,4019],offhandCards:[]},{cards:[4146]},{offhandCards:[4146]},
+    {offhandCards:[4291]},{offhandCards:[4147,4147]},{offhandCards:[4147,4025,4625,4017,4019],cards:[]},
+    {offhandCards:[-1]},{offhandCards:null},{offhandCards:"4147"},{...shield,offhandCards:[4147]},
+  ])assert.equal(enter(patch).error,"build",JSON.stringify(patch));
+  for(const job of Object.keys(WAR_JOBS)){
+    const draft=freshBuild(job);
+    for(const w of gearOptions(job,"weapon","m")){
+      const expected=job==="assassin"&&[3,17].includes(w);
+      assert.deepEqual(gearOptions(job,"offhand","m",w),expected?[3,17]:[]);
+      equipWeapon(draft,w);
+      equipOffhand(draft,"offhand",3);
+      assert.equal(!!warBuild(job,draft,"m"),expected,job+" "+w);
+    }
+  }
+  const first=enter();
+  assert.deepEqual(first.profile.look.equip,{weapon:1201,offhand:1201});
+  assert.deepEqual(arena.roster()[0].look.equip,first.profile.look.equip);
+  arena.leave(first.id);
+  assert.equal(enter({cards:[4625,4025],offhandCards:[4291,4147]},true).error,"locked");
+  assert.equal(enter({offhandCards:[4025,4147]},true).id,first.id);
+  arena.leave(first.id);
+  const again=arena.join(user("dual"),profile,shield,0);
+  assert.equal(again.id,first.id);
+  assert.deepEqual(again.profile.look.equip,{weapon:1201,shield:2103});
+});
+
+test("a promoted hunter using a bow has no shield slot and cannot send cross-job attacks or gear",()=>{
   const profile={name:"獵人",look:{job:"archer",promotion:"hunter",gender:"m"}};
   const kit={...freshBuild("hunter"),skills:WAR_JOBS.hunter.skills.slice(0,5)};
   const arena=createGuildWar({now:()=>1234});
@@ -422,6 +648,40 @@ test("a promoted hunter uses a bow, has no shield slot and cannot send cross-job
   assert.deepEqual(arena.roster()[0].look.equip,{weapon:1701});
   arena.control(id,{t:"native",life:1,seq:1,casts:[["atk_bow",1,null],["atk_sword",1,null]]});
   assert.deepEqual(arena.tick().events.filter(e=>e.kind==="cast").map(e=>e.cast[0]),["atk_bow"]);
+});
+
+test("advanced jobs share 100 points between two branches, independent of first job and the five skill slots",()=>{
+  const kit={...freshBuild("hunter"),...sniperTree,
+    skills:["advanced_falcon_assault","advanced_ankle_snare","blitz_beat","claymore_trap","double_strafe"]};
+  const check=patch=>warBuild("hunter",{...kit,...patch},"m");
+  assert.ok(check({}));
+  assert.equal(Object.values(kit.talents).reduce((n,v)=>n+v,0),150);
+  assert.deepEqual(warSkillSelection("hunter",check({}),"m").chosen,kit.skills);
+  for(const patch of [
+    {advancedJob:"creator"},{advancedJob:undefined},{spec:null},{secondarySpec:1},{secondarySpec:2},
+    {secondarySpec:3},{secondarySpec:"0"},{secondarySpec:null},{skills:[...kit.skills,"arrow_shower"]},
+    {talents:{...kit.talents,"hunter.0.blitz_count":2}},
+    {talents:{...kit.talents,"archer.2.repel_dmg":2}},
+    {talents:{"advanced_sharpshot.mastery":1},skills:[]},
+    {talents:{"hunter.0.blitz_cd":1},skills:[]},
+  ])assert.equal(check(patch),null,JSON.stringify(patch));
+  assert.equal(warBuild("hunter",{...freshBuild("hunter"),spec:0,secondarySpec:1},"m"),null);
+  const single=Object.fromEntries(Object.entries(kit.talents).filter(([id])=>WAR_TALENTS[id].branch===0));
+  const over50={...freshBuild("hunter"),spec:0,talents:{...single,"hunter.0.blitz_count":2}};
+  assert.equal(warBuild("hunter",over50,"m"),null);
+  assert.ok(warBuild("hunter",{...over50,advancedJob:"sniper"},"m"));
+  assert.equal(warBuild("archer",{...freshBuild("archer"),advancedJob:"sniper"},"m"),null);
+  const bard={...freshBuild("bard"),advancedJob:"clown",spec:2,secondarySpec:1};
+  assert.ok(warBuild("bard",bard,"m"));
+  assert.equal(warBuild("bard",bard,"f"),null);
+  assert.ok(warBuild("bard",{...bard,advancedJob:"gypsy"},"f"));
+  const data=new Map(),memory=warLoadout("sniper","hunter",()=>({
+    getItem:key=>data.get(key),setItem:(key,value)=>data.set(key,value),
+  }),"m");
+  memory.save(kit,0);
+  memory.saveRecord(1,"雙專精",kit);
+  assert.deepEqual(memory.read(),{build:kit,start:0});
+  assert.deepEqual(memory.readRecord(1).build,kit);
 });
 
 test("native tree constraints, locked talents and HP survive a rejoin",()=>{
@@ -485,12 +745,12 @@ test("the castle ships the RO Emperium mesh and its matching texture",()=>{
 });
 
 test("the hour settles a last-second capture once and supersedes its countdown",()=>{
-  let at=HOUR-Math.ceil(METAL_HP/3000)*2000-500;
+  let at=HOUR-hitsToBreak*2000-500;
   const arena=createGuildWar({now:()=>at,owner:team("城主",0)});
   const posted=[];
   const stop=arena.subscribe(value=>posted.push(value));
   const {id}=arena.join(user("private-seat","挑戰者"),hero,build(),0);
-  for(let seq=1;seq<=Math.ceil(METAL_HP/3000);seq++){
+  for(let seq=1;seq<=hitsToBreak;seq++){
     at+=2000;
     arena.control(id,{t:"native",seq,life:1,hits:[[0,3000,0]]});
   }
@@ -546,8 +806,31 @@ test("ranking never adds another capture and uses owner, kills, then earliest ca
   assert.equal(standings(r.rows,"a")[0].id,"a");
 });
 
+test("only the holder can enter in the first five seconds, including parties and reconnects",()=>{
+  let at=HOUR;
+  const arena=createGuildWar({now:()=>at,owner:team("home",0)});
+  const party=guild=>arena.joinParty(["one","two"].map(id=>({
+    user:user(guild+id,guild),profile:hero,build:build(),
+  })),HOUR);
+  assert.equal(arena.status().attackersEnterAt,HOUR+5000);
+  const home=party("home");
+  assert.equal(home.joined.length,2);
+  assert.deepEqual(party("away"),{error:"defender_priority",retryAfterMs:5000});
+  at+=4999;
+  assert.deepEqual(arena.join(user("intruder","away"),hero,build(),HOUR,true),
+    {error:"defender_priority",retryAfterMs:1});
+  assert.equal(arena.join(user("homeone","home"),hero,build(),HOUR,true).id,home.joined[0].id);
+  assert.equal(arena.roster().length,2);
+  assert.deepEqual(arena.rank().map(row=>row.id),["home"]);
+  at++;
+  assert.equal(party("away").joined.length,2);
+  const unowned=createGuildWar({now:()=>HOUR});
+  assert.equal(unowned.status().attackersEnterAt,0);
+  assert.ok(unowned.join(user("away"),hero,build(),HOUR).id);
+});
+
 test("opening credit, eleven alternating breaks and the hourly result all use one count",async()=>{
-  let at=0;
+  let at=5000;
   const reports=[];
   const arena=createGuildWar({now:()=>at,owner:team("home",0),reportProgress:report=>reports.push(report)});
   const notices=[];
@@ -563,10 +846,9 @@ test("opening credit, eleven alternating breaks and the hourly result all use on
   assert.deepEqual(reports,[],"opening ownership does not award XP");
   let seq=0;
   for(let epoch=0;epoch<11;epoch++){
-    if(epoch)at+=WAR_RESTART_MS;
+    if(epoch)at+=WAR_RESTART_MS+METAL_PROTECTION_MS;
     const {id,spawn}=arena.join(user(epoch%2===0?"away":"home"),hero,build(),0);
-    if(epoch)at+=METAL_PROTECTION_MS;
-    for(let hit=0;hit<Math.ceil(METAL_HP/3000);hit++){
+    for(let hit=0;hit<hitsToBreak;hit++){
       at+=2000;
       arena.control(id,{t:"native",seq:++seq,life:spawn[6],hits:[[0,3000,epoch]]});
     }
@@ -646,22 +928,22 @@ for(const v of [2,3])test("v"+v+" siege health converts once and the next captur
   delete round.metalProtectedUntil;
   writeFileSync(file,JSON.stringify({v,...v===3?{maxMetal:36000}:{},round,seats:[],serial:0}));
   const migrated=createGuildWar(opts);
-  assert.equal(migrated.status().metal,71000);
-  assert.equal(migrated.status().maxMetal,142000);
+  assert.equal(migrated.status().metal,METAL_HP/2);
+  assert.equal(migrated.status().maxMetal,182000);
   assert.equal(migrated.status().metalProtectedUntil,0);
   migrated.save();
   const arena=createGuildWar(opts);
-  assert.equal(arena.status().metal,71000);
+  assert.equal(arena.status().metal,METAL_HP/2);
   const {id}=arena.join(user("away"),hero,build(),0);
-  for(let seq=1;seq<=Math.ceil(71000/3000);seq++){
+  for(let seq=1;seq<=Math.ceil(METAL_HP/2/3000);seq++){
     at+=2000;
     arena.control(id,{t:"native",seq,life:1,hits:[[0,3000,0]]});
   }
   assert.equal(arena.status().holder,"away");
   assert.equal(arena.status().metal,0);
   at+=WAR_RESTART_MS;
-  assert.equal(arena.status().metal,142000);
-  assert.equal(createGuildWar(opts).status().metal,142000);
+  assert.equal(arena.status().metal,METAL_HP);
+  assert.equal(createGuildWar(opts).status().metal,METAL_HP);
 });
 
 test("the Emperium waits 10s, heals 1% every 3s and caps at full even in an empty castle",()=>{
@@ -672,8 +954,8 @@ test("the Emperium waits 10s, heals 1% every 3s and caps at full even in an empt
   at=2000;
   arena.control(id,{t:"native",life:1,seq:2,hits:[[0,3000,0]]});
   arena.leave(id);
-  for(const [elapsed,missing] of [[10000,6000],[12999,6000],[13000,4580],[15999,4580],
-    [16000,3160],[22999,320],[24999,320],[25000,0],[90000,0]]){
+  for(const [elapsed,missing] of [[10000,6000],[12999,6000],[13000,6000-baseHeal],[15999,6000-baseHeal],
+    [16000,6000-2*baseHeal],[21999,6000-3*baseHeal],[22000,0],[90000,0]]){
     at=2000+elapsed;
     assert.equal(arena.tick().hp,METAL_HP-missing,"elapsed "+elapsed);
     assert.equal(arena.status().metal,METAL_HP-missing,"reading status cannot duplicate a heal");
@@ -682,7 +964,7 @@ test("the Emperium waits 10s, heals 1% every 3s and caps at full even in an empt
 });
 
 test("only accepted damage restarts the shared timer, including hits between frames",()=>{
-  let at=0;
+  let at=5000;
   const arena=createGuildWar({now:()=>at,random:()=>0,owner:team("home",0)});
   const hitBy=name=>{
     const {id}=arena.join(user(name),hero,build(),0);
@@ -696,22 +978,22 @@ test("only accepted damage restarts the shared timer, including hits between fra
   at=13000;
   assert.equal(arena.status().metal,METAL_HP-5000);
   at=25999;
-  assert.equal(arena.status().metal,METAL_HP-3580);
+  assert.equal(arena.status().metal,METAL_HP-5000+baseHeal);
   at=26000;
   a(2000);
   at=38000;
   defend(1000);b(1000,1);b(0);
-  assert.equal(arena.tick().hp,METAL_HP-5580);
+  assert.equal(arena.tick().hp,METAL_HP-7000+baseHeal);
   at=39000;
-  assert.equal(arena.status().metal,METAL_HP-4160);
+  assert.equal(arena.status().metal,METAL_HP-7000+2*baseHeal);
   // No frame at the next deadline. Settle that pulse before the new hit.
   at=42001;
   b(2000);
-  assert.equal(arena.tick().hp,METAL_HP-4740);
+  assert.equal(arena.tick().hp,METAL_HP-9000+3*baseHeal);
   at+=12999;
-  assert.equal(arena.tick().hp,METAL_HP-4740);
+  assert.equal(arena.tick().hp,METAL_HP-9000+3*baseHeal);
   at++;
-  assert.equal(arena.tick().hp,METAL_HP-3320);
+  assert.equal(arena.tick().hp,METAL_HP-9000+4*baseHeal);
 });
 
 test("metal recovery survives service restarts, then resets with the hour",t=>{
@@ -730,13 +1012,13 @@ test("metal recovery survives service restarts, then resets with the hour",t=>{
   arena=createGuildWar(opts);
   assert.equal(arena.status().metal,METAL_HP-6000);
   at=15000;
-  assert.equal(arena.tick().hp,METAL_HP-4580);
+  assert.equal(arena.tick().hp,METAL_HP-6000+baseHeal);
   arena.close();
   at=21999;
   arena=createGuildWar(opts);
-  assert.equal(arena.status().metal,METAL_HP-1740);
+  assert.equal(arena.status().metal,METAL_HP-6000+3*baseHeal);
   at=24000;
-  assert.equal(arena.tick().hp,METAL_HP-320);
+  assert.equal(arena.tick().hp,METAL_HP);
   at=HOUR-1000;hit();
   at=HOUR;
   assert.equal(arena.tick().hp,METAL_HP);
@@ -745,7 +1027,7 @@ test("metal recovery survives service restarts, then resets with the hour",t=>{
   assert.equal(arena.tick().hp,METAL_HP-3000);
 });
 
-test("a break closes admission for 5s then starts 30s protection across restart and late entry",t=>{
+test("a break closes admission for 5s, then defender priority overlaps metal protection across recovery",t=>{
   const dir=mkdtempSync(join(tmpdir(),"war-protection-"));
   t.after(()=>rmSync(dir,{recursive:true,force:true}));
   let at=100;
@@ -758,8 +1040,8 @@ test("a break closes admission for 5s then starts 30s protection across restart 
   const a=enter("a");
   assert.equal(arena.status().metalProtectedUntil,0);
   hit(a,1,0);
-  assert.equal(arena.status().metal,139000,"no delay on first entry");
-  for(let i=2;i<=48;i++){
+  assert.equal(arena.status().metal,METAL_HP-3000,"no delay on first entry");
+  for(let i=2;i<=hitsToBreak;i++){
     at+=2000;hit(a,i,0);
   }
   const brokenAt=at;
@@ -780,11 +1062,20 @@ test("a break closes admission for 5s then starts 30s protection across restart 
   at++;
   assert.equal(arena.status().restartAt,0);
   assert.equal(arena.status().metalProtectedUntil-at,30000);
-  assert.equal(arena.status().metal,142000);
+  assert.equal(arena.status().metal,METAL_HP);
   assert.equal(enter("a",true).error,"restarted");
+  assert.equal(enter("a").id,a.id);
+  assert.equal(arena.status().attackersEnterAt,brokenAt+10000);
+  assert.deepEqual(enter("b"),{error:"defender_priority",retryAfterMs:5000});
+  arena.close();
+  at+=4999;
+  arena=createGuildWar(options);
+  assert.deepEqual(enter("b"),{error:"defender_priority",retryAfterMs:1});
+  at++;
   const early=enter("b");
+  assert.ok(early.id);
   hit(early,1,1);
-  assert.equal(arena.status().metal,142000);
+  assert.equal(arena.status().metal,METAL_HP);
   arena.close();
   at=brokenAt+25000;
   arena=createGuildWar(options);
@@ -793,14 +1084,14 @@ test("a break closes admission for 5s then starts 30s protection across restart 
   hit(b,1,1);hit(late,1,1);
   at=deadline-1;
   hit(late,2,1);
-  assert.equal(arena.status().metal,142000);
+  assert.equal(arena.status().metal,METAL_HP);
   at=deadline;
   hit(defender,1,1);hit(b,2,0);
-  assert.equal(arena.status().metal,142000,"holder and old hits still rejected");
+  assert.equal(arena.status().metal,METAL_HP,"holder and old hits still rejected");
   hit(late,3,1);hit(b,3,1);
-  assert.equal(arena.status().metal,136000,"both attackers unlock on the same millisecond");
+  assert.equal(arena.status().metal,METAL_HP-6000,"both attackers unlock on the same millisecond");
   hit(enter("new"),1,1);
-  assert.equal(arena.status().metal,133000,"a later join has no private wait");
+  assert.equal(arena.status().metal,METAL_HP-9000,"a later join has no private wait");
   at=HOUR;
   assert.equal(arena.status().metalProtectedUntil,0);
   arena.close();
@@ -1013,6 +1304,71 @@ function lethalHits(arena,attacker,victim,advance,seq=0){
   return seq;
 }
 
+test("leaving allows a new kit without refilling health or changing the job, guild or life",t=>{
+  const dir=mkdtempSync(join(tmpdir(),"war-loadout-"));
+  let at=0;
+  const options={file:join(dir,"war.json"),now:()=>at,random:()=>0};
+  let arena=createGuildWar(options);
+  t.after(()=>{arena.close();rmSync(dir,{recursive:true,force:true});});
+  const initial=build(),revised={...initial,skills:["bash"],cards:[4147],
+    gear:{...initial.gear,headgear:1},talents:{"swordsman.2.hard_skin":5}};
+  const enter=(kit,reconnect=false)=>arena.join(user("b"),hero,kit,0,reconnect);
+  const a=arena.join(user("a"),hero,initial,0);
+  const b=enter(initial);
+  arena.control(b.id,{t:"native",life:1,seq:1});
+  at=2500;
+  arena.control(a.id,{t:"native",life:1,seq:1,hits:[[b.id,2000,1]]});
+  at+=1000;
+  const hp=arena.tick().entities.find(row=>row[0]===b.id)[3];
+  assert.ok(hp>0&&hp<b.spawn[3]);
+  assert.equal(enter(revised).error,"locked");
+  arena.leave(b.id);
+  assert.equal(enter(revised,true).error,"locked");
+  assert.equal(enter({...revised,cards:[4147,4147]}).error,"build");
+  assert.equal(arena.join(user("b","a"),hero,revised,0).error,"switched");
+  assert.equal(arena.join(user("b"),{name:"獵人",look:{job:"hunter",gender:"m"}},freshBuild("hunter"),0).error,"locked");
+  const next=enter(revised);
+  assert.equal(next.id,b.id);
+  assert.equal(next.spawn[6],b.spawn[6]);
+  assert.equal(next.rollSeed,b.rollSeed);
+  assert.deepEqual(next.rollKit,b.rollKit);
+  const max=warStats("swordsman",revised).mhp;
+  assert.notEqual(max,b.spawn[3]);
+  assert.equal(arena.roster().find(row=>row.id===b.id).mhp,max);
+  assert.equal(next.spawn[3],Math.ceil(hp/b.spawn[3]*max));
+  assert.equal(enter(initial,true).error,"locked");
+  arena.close();
+  arena=createGuildWar(options);
+  assert.equal(enter(initial,true).error,"locked");
+  assert.equal(enter(revised,true).spawn[3],next.spawn[3]);
+});
+
+test("changing cards cannot refresh a spent revive or skip a death timer",()=>{
+  let at=0;
+  const arena=createGuildWar({now:()=>at,random:()=>0});
+  const enter=cards=>arena.join(user("b"),hero,{...build(),cards},0);
+  const hit=target=>lethalHits(arena,arena.join(user("a"),hero,build(),0),target,ms=>at+=ms);
+  const first=enter([4144]);
+  hit(first);
+  arena.tick();
+  arena.leave(first.id);
+  const bare=enter([]);
+  assert.equal(bare.spawn[6],2);
+  arena.leave(bare.id);
+  const equipped=enter([4144]);
+  hit(equipped);
+  arena.tick();
+  arena.leave(equipped.id);
+  assert.deepEqual(enter([]),{error:"respawning",retryAfterMs:7000});
+  at+=7000;
+  const alive=enter([]);
+  assert.equal(alive.spawn[6],3);
+  hit(alive);
+  arena.tick();
+  arena.leave(alive.id);
+  assert.deepEqual(enter([4144]),{error:"respawning",retryAfterMs:10000});
+});
+
 test("war XP retries after restart without losing a kill while an older report is in flight",async t=>{
   const dir=mkdtempSync(join(tmpdir(),"war-xp-"));
   let at=0;
@@ -1068,6 +1424,7 @@ test("a failed merit settlement survives restart and cannot be replaced by the n
   await arena.flushProgress();
   arena.close();
   arena=createGuildWar({...options,reportProgress:report=>reports.push(report)});
+  at+=5000;
   defeat();
   await arena.flushProgress();
   await arena.flushProgress();
@@ -1092,7 +1449,7 @@ test("the sender reports actual captures for live XP and final merit via separat
   const {arena}=guildWarFromEnv(env);
   t.after(()=>{arena.close();rmSync(dir,{recursive:true,force:true});});
   const {id}=arena.join(user("a"),hero,build(),HOUR);
-  for(let seq=1;seq<=Math.ceil(METAL_HP/3000);seq++){
+  for(let seq=1;seq<=hitsToBreak;seq++){
     at+=2000;
     arena.control(id,{t:"native",life:1,seq,hits:[[0,3000,0]]});
   }
@@ -1149,6 +1506,8 @@ test("hourly deaths increase the wait up to 30s and do not reset on exit or serv
   assert.equal(party().joined.length,2);
   at=HOUR;
   arena.tick();
+  assert.deepEqual(joinVictim(),{error:"defender_priority",retryAfterMs:5000});
+  at+=5000;
   const first=defeat(joinVictim());
   assert.equal(first[9],1);
   assert.equal(first[5],at+7000);
@@ -1163,7 +1522,7 @@ test("a capture releases downed accounts immediately but keeps their hourly deat
   const hit=(attacker,target,life)=>arena.control(attacker.id,{
     t:"native",life:attacker.spawn[6],seq:++seq,hits:[[target,3000,life]],
   });
-  for(let i=0;i<47;i++){at+=2000;hit(a,0,0);}
+  for(let i=1;i<hitsToBreak;i++){at+=2000;hit(a,0,0);}
   function defeat(attacker,victim){
     seq=lethalHits(arena,attacker,victim,ms=>at+=ms,seq);
     arena.tick();
@@ -1178,6 +1537,8 @@ test("a capture releases downed accounts immediately but keeps their hourly deat
   assert.equal(revived[3],b.spawn[3]);
   assert.equal(enter("b").error,"restarting");
   at+=5000;
+  assert.deepEqual(enter("b"),{error:"defender_priority",retryAfterMs:5000});
+  at+=5000;
   const returned=enter("b");
   assert.equal(returned.spawn[5],0);
   assert.equal(returned.spawn[3],b.spawn[3]);
@@ -1185,14 +1546,14 @@ test("a capture releases downed accounts immediately but keeps their hourly deat
   assert.deepEqual(enter("b"),{error:"respawning",retryAfterMs:10000});
 });
 
-test("combat during the five seconds can hit monsters and earn kills but cannot recapture or erase new deaths",()=>{
+for(const deathDelay of [1000,4000])test(`combat after a capture preserves kills and overlaps a death at +${deathDelay}ms with defender priority`,()=>{
   let at=0,seq=0;
   const arena=createGuildWar({now:()=>at,random:()=>.2}); // First monster near both players.
   const enter=id=>arena.join(user(id),hero,build(),0);
   const a=enter("a"),b=enter("b");
   const strike=(...hits)=>arena.control(a.id,{t:"native",life:1,seq:++seq,hits});
   arena.control(b.id,{t:"native",life:1,seq:1});
-  for(let i=0;i<47;i++){at+=2000;strike([0,3000,0]);}
+  for(let i=1;i<hitsToBreak;i++){at+=2000;strike([0,3000,0]);}
   for(let i=1;i<Math.ceil(b.spawn[3]/(3000*PVP_RATIO));i++){
     at+=2000;strike([b.id,3000,1]);
   }
@@ -1200,7 +1561,7 @@ test("combat during the five seconds can hit monsters and earn kills but cannot 
   strike([0,3000,0]);
   const deadline=at+5000;
   const mob=arena.tick().entities.find(row=>row[0]<0);
-  at+=100;
+  at+=deathDelay-900;
   arena.control(b.id,{t:"native",life:1,seq:2,hits:[[0,3000,1]]});
   strike([mob[0],100,0],[b.id,3000,1]);
   at+=900;
@@ -1211,8 +1572,14 @@ test("combat during the five seconds can hit monsters and earn kills but cannot 
   assert.equal(frame.entities.find(row=>row[0]===b.id)[5],at+7000);
   assert.equal(arena.rank().find(row=>row.id==="a").kills,1);
   at=deadline;
-  assert.deepEqual(enter("b"),{error:"respawning",retryAfterMs:3000});
-  at+=3000;
+  const party=()=>arena.joinParty(["b","ally"].map(id=>({user:user(id,"b"),profile:hero,build:build()})),0);
+  // 3s left to revive means 5s total. 6s left means 6s total.
+  const denied=deathDelay===1000?{error:"defender_priority",retryAfterMs:5000}:{error:"respawning",retryAfterMs:6000};
+  assert.deepEqual(enter("b"),denied);
+  assert.deepEqual(party(),denied);
+  at+=denied.retryAfterMs-1;
+  assert.deepEqual(party(),{error:denied.error,retryAfterMs:1});
+  at++;
   const returned=enter("b");
   assert.ok(allowedPoint(returned.spawn[1],returned.spawn[2]));
   assert.equal(returned.spawn[3],b.spawn[3]);
@@ -1257,7 +1624,7 @@ test("castle walk grid, host migration, stale captures and native monster report
   send(a,2,{mobs});
   assert.equal(arena.tick().entities.find(e=>e[0]===m[0])[1],m[1]+3);
   let seq=2;
-  for(let i=0;i<Math.ceil(METAL_HP/3000);i++){
+  for(let i=0;i<hitsToBreak;i++){
     assert.equal(arena.status().holder,null);
     now+=2000;send(a,++seq,{hits:[[0,3000,0]]});send(b,seq);
   }
@@ -1435,8 +1802,11 @@ test("both sides including the last hitter return to preparation, with stale rec
     send({t:"join",v:WAR_PROTOCOL,start:0,profile:hero,build:build(),token,...extra});
     return {send,read,info:await read("welcome")};
   }
-  const home=await open("home"),away=await open("away");
+  const home=await open("home");
   assert.equal(home.info.t,"welcome");
+  assert.deepEqual((await open("away")).info,{t:"error",error:"defender_priority",retryAfterMs:4999});
+  at=5000;
+  const away=await open("away");
   assert.equal(away.info.t,"welcome");
   const enemy=arena.join(user("enemy"),hero,build(),0);
   lethalHits(arena,enemy,{id:home.info.me,spawn:home.info.spawn},ms=>at+=ms);
@@ -1445,14 +1815,15 @@ test("both sides including the last hitter return to preparation, with stale rec
     const blocked=await open("home",{reconnect});
     assert.deepEqual(blocked.info,{t:"error",error:"respawning",retryAfterMs:7000,epoch:0});
   }
-  for(let seq=1;seq<=47;seq++){
+  for(let seq=1;seq<hitsToBreak;seq++){
     at+=2000;
     arena.control(away.info.me,{t:"native",seq,life:1,hits:[[0,3000,0]]});
   }
-  assert.equal(arena.status().metal,1000);
+  const lastHit=METAL_HP-(hitsToBreak-1)*3000;
+  assert.equal(arena.status().metal,lastHit);
   arena.tick();
   at+=2000;
-  away.send({t:"native",seq:48,life:1,hits:[[0,1000,0],[0,3000,1]]});
+  away.send({t:"native",seq:hitsToBreak,life:1,hits:[[0,lastHit,0],[0,3000,1]]});
   for(const peer of [home,away]){
     assert.deepEqual(await peer.read("captured"),{t:"captured",guild:"away",emblem:1,seconds:5});
   }
@@ -1462,7 +1833,7 @@ test("both sides including the last hitter return to preparation, with stale rec
   // Both directions of the existing battle socket stay live after the break.
   at+=500;
   const x=away.info.spawn[1]+10;
-  away.send({t:"native",seq:49,life:1,x,y:away.info.spawn[2],hits:[[0,3000,1],[home.info.me,1000,2]]});
+  away.send({t:"native",seq:hitsToBreak+1,life:1,x,y:away.info.spawn[2],hits:[[0,3000,1],[home.info.me,1000,2]]});
   let frame;
   do{frame=await home.read("frame");}while(!frame.events.some(e=>e.kind==="hurt"&&e.to===home.info.me));
   assert.equal(frame.entities.find(row=>row[0]===away.info.me)[1],x);
@@ -1481,6 +1852,7 @@ test("both sides including the last hitter return to preparation, with stale rec
     const reset=await peer.read("restart");
     assert.equal(reset.t,"restart");
     assert.equal(reset.metalProtectedUntil,at+30000);
+    assert.equal(reset.attackersEnterAt,at+5000);
     assert.equal(reset.holder,"away");
     assert.equal(reset.epoch,1);
     assert.equal(reset.metal,METAL_HP);
@@ -1489,6 +1861,7 @@ test("both sides including the last hitter return to preparation, with stale rec
   assert.deepEqual(arena.roster(),[]);
   const stale=await open("home",{reconnect:true,epoch:0});
   assert.equal(stale.info.error,"restarted");
+  assert.deepEqual((await open("home")).info,{t:"error",error:"defender_priority",retryAfterMs:5000});
   assert.deepEqual(arena.roster(),[]);
   at+=20000;
   const again=await open("home");
@@ -1563,4 +1936,252 @@ test("native skill and support forwarding is bound to the locked selection and a
   assert.equal(buffs.length,1);
   assert.equal(buffs[0].guild,"a");
   assert.deepEqual(buffs[0].effect,{src:"heal",heal:65});
+});
+
+const commander=(seat,guild="home")=>({...user(seat,guild),cast_skill:true,research:{recall:1,guardian:1,crystal_hp:1}});
+test("recall revives only downed guild members in the arena, once across all authorized seats",()=>{
+  let at=0;
+  const arena=createGuildWar({now:()=>at,random:()=>0});
+  const enter=u=>arena.join(u,hero,build(),0);
+  const officer=commander("officer"),leader=commander("leader");
+  const p=enter(officer),q=enter(leader),attacker=enter(user("enemy"));
+  arena.control(p.id,{t:"native",seq:1,life:1});
+  assert.equal(arena.castSkill({...officer,cast_skill:false},"recall"),"denied");
+  assert.equal(arena.castSkill({...officer,research:{}},"recall"),"denied");
+  assert.equal(arena.castSkill(officer,"recall"),"empty");
+  const absent=enter(user("offline","home"));
+  const outsider=enter(user("outsider"));
+  // Knock down four seats together so none auto-revive during the test.
+  const victims=[p,q,absent,outsider];
+  for(const v of victims)arena.control(v.id,{t:"native",seq:2,life:1});
+  at=2300;
+  for(let seq=1;seq<=Math.ceil(q.spawn[3]/(3000*PVP_RATIO));seq++){
+    arena.control(attacker.id,{t:"native",seq,life:1,hits:victims.map(v=>[v.id,3000,1])});
+    at+=2000;
+  }
+  arena.tick();
+  arena.leave(absent.id);
+  assert.equal(arena.castSkill(officer,"recall"),"ok");
+  const state=arena.tick(),pose=v=>state.entities.find(e=>e[0]===v.id);
+  assert.equal(state.events.find(e=>e.kind==="recall").count,2);
+  for(const v of [p,q]){
+    assert.deepEqual(pose(v).slice(1,4),v.spawn.slice(1,4));
+    assert.deepEqual(pose(v).slice(5,7),[0,2]);
+  }
+  for(const v of [absent,outsider])assert.equal(pose(v)[3],0);
+  assert.equal(arena.castSkill(leader,"recall"),"used");
+  arena.leave(q.id);
+  assert.equal(arena.castSkill(leader,"guardian"),"denied");
+  arena.close();
+});
+
+for(const [label,ranks,max,percent,damaged,heal] of [
+  ["hp",{crystal_hp:1},200200,1,193600,2002],
+  ["regen",{crystal_regen:1},182000,2,176000,3640],
+  ["hp and regen",{crystal_hp:1,crystal_regen:1},200200,2,193600,4004],
+])
+test("crystal "+label+" keeps its stats and healing timing across a restart",t=>{
+  const dir=mkdtempSync(join(tmpdir(),"war-crystal-"));
+  let at=0;
+  const options={now:()=>at,random:()=>0,owner:team("home",0),file:join(dir,"war.json")};
+  let arena=createGuildWar(options);
+  t.after(()=>{arena.close();rmSync(dir,{recursive:true,force:true});});
+  const attacker=user("away");
+  at=arena.status().attackersEnterAt;
+  const {id}=arena.join(attacker,hero,build(),0);
+  const hit=seq=>arena.control(id,{t:"native",seq,life:1,hits:[[0,3000,0]]});
+  hit(1);at+=2000;hit(2);
+  assert.equal(arena.reinforce("home",true),false);
+  arena.reinforce("home",ranks);
+  arena.reinforce("home",ranks);
+  assert.equal(arena.status().maxMetal,max);
+  assert.equal(arena.status().rules.regenPercent,percent);
+  const hp=arena.status().metal;
+  assert.ok(Math.abs(hp-damaged)<.00001);
+  at+=12999;
+  assert.equal(arena.status().metal,hp);
+  arena.close();
+  arena=createGuildWar(options);
+  at++;
+  assert.equal(arena.status().metal,hp+heal);
+  assert.equal(arena.tick().maxMetal,max);
+  arena.join(attacker,hero,build(),0,true);
+  for(let seq=1;seq<=Math.ceil(max/3000)&&!arena.status().restartAt;seq++){at+=2000;hit(seq);}
+  assert.equal(arena.status().holder,"away");
+  at+=WAR_RESTART_MS;
+  assert.equal(arena.status().metal,METAL_HP);
+  assert.equal(arena.status().rules.regenPercent,1);
+});
+
+test("a second crystal upgrade stacks with a saved upgrade and survives stale ranks",t=>{
+  const dir=mkdtempSync(join(tmpdir(),"war-crystal-"));
+  const file=join(dir,"war.json"),options={file,now:()=>0,owner:team("home",0)};
+  let arena=createGuildWar(options);
+  t.after(()=>{arena.close();rmSync(dir,{recursive:true,force:true});});
+  arena.reinforce("home",{crystal_regen:1});
+  arena.close();
+  const journal=JSON.parse(readFileSync(file,"utf8"));
+  journal.crystals=[["home","regen"]]; // Old single-upgrade journal.
+  journal.round.hp=METAL_HP/2;
+  writeFileSync(file,JSON.stringify(journal));
+  arena=createGuildWar(options);
+  assert.equal(arena.status().rules.regenPercent,2);
+  assert.ok(arena.reinforce("home",{crystal_hp:1,crystal_regen:1}));
+  arena.reinforce("home",{crystal_hp:0,crystal_regen:1});
+  arena.reinforce("home",{crystal_hp:1,crystal_regen:0});
+  assert.equal(arena.status().metal,100100);
+  assert.equal(arena.status().rules.regenPercent,2);
+});
+
+test("a server-controlled MVP guards only the holder, with no friendly hits, control, or loot",t=>{
+  const dir=mkdtempSync(join(tmpdir(),"war-guardian-"));
+  let at=0;
+  const file=join(dir,"arena.json"),options={file,owner:team("home",0),now:()=>at,random:()=>.5};
+  let arena=createGuildWar(options);
+  t.after(()=>{arena.close();rmSync(dir,{recursive:true,force:true});});
+  const home=commander("leader"),away=commander("invader","away");
+  const ready=u=>{
+    const {id}=arena.join(u,hero,build(),0,true);
+    arena.control(id,{t:"native",seq:1,life:1});
+    return id;
+  };
+  at=arena.status().attackersEnterAt;
+  for(const u of [home,away])arena.join(u,hero,build(),0);
+  ready(home);ready(away);
+  assert.equal(arena.castSkill(away,"guardian"),"holder");
+  assert.equal(arena.castSkill(home,"guardian"),"ok");
+  const guardian=arena.roster().find(e=>e.guardianGuild);
+  assert.equal(guardian.kind,"osiris");
+  arena.close();
+  const journal=JSON.parse(readFileSync(file));
+  // Put both reconnecting players in melee range, on the same tile.
+  for(const [,seat] of journal.seats){seat.x=CENTER.x;seat.y=CENTER.y+64;}
+  writeFileSync(file,JSON.stringify(journal));
+  arena=createGuildWar(options);
+  const ally=ready(home),foe=ready(away);
+  assert.equal(arena.castSkill(home,"guardian"),"used");
+  const mob=state=>state.entities.find(row=>row[0]===guardian.id);
+  at+=2500;
+  arena.control(ally,{t:"native",seq:2,life:1,hits:[[guardian.id,3000,0,1,2]]});
+  const melee=arena.tick();
+  assert.equal(mob(melee)[3],guardian.mhp);
+  assert.deepEqual(melee.events.filter(e=>e.from===guardian.id).map(e=>e.to),[foe]);
+  at+=2600;
+  const pulse=arena.tick();
+  assert.ok(pulse.events.some(e=>e.kind==="pulse"));
+  assert.deepEqual(pulse.events.filter(e=>e.kind==="control"||e.kind==="hurt").map(e=>e.to),[foe,foe]);
+  for(let seq=2;seq<20&&arena.roster().some(e=>e.guardianGuild);seq++){
+    at+=2000;
+    arena.control(foe,{t:"native",seq,life:1,hits:[[guardian.id,3000,0]]});
+  }
+  const slain=arena.tick();
+  assert.equal(mob(slain),undefined);
+  assert.ok(slain.events.some(e=>e.kind==="defeated"));
+  assert.ok(!slain.events.some(e=>e.kind==="slain"));
+  assert.equal(arena.castSkill(home,"guardian"),"used");
+  at=HOUR;
+  arena.tick();
+  assert.equal(arena.skillInfo(home).guardian,true);
+});
+
+test("the socket refreshes skill permission at cast time and checks an offline castle owner's crystal",async t=>{
+  const {createPartyServer}=await import("../server/party-server.mjs");
+  const {WebSocket}=await import("ws");
+  const {randomUUID}=await import("node:crypto");
+  const {once}=await import("node:events");
+  const arena=createGuildWar({now:()=>1000,owner:team("home",0)});
+  const actor=commander("seat");
+  actor.research.crystal_hp=0;
+  const tickets=new Map();
+  function issue(user){
+    const token=randomUUID();
+    tickets.set(token,user);
+    return token;
+  }
+  let clock=0;
+  const crystal=async guild=>guild==="home"?{crystal_hp:1,crystal_regen:clock>=30000?1:0}:null;
+  const server=createPartyServer({rateNow:()=>clock,guildWar:{arena,crystal,redeem(token){
+    const user=tickets.get(token);
+    tickets.delete(token);
+    return user;
+  }}});
+  const url=await server.listen();
+  t.after(()=>server.close());
+  for(let n=0;arena.status().maxMetal===METAL_HP&&n<50;n++)await new Promise(resolve=>setTimeout(resolve,20));
+  assert.equal(arena.status().maxMetal,200200);
+  assert.equal(arena.status().rules.regenPercent,1);
+  clock+=30000;
+  for(let n=0;arena.status().rules.regenPercent===1&&n<50;n++)await new Promise(resolve=>setTimeout(resolve,20));
+  assert.equal(arena.status().rules.regenPercent,2);
+  const ws=new WebSocket(url.replace("http:","ws:")+"/guild-war/socket",{origin:"http://localhost:8214"});
+  await once(ws,"open");
+  const send=packet=>ws.send(JSON.stringify(packet));
+  async function read(type){
+    for(;;){
+      const packet=JSON.parse((await once(ws,"message"))[0]);
+      if(packet.t===type||packet.t==="error")return packet;
+    }
+  }
+  send({t:"join",v:WAR_PROTOCOL,start:0,profile:hero,build:build(),token:issue(actor)});
+  const welcome=await read("welcome");
+  assert.equal(welcome.skills.guardian,true);
+  send({t:"native",seq:1,life:1});
+  const cast=token=>send({t:"skill",skill:"guardian",token,cast_skill:true,research:{guardian:1}});
+  // During testing the account service omits guardian, even for a leader.
+  // An outdated client must not override that decision or spend the cast.
+  cast(issue({...actor,research:{recall:1}}));
+  const closed=await read("skills");
+  assert.equal(closed.result,"denied");
+  assert.deepEqual(closed.skills,{recall:true});
+  assert.equal(arena.roster().some(m=>m.guardianGuild),false);
+  cast(issue({...actor,cast_skill:false}));
+  assert.equal((await read("skills")).result,"denied");
+  assert.ok(!arena.roster().some(m=>m.guardianGuild));
+  cast(issue(actor));
+  assert.equal((await read("skills")).result,"ok");
+  assert.ok(arena.roster().some(m=>m.guardianGuild==="home"));
+  cast(issue(commander("someone-else")));
+  assert.equal((await read("error")).error,"membership");
+});
+
+test("capturing removes the old guardian, applies the new holder's crystal and preserves each guild's casts",t=>{
+  let at=0;
+  const arena=createGuildWar({now:()=>at,random:()=>0,owner:team("home",0)});
+  t.after(()=>arena.close());
+  const home={...commander("defender"),research:{guardian:1,crystal_regen:1}},away=commander("invader","away");
+  function enter(actor){
+    const {id,spawn}=arena.join(actor,hero,build(),0);
+    arena.control(id,{t:"native",seq:1,life:spawn[6]});
+    return {id,life:spawn[6]};
+  }
+  function capture({id,life},epoch){
+    const hits=Math.ceil(arena.status().maxMetal/3000);
+    for(let i=0;i<hits;i++){
+      at+=2000;
+      arena.control(id,{t:"native",seq:i+2,life,hits:[[0,3000,epoch]]});
+    }
+    assert.ok(arena.status().restartAt);
+    assert.equal(arena.roster().some(m=>m.guardianGuild),false);
+    at+=WAR_RESTART_MS;
+    arena.tick();
+  }
+  enter(home);
+  at=arena.status().attackersEnterAt;
+  const invader=enter(away);
+  assert.equal(arena.status().maxMetal,METAL_HP);
+  assert.equal(arena.castSkill(home,"guardian"),"ok");
+  capture(invader,0);
+  assert.equal(arena.status().metal,200200);
+  assert.equal(arena.status().rules.regenPercent,1);
+  enter(away);
+  assert.equal(arena.castSkill(away,"guardian"),"ok");
+  assert.equal(arena.join(home,hero,build(),0).error,"defender_priority");
+  at=arena.status().attackersEnterAt;
+  const defender=enter(home);
+  at=arena.status().metalProtectedUntil;
+  capture(defender,1);
+  enter(home);
+  assert.equal(arena.status().metal,METAL_HP);
+  assert.equal(arena.status().rules.regenPercent,2);
+  assert.equal(arena.castSkill(home,"guardian"),"used");
 });

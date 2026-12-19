@@ -47,7 +47,7 @@ begin
   set local role authenticated;
   assert not (ro_guild_snapshot()->>'custom_emblems')::boolean;
   assert ro_guild_action('create',jsonb_build_object('value','南門','emblem',0,'pixels',art,'level',6))='level_required';
-  assert ro_guild_action('create','{"value":"南門","emblem":0,"xp":250}')='ok';
+  assert ro_guild_action('create','{"value":"南門","emblem":0,"xp":1550}')='ok';
   assert ro_guild_snapshot()#>>'{guild,level}'='1';
   leader:=jsonb_build_object('member_id',ro_guild_snapshot()#>>'{guild,member_id}','emblem',0);
   assert ro_guild_action('emblem',leader||jsonb_build_object('pixels',art,'level',2))='level_required';

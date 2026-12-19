@@ -1,5 +1,6 @@
 -- Apply once after guild-emblem-admin.sql. Progress belongs to the guild,
 -- independently of character backups, changes of leader and war resets.
+-- Follow with guild-level-curve.sql for the doubling XP thresholds.
 begin;
 set local lock_timeout='3s';
 

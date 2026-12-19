@@ -47,7 +47,7 @@ export async function verifyClockTowerCards(page) {
   });
   const mobs={punk:4313,rideword:4185,clock:4299,alarm:4244,elder:4251};
   const bosses={angry_clock:4626,c_tower_manager:4229,timeholder:4625};
-  assert.deepEqual(drops.unique,[4142,4625],"Only Doppelganger and Timeholder are limited to one copy per character");
+  assert.deepEqual(drops.unique,[4142,4318,4324,4625],"Only Doppelganger, Stormy Knight, Garm and Timeholder are limited to one copy per character");
   assert.deepEqual(Object.fromEntries(drops.easy),mobs);
   assert.deepEqual(drops.misses,[]);
   assert.deepEqual(Object.fromEntries(drops.regular),{...mobs,...bosses});

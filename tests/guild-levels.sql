@@ -36,6 +36,7 @@ begin
   perform ro_cloud_claim(gen_random_uuid());
   info:=ro_guild_snapshot()->'guild';
   assert info->>'level'='1' and info->>'xp'='0' and not(info ? 'pixels' or info ? 'emblem_id' or info ? 'submission');
+  assert info->'xp_thresholds'='[0,50,150,350,750,1550]'::jsonb;
   assert (info->>'saved_emblem')::boolean and (info->>'saved_submission')::boolean;
   m:=jsonb_build_object('member_id',info->>'member_id');
   assert ro_guild_action('emblem',m||'{"emblem":8}')='ok';
@@ -128,9 +129,17 @@ begin
   set local role anon;
   assert ro_redeem_guild_war_pass(pass)->>'pixels'=art;
   assert ro_guild_war_progress(key,gid,3612345,25,1)='ok';
+  -- A battle can cross multiple levels. Both expeditions and the next war
+  -- report must still award XP beyond the old 250 cap.
+  reset role;
+  assert (select xp=301 and level=3 from ro_guard.guilds where id=gid);
+  update public.ro_cloud_saves set save=batch where owner_id=a;
+  assert (select xp from ro_guard.guilds where id=gid)=305;
+  set local role anon;
+  assert ro_guild_war_progress(key,gid,3612346,125,0)='ok';
   set local role authenticated;
   info:=ro_guild_snapshot()->'guild';
-  assert info->>'xp'='250' and info->>'level'='6';
+  assert info->>'xp'='1550' and info->>'level'='6';
   assert ro_guild_action('check_in',m)='level_max';
   -- Simulate a future redemption. Only newly earned merit may be added back.
   reset role;
@@ -143,7 +152,7 @@ begin
   assert ro_guild_war_settle(key,gid,10800000,0,0,true)='ok';
   set local role authenticated;
   info:=ro_guild_snapshot()->'guild';
-  assert info->>'xp'='250' and info->'war_merit'=jsonb_build_object('guild',gid,'total',349,'available',241);
+  assert info->>'xp'='1550' and info->'war_merit'=jsonb_build_object('guild',gid,'total',349,'available',241);
   perform set_config('request.jwt.claims',bob,true);
   assert ro_guild_snapshot()#>'{guild,war_merit}'=info->'war_merit','members must share one balance';
   reset role;

@@ -8,6 +8,7 @@ import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { XMAS_ICE, XMAS_SCRIPT, XMAS_WAVES } from "../ro-survivors-frontend-2026-12-02/standalone-xmas.js";
+import { XMAS_BALL_CARDS } from "../ro-survivors-frontend-2026-12-02/standalone-xmas-cards.js";
 
 const repo = fileURLToPath(new URL("../", import.meta.url));
 const results = new URL("../test-results/", import.meta.url);
@@ -190,7 +191,8 @@ try {
   assert.deepEqual(report.gifts, { christmas: 5, stormy: 1 });
   assert.deepEqual(report.bosses.map(boss => boss.id), order);
   // Opening gifts at Santa's: cosmetics from that gift's collection, duplicates become fragments.
-  report.gacha = await page.evaluate(async () => {
+  // A few opens may give one of that gift's boss cards instead (1% and 2%, docs/xmas-cards.md).
+  report.gacha = await page.evaluate(async ballCards => {
     const t = window.__roTest, stash = t.Pt();
     t.Yo({ ...stash, materials: { ...stash.materials, 12355: 36, 22685: 18, 6098: 0, 12812: 0 } });
     const got = { 3: [], 4: [] };
@@ -198,7 +200,7 @@ try {
     for (let i = 0; i < 2; i++) got[4].push(...t.festival.roll(4, 9).got);
     for (const ball of [3, 4]) {
       const pool = new Set(t.cosmeticsOf(ball));
-      const strays = got[ball].filter(g => g.kind !== "cosmetic" || !pool.has(g.id));
+      const strays = got[ball].filter(g => g.kind === "card" ? !ballCards[ball].includes(g.id) : g.kind !== "cosmetic" || !pool.has(g.id));
       if (strays.length) throw Error(`Gift ${ball} gave items outside its collection: ${JSON.stringify(strays)}`);
     }
     const m = t.Pt().materials, owned = t.owned();
@@ -206,7 +208,7 @@ try {
     return { christmas: t.cosmeticsOf(3).length, stormy: t.cosmeticsOf(4).length, opened: [got[3].length, got[4].length],
       left: [m[12355], m[22685]], fragments: [m[6098], m[12812]], dups: [dups(3), dups(4)],
       owned: [t.cosmeticsOf(3).filter(id => owned.has(id)).length, t.cosmeticsOf(4).filter(id => owned.has(id)).length] };
-  });
+  }, XMAS_BALL_CARDS);
   console.log("Snow Festival gacha:", JSON.stringify(report.gacha));
   assert.deepEqual([report.gacha.christmas, report.gacha.stormy], [15, 7]);
   assert.deepEqual(report.gacha.left, [0, 0]);

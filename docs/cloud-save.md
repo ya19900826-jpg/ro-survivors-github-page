@@ -89,6 +89,8 @@
 
 自訂會徽需先完成公會及公會戰設定，再依序執行 [guild-emblems.sql](../server/guild-emblems.sql)、[guild-emblems-webp.sql](../server/guild-emblems-webp.sql) 和 [guild-emblem-admin.sql](../server/guild-emblem-admin.sql)。已套用的遷移不用重跑。再執行 [guild-levels.sql](../server/guild-levels.sql) 啟用公會等級與 Lv.2 自訂會徽門檻，並依[戰鬥服務說明](../server/README.md#公會經驗)設定戰績回報。審核及下架僅在[獨立管理後台](../admin/README.md)操作。未設定審核員時只能選擇內建圖樣。原圖留在本機，`pixels` 欄位以 `webp:` 加上 Base64 儲存裁切後的單張 64 × 64 無損 WebP，允許全彩與半透明。編碼後的檔案上限為 20 KiB。資料庫核對容器類型、尺寸與長度。審核頁必須能解碼圖片且有可見像素，才會啟用「通過」。舊版 24 × 24 資料與歷史戰績依原格式顯示。會徽會另存一個內建編號供舊版顯示。南門玩家只交換會徽識別碼，訪客透過 `ro_guild_emblems` 批次讀取伺服器上仍公開的圖案。公會戰服務及戰績部署見 [伺服器說明](../server/README.md)。
 
+**公會升級經驗逐級翻倍**　套用 `guild-levels.sql` 後，執行一次 [guild-level-curve.sql](../server/guild-level-curve.sql)。已有公會等級的站台只需套用這份新遷移。現有公會保留等級和級內進度百分比，滿級公會仍為 Lv.6。更新後重新開啟公會情報頁即可查看新的經驗門檻。
+
 ### 成員角色與密語
 
 先套用含玩家名稱的 [friend-presence.sql](../server/friend-presence.sql) 與公會等級遷移，再執行 [guild-members.sql](../server/guild-members.sql)。更新前端與遊戲防護服務後，公會密語會使用獨立的流量限制。尚未套用資料庫更新的站台仍可讀取原有名單及管理會員。
@@ -114,6 +116,16 @@
 - 開啟對話時，`ro_whisper_history` 驗證登入、遊玩權限及關係，只有雙方能從遊戲讀取。對方離線仍可查看，傳送仍需對方在線。歷史訊息的「已傳送」表示伺服器有紀錄，當次連線的「已送達」才代表裝置已確認收件。草稿和未讀狀態留在分頁內。
 
 執行 `npm run test:guilds` 會在獨立 PostgreSQL 測試庫執行[聊天紀錄測試](../tests/chat-history.sql)，並用兩個瀏覽器工作階段驗證跨入口對話、重整、離線讀取與第三人存取限制。測試資料不應寫入正式資料庫。
+
+### 公會研發樹
+
+在完成 [guild-level-curve.sql](../server/guild-level-curve.sql) 及 [chat-history.sql](../server/chat-history.sql) 的帳號資料庫執行一次 [guild-research.sql](../server/guild-research.sql)，再同步更新戰鬥服務與前端。既有公會按等級取得研發點數。研發由帳號服務保存，角色還原與換角不影響已研發項目。詳見[伺服器設定](../server/README.md#公會研發)與[研發效果](guild-design.md#公會研發樹)。
+
+### 公會列表
+
+完成公會研發遷移後，執行 [guild-directory.sql](../server/guild-directory.sql)，再更新 [game-guard](../server/game-guard/README.md) 和前端。新公會會記錄成立時間。舊公會原先沒有這筆紀錄，遷移時以現有會員最早的入會時間估算，之後退會或移交會長都不影響排序。
+
+已設定玩家 ID 且持有遊玩權限的玩家可透過 `ro_guild_directory` 讀取公會名稱、公開會徽、等級、會員人數和擴編後的上限，每頁 5 筆。申請仍由 `ro_guild_action` 檢查會籍、名額和重複申請。尚未套用列表遷移的站台仍可輸入完整公會名申請。
 
 ## 本機驗證
 

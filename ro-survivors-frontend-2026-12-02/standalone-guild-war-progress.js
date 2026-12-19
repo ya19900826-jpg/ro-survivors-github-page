@@ -12,7 +12,7 @@ export function warProgress(game,session,native,send){
   const select=game.chooseChest.bind(game);
   const show=game.events.onChest;
   const collect=game.collect.bind(game);
-  const chestOptions=game.chestOpts();
+  const chestOptions=native.chestOptions(game,session.rollKit);
   const drop=game.dropPickup.bind(game);
 
   // Associate the base gem with its confirmed kill. Extra gems and XP

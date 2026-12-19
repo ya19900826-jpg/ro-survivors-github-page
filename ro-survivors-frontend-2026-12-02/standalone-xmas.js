@@ -3,6 +3,7 @@
 // and Toy Factory residents. It keeps the Lantern Festival's waves, boss schedule and
 // seasonal rules, but it is a tier 4 stage one step above the Biolab (Lv 68–72).
 import { BIOLAB_GEAR } from "./standalone-biolab.js";
+import { XMAS_BALL_CARDS } from "./standalone-xmas-cards.js";
 
 export const XMAS_STAGE = "xmas";
 
@@ -479,7 +480,8 @@ export function extendFestivalTables({ items, fragments, names, cards, bosses })
     items[ball.index] = ball.item;
     fragments[ball.index] = ball.fragment;
     names[ball.index] = ball.name;
-    cards[ball.index] = [];
+    // Boss cards (standalone-xmas-cards.js), as the Lantern Festival balls hold theirs.
+    cards[ball.index] = [...(XMAS_BALL_CARDS[ball.index] ?? [])];
   }
   Object.assign(bosses, XMAS_BALL_BOSSES);
 }

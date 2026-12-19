@@ -8,6 +8,7 @@ import { BIOLAB_AURA, updateBiolabAura, auraVertex, auraFragment } from "../stan
 import { FURY_SECONDS, bossAttackRate } from "../standalone-boss-fury.js";
 import { clockFaceFragment, stoneFragment } from "../standalone-time-stop.js";
 import { registerClockTowerCards, clockCardDamage } from "../standalone-clock-tower-cards.js";
+import { registerXmasCards, XMAS_UNIQUE_CARDS } from "../standalone-xmas-cards.js";
 import { BIOLAB_ID, BIOLAB_STORY_ID, BIOLAB_STAGE, BIOLAB_STORY, BIOLAB_MONSTERS, BIOLAB_GEAR, BIOLAB_NAME, biolabText } from "../standalone-biolab.js";
 import { CLOCK_TOWER_MONSTERS, CLOCK_TOWER_STAGE, CLOCK_TOWER_NAME, CLOCK_TOWER_GEAR, clockTowerText } from "../standalone-clock-tower.js";
 import { extensions } from "../extensions/index.js";
@@ -17,7 +18,24 @@ import { ADVANCED_JOB_ATTRIBUTE_ATTACK_MULTIPLIER, applyAdvancedJobHp, applyMaxH
 import { advancedAppearance } from "../standalone-advanced-outfits.js";
 import { hasInjuredPartyMate, sharePartyHealPulse, sharePartyHealingZone, partyPotionTarget, applyPartyPotion } from "../standalone-party-healing.js";
 import { registerMonkAssassinWeaponDrops } from "../standalone-weapon-drops.js"; import { PYRAMID_WAVES } from "../standalone-pyramid.js"; import { ORC_VILLAGE_WAVES, ORC_VILLAGE_MOB_LEVELS } from "../standalone-orc-village.js"; import { LABYRINTH_WAVES, LABYRINTH_MOB_LEVELS } from "../standalone-labyrinth.js"; import { XMAS_SCRIPT, XMAS_BOSS_IDS, XMAS_COSMETICS, registerXmasItemNames } from "../standalone-xmas.js";
-import { ANT_NEST_STAGE, ANT_NEST_SCRIPT } from "../standalone-ant-hell.js"; import { jobExpLevel as awakenExpLevel$ } from "../standalone-awakening.js"; import { MARIONETTE_MIRROR, castMirrorImage as mirrorCast$, mirrorImageDesc as mirrorDesc$, setMirrorImageBuilders as mirrorBuilders$, MIRROR_IMAGE as MIRROR$, MIRROR_IMAGE_EFFECTS as mirrorEffects$ } from "../standalone-mirror-image.js"; import { GLAST_HEIM_WAVES, GLAST_HEIM_MOB_LEVELS, GLAST_HEIM_MINI_STATS } from "../standalone-glast-heim.js"; import { animatePerchedFalcon as falconPerch$, createFalconFlight as falconFlight$, falconAway as falconAway$, falconRole as falconRole$, withoutFalcon as withoutFalcon$ } from "../standalone-falcon.js";
+import { ANT_NEST_STAGE, ANT_NEST_SCRIPT } from "../standalone-ant-hell.js";
+
+// The gear panel and the issued siege equipment use the same type weights.
+// The caller chooses the tier, quality, starter rules and refinement.
+export const offhandTypes={assassin:["단검","검"]};
+const weaponWeights={단검:0,너클:.15,채찍:.15,악기:.2,책:.25,롯드:.3,클럽:.3,검:.35,창:.4,도끼:.45,활:.55,권총:.55,라이플:.7,카타르:.75,수리검:.75,샷건:.85,양손검:.9,양손창:.95,양손도끼:1};
+const magicWeaponTypes=new Set(["롯드","책"]);
+const baseDefense={armor:4,shield:3,head_top:2,garment:2,shoes:2};
+export function equipmentBaseStats(item,tier,quality){
+  const scale=m1(tier);
+  if(item.slot!=="weapon")return {atk:0,matk:0,def:(baseDefense[item.slot]??0)*scale.mult};
+  const [low,high]=CX;
+  const weight=weaponWeights[item.wtype]??(AP(item) ? .8 : .15);
+  const power=(low+(high-low)*weight)*scale.weaponMult*(cm[quality]?.baseMult??1);
+  return magicWeaponTypes.has(item.wtype)?{atk:power*.4,matk:power,def:0}
+    :{atk:power,matk:item.base?.matk?power:0,def:0};
+}
+ import { jobExpLevel as awakenExpLevel$ } from "../standalone-awakening.js"; import { MARIONETTE_MIRROR, castMirrorImage as mirrorCast$, mirrorImageDesc as mirrorDesc$, setMirrorImageBuilders as mirrorBuilders$, MIRROR_IMAGE as MIRROR$, MIRROR_IMAGE_EFFECTS as mirrorEffects$ } from "../standalone-mirror-image.js"; import { GLAST_HEIM_WAVES, GLAST_HEIM_MOB_LEVELS, GLAST_HEIM_MINI_STATS } from "../standalone-glast-heim.js"; import { animatePerchedFalcon as falconPerch$, createFalconFlight as falconFlight$, falconAway as falconAway$, falconRole as falconRole$, withoutFalcon as withoutFalcon$ } from "../standalone-falcon.js";
 // Only these four Taekwon kicks share the stronger power path and 2.5 damage bonus.
 // Kicks scale from melee power (STR), or magic power when that is higher.
 const TAEKWON_KICK_IDS = new Set(["tornado_kick", "heel_drop", "roundhouse", "counter_kick"]);
@@ -5113,6 +5131,20 @@ for (const [name, zh, pt, ja] of [
   ["Angry Clock Card", "憤怒古鐘魔卡片", "Carta Relógio Furioso", "怒りのクロックカード"],
   ["Clock Tower Manager Card", "鐘塔守護者卡片", "Carta Gerente da Torre", "時計塔管理者カード"],
   ["Timeholder Card", "時間支配者卡片", "Carta Guardião do Tempo", "タイムホルダーカード"],
+  ["Christmas Cookie Card", "甜餅人卡片", "Carta Christmas Cookie", "クリスマスクッキーカード"],
+  ["Marin Card", "冰波利卡片", "Carta Marin", "マリンカード"],
+  ["Garm Baby Card", "卡崙寶寶卡片", "Carta Garm Baby", "ガルムベビーカード"],
+  ["Cookie Card", "綠餅人卡片", "Carta Cookie", "クッキーカード"],
+  ["Cruiser Card", "玩具士兵卡片", "Carta Cruiser", "クルーザーカード"],
+  ["Myst Case Card", "邪惡禮盒卡片", "Carta Myst Case", "ミストケースカード"],
+  ["Christmas Jakk Card", "聖誕南瓜先生卡片", "Carta Christmas Jakk", "クリスマスジャックカード"],
+  ["Ice Titan Card", "冰巨人卡片", "Carta Ice Titan", "アイスタイタンカード"],
+  ["Snowier Card", "雪獸卡片", "Carta Snowier", "スノーアーカード"],
+  ["Antonio Card", "安東尼奧卡片", "Carta Antonio", "アントニオカード"],
+  ["Christmas Goblin Card", "聖誕哥布靈卡片", "Carta Christmas Goblin", "クリスマスゴブリンカード"],
+  ["Christmas Orc Card", "聖誕獸人卡片", "Carta Christmas Orc", "クリスマスオークカード"],
+  ["Stormy Knight Card", "冰暴騎士卡片", "Carta Stormy Knight", "ストームナイトカード"],
+  ["Garm Card", "卡崙卡片", "Carta Garm", "ガルムカード"],
   ["Marionette Card", "傀儡娃娃卡片", "Carta Marionete", "マリオネットカード"],
   ["Deviruchi Card", "小惡魔卡片", "Carta Deviruchi", "デビルチカード"],
   ["Nightmare Card", "夢魘卡片", "Carta Pesadelo", "ナイトメアカード"],
@@ -5142,6 +5174,13 @@ for (const [name, zh, pt, ja] of [
 registerClockTowerCards((id, monster, slot, bonuses) => {
   de(id, monster, slot, 4, bonuses);
 }, {int:im, vit:g1, flee:ca, cast:an, extra:lm, text:eX});
+
+// Snow Festival. Boss cards come from the Christmas balls (standalone-xmas.js), not from kills.
+registerXmasCards((id, monster, slot, bonuses) => {
+  de(id, monster, slot, 4, bonuses);
+}, {vit:g1, agi:rm, str:lc, armor:ra, flee:ca, crit:Me, speed:va, damage:X, reduction:na,
+  maxHpPct:Cs, zeny:wn, lowHpDamage:yi, extra:lm, text:eX});
+for (const id of XMAS_UNIQUE_CARDS) Df[id].uniquePerCharacter = true;
 Df[4625].uniquePerCharacter = true;
 
 // Geffen Dungeon. The two custom minibosses drop their RO counterparts.

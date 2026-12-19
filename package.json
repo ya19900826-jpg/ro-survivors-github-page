@@ -67,6 +67,7 @@
     "test:pvp:challenge": "node --test tests/standalone-town-pvp.test.mjs && node tests/standalone-pvp-challenge-browser.mjs",
     "test:pvp:challenge:1v1": "node tests/standalone-pvp-challenge-browser.mjs --duel",
     "test:xmas": "node --test tests/standalone-xmas-assets.test.mjs && node tests/standalone-xmas-browser.mjs",
+    "test:xmas:cards": "node --test tests/standalone-xmas-cards.test.mjs && node tests/xmas-cards-browser.mjs",
     "test:xmas:party": "node tests/standalone-xmas-party-browser.mjs"
   },
   "devDependencies": {

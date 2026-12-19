@@ -52,6 +52,23 @@
 #guild-content :is(.guild-metal,.guild-heading,.guild-notice) {
   background:#e7eefb;padding:10px;border:1px solid #b7c9e1;border-radius:6px;
 }
+#guild-content .guild-directory-header { justify-content:space-between; }
+#guild-content .guild-directory-header h3 { margin:0; }
+#guild-content .guild-directory-header button { font-size:14px;padding-inline:8px; }
+.guild-directory { display:grid;gap:8px;font-variant-numeric:tabular-nums; }
+.guild-directory > .guild-row { justify-content:space-between; }
+.guild-list { background:#f4f8ff;border:1px solid #b7c9e1;border-radius:6px; }
+.guild-list-entry {
+  display:grid;grid-template-columns:32px minmax(0,1fr) auto;
+  align-items:center;gap:10px;padding:6px 10px;
+}
+.guild-list-entry + .guild-list-entry { border-top:1px solid #d0dced; }
+.guild-list-entry .guild-crest { width:32px;height:32px; }
+.guild-list-entry small { display:block; }
+.guild-list-entry button { min-width:84px; }
+#guild-content .guild-directory button:disabled {
+  opacity:1;filter:none;background:#e3ebf6;color:#48617f;box-shadow:none;
+}
 #guild-content .guild-heading { gap:10px; }
 #guild-content .guild-heading .guild-crest { width:56px;height:56px; }
 #guild-content .guild-heading h3 { margin:0;font-size:19px; }
@@ -78,6 +95,7 @@
   #guild-content .guild-online-count::before { margin:0 5px; }
 }
 @media(max-width:380px) {
+  .guild-list-entry { gap:6px;padding-inline:6px; }
   #guild-content .guild-identity { grid-template-columns:minmax(0,1fr) auto;font-size:13px; }
   #guild-content :is(.guild-count,.guild-online-count)::before { margin:0 4px; }
   #guild-content .guild-war-entry {
@@ -295,3 +313,54 @@
 .guild-crop-large,.guild-crop-large .guild-crest { width:64px;height:64px; }
 .guild-crop input { flex:1;min-width:0;accent-color:#305795; }
 .guild-crop button:first-child { margin-right:auto !important; }
+
+/* Job talent ranks, with two independent crystal upgrades. */
+.guild-research .tree-board {
+  width:min(100%,360px);height:88px;margin:0 auto;
+  background:linear-gradient(#bdcfe9,#bdcfe9) center 29px/66% 3px no-repeat;
+}
+.guild-research .tree-head .guild-crest { width:21px;height:21px; }
+.guild-research .tree-head { white-space:nowrap; }
+.guild-research .talent { left:17%;top:30px;padding:0; }
+.guild-research .talent[data-node=recall] { left:50%; }
+.guild-research .talent[data-node=guardian] { left:83%; }
+.guild-research .talent:disabled { cursor:default;border-color:#a7b4c9;box-shadow:none; }
+.guild-research .talent:disabled img { filter:grayscale(1);opacity:.58; }
+.guild-research .talent:disabled .rank {
+  right:50%;transform:translateX(50%);white-space:nowrap;
+  background:#5b6880;color:white;border-color:white;font-size:11px;
+}
+.guild-tech-name {
+  position:absolute;top:calc(100% + 9px);left:50%;transform:translateX(-50%);
+  white-space:nowrap;font-size:14px;font-weight:700;color:#34517e;
+}
+.guild-research .guild-crystal {
+  height:112px;margin:0 auto 8px;border-radius:9px;
+  background:linear-gradient(#bdcfe9,#bdcfe9) center 52px/52% 2px no-repeat,#edf4ff;
+}
+.guild-crystal-title,.guild-crystal-plus {
+  position:absolute;left:50%;transform:translateX(-50%);font-size:13px;color:#405e8a;
+}
+.guild-crystal-title { top:4px; }
+.guild-crystal-plus {
+  top:41px;line-height:22px;width:22px;text-align:center;
+  background:white;border:1px solid #b5c8e9;border-radius:50%;
+}
+.guild-crystal .talent { left:24%;top:53px; }
+.guild-crystal .talent[data-node=crystal_regen] { left:76%; }
+.guild-tech-detail {
+  padding:9px 12px;background:#f5f8fe;border:1px solid #c3d3ec;
+  border-radius:8px;font-size:14px;line-height:1.5;
+}
+.guild-tech-detail strong { color:#294e87; }
+.guild-tech-detail p { padding-top:5px; }
+@media(max-width:359px) {
+  .guild-research .tree-head { gap:4px;font-size:13px; }
+  .guild-research .tree-head .pts { padding-inline:5px; }
+  .guild-tech-name { font-size:13px; }
+}
+@media(max-height:680px) {
+  #guild-content:has(.guild-research) { gap:5px;padding-block:7px; }
+  .guild-research .tree-head { margin-bottom:3px; }
+  .guild-tech-detail { padding:5px 8px; }
+}

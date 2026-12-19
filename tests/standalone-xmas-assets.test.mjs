@@ -73,8 +73,8 @@ test("the Snow Festival keeps the Lantern Festival's seasonal rules and boss sch
   assert.match(data, /t!=="goblin_king_t"&&!XMAS_BOSS_IDS\.includes\(t\)&&/);
   // Appended last: saved stage indices stay stable.
   assert.match(main, /\},\{\.\.\.XMAS_STAGE_ENTRY,\.\.\.sn\(XMAS_STAGE\)\}\];/);
-  // The wiki only lists the Lantern Festival's ball cards under the Lantern Festival.
-  assert.match(main, /if\(s\.id==="louyang"\)for\(const o of Xl\)for\(const i of oR\[o\]\)/);
+  // The wiki lists each festival's ball cards under its own stage: the Lantern Festival's balls and the Christmas balls.
+  assert.match(main, /for\(const o of s\.id==="louyang"\?Xl:s\.id===XMAS_STAGE\?XMAS_BALL_IDS:\[\]\)for\(const i of oR\[o\]\)/);
 });
 
 test("the Snow Festival is a Lv 68–72 tier 4 stage, one step above the Biolab", () => {
@@ -268,7 +268,9 @@ test("the Christmas gifts extend the Lantern Festival's gacha without changing i
   assert.deepEqual(XMAS_BALL_IDS, [3, 4, 5]);
   assert.deepEqual(items.slice(3), XMAS_BALLS.map(ball => ball.item));
   assert.deepEqual(fragments.slice(3), XMAS_BALLS.map(ball => ball.fragment));
-  assert.deepEqual(cards.slice(3), [[], [], []]);
+  // The Lantern Festival's card lists are unchanged; the Christmas balls hold the Snow Festival boss cards.
+  assert.deepEqual(cards.slice(0, 3), [[1], [2], [3]]);
+  assert.deepEqual(cards.slice(3), [[4109, 4417, 4415, 4243, 95101, 95102], [4318], [4324]]);
   assert.equal(bosses.bacsojin, 1);
   for (const id of XMAS_BOSS_IDS) assert.ok(XMAS_BALL_IDS.includes(bosses[id]), id);
   assert.equal(bosses.knight_of_windstorm, 4);

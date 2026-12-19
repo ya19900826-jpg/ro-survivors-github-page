@@ -1,4 +1,4 @@
-import {warDraft,warSkillSelection,WAR_JOBS} from "./standalone-guild-war-rules.js";
+import {restoreWarAccessories,warDraft,warSkillSelection,WAR_JOBS} from "./standalone-guild-war-rules.js";
 
 // A membership UUID identifies one account's current guild seat. Never store
 // passes, profiles, live combat stats or rewards with these local preferences.
@@ -8,12 +8,13 @@ export function warLoadout(member,job,storage=()=>globalThis.localStorage,gender
   const key="ro-survivors.guild-war-kit.v1."+member+"."+job;
   // Normalize old quick-entry drafts and the five named presets the same way.
   function restore(draft){
+    restoreWarAccessories(draft);
     // Older local drafts have no talent fields. Still check all gear and cards.
     let build=warDraft(job,{talents:{},spec:null,...draft},gender);
     const unchanged=!!build;
     if(!build){
       // Old drafts could select unlearned skills. Keep the valid choices
-      // without granting any free points or treating a partial kit as locked.
+      // without granting free points or treating the changed kit as confirmed.
       const ids=draft?.skills,def=WAR_JOBS[job];
       if(!Array.isArray(ids)||ids.length>def.limit||new Set(ids).size!==ids.length||
           ids.some(id=>!def.skills.includes(id)))return null;
@@ -49,7 +50,7 @@ export function warLoadout(member,job,storage=()=>globalThis.localStorage,gender
       fallback.set(key,raw);
     }
   }
-  // Manual records are independent of the auto-saved draft and hourly lock.
+  // Manual records are independent of the auto-saved draft and round.
   // Keep each in its own key so a broken entry can't erase another slot.
   function recordKey(n){
     if(!Number.isInteger(n)||n<1||n>WAR_RECORD_SLOTS)throw RangeError("無效的紀錄格。");
