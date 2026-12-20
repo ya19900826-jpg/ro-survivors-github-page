@@ -1,0 +1,152 @@
+/* Keep the native RO window and stage list. Inside it the catalog flows by
+   available column width, including landscape phones and browser zoom. */
+#wiki .wiki-window { width:min(1160px,calc(100vw - 20px)); height:min(780px,calc(100dvh - 18px)) }
+#wiki .wiki-body { grid-template-columns:minmax(218px,24%) minmax(0,1fr); grid-template-rows:minmax(0,1fr); overflow:hidden }
+#wiki .stg-side { min-width:0 }
+#wk-select { display:none }
+#wk-nav { flex-direction:column; overflow:auto; gap:5px; overscroll-behavior:contain }
+#wk-nav .stg-card { flex:none; width:100%; min-height:48px; grid-template-columns:36px minmax(0,1fr); padding:4px 8px; border-radius:10px }
+#wk-nav .wk-face { width:34px; height:34px }
+#wk-nav img { max-width:32px; max-height:32px }
+#wk-nav .stg-card-info { min-width:0 }
+#wk-nav .stg-card-info small { display:block }
+#wk-nav .sel { background:linear-gradient(#f5fbff,#c8defe); border-color:#426cca }
+#wiki .wk-group { display:flex; align-items:center; gap:8px; color:#516b9b; font-size:var(--fs-xs); font-weight:900; padding:6px 3px 1px }
+.wk-group::after { content:""; flex:1; border-top:1px solid var(--ro-line) }
+#wiki .btn-row.pad { padding:7px 12px; gap:7px }
+#wk-status { font-size:var(--fs-sm); color:var(--ro-muted); text-align:center; overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+#wk-detail { scroll-behavior:auto; overscroll-behavior:contain; overflow-x:hidden; overflow-wrap:anywhere; container-type:inline-size }
+#wk-detail > * { flex:none; min-width:0 }
+#wk-detail [hidden] { display:none }
+#wk-detail :is(.wk-box,.wk-fold,.wk-map,.wk-creature) { background-color:white; border:1px solid var(--ro-line); border-radius:12px }
+#wk-detail .wk-box { padding:13px 15px; gap:9px }
+#wk-detail .wk-p { line-height:1.7; font-size:var(--fs-md) }
+#wk-detail .box-title { font-size:var(--fs-md); color:var(--ro-blue-3) }
+#wk-detail .wk-banner { height:136px }
+#wk-detail .stg-banner-mvp img { max-height:120px }
+#wk-detail .wk-banner[style]::before { content:""; position:absolute; inset:0; background:linear-gradient(70deg,#11235370,transparent 68%) }
+#wk-detail .stg-banner-text { right:14px }
+#wk-detail .stg-banner-text b { font-size:22px }
+#wk-detail .wk-jump,.wk-directory button,.wk-featured button,.wk-filters button {
+  appearance:none; cursor:pointer; font:inherit; font-weight:800; color:var(--ro-blue-3); text-align:left;
+}
+#wiki :is(button,summary,select):focus-visible { outline:2px solid #3352b1; outline-offset:-2px }
+.wk-featured,.wk-directory { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px }
+.wk-featured button { position:relative; display:flex; align-items:center; min-height:88px; overflow:hidden;
+  isolation:isolate; padding:12px; color:white; background:linear-gradient(95deg,#172859ef,#1c336c98 48%,transparent),var(--art) center / cover;
+  border-radius:12px; border:1px solid #718bbd; box-shadow:inset 0 0 0 2px #ffffff4a; text-shadow:0 1px 3px #111c40 }
+.wk-featured button:hover { filter:brightness(1.12) }
+.wk-featured b,.wk-featured small { display:block }
+.wk-featured small { margin-top:4px; font-size:var(--fs-sm); color:#fff0bc }
+.wk-featured img { position:absolute; z-index:-1; bottom:6px; right:5%; max-width:42%; max-height:85%; filter:drop-shadow(0 2px 3px #21306480); image-rendering:pixelated }
+.wk-directory section { overflow:hidden; border:1px solid var(--ro-line); background:white; border-radius:12px }
+.wk-directory h3,.wk-heading { display:flex; align-items:center; gap:9px; margin:0; font-size:var(--fs-md); font-weight:900; color:var(--ro-blue-3); padding:9px 12px; background:linear-gradient(110deg,#dbe8ff,#f4f8ff); border-bottom:1px solid var(--ro-line) }
+.wk-directory h3::before { content:""; width:7px; height:7px; background:#587ed7; transform:rotate(45deg); box-shadow:0 0 0 2px #fff }
+.wk-directory button { display:flex; align-items:center; gap:8px; width:100%; padding:5px 10px; background:white; border:0; font-size:var(--fs-sm); color:var(--ro-text) }
+.wk-directory button + button { border-top:1px solid #edf1fa }
+.wk-directory button:hover { background:#f0f6ff; color:#2145a8 }
+.wk-directory i { margin-left:auto; font:700 19px/1 sans-serif; color:#8198c8 }
+.wk-directory button > span { display:grid; place-content:center; width:26px; height:26px; flex:none }
+.wk-directory img { max-width:26px; max-height:26px; image-rendering:pixelated }
+.wk-directory .wk-emoji { font-size:18px }
+.wk-links,.wk-filters { display:flex; gap:6px; flex-wrap:wrap; align-items:center }
+#wk-detail .wk-jump,.wk-filters button { background:#f0f5ff; padding:5px 9px; border:1px solid #c5d4f6; font-size:var(--fs-sm); border-radius:8px; line-height:1.4 }
+#wk-detail .wk-jump:hover,.wk-filters button:hover { background:#dceaff; border-color:var(--ro-blue-1) }
+.wk-filters button[aria-pressed=true] { background:var(--ro-title); color:white; border-color:#5373b8; text-shadow:0 1px 2px #173979 }
+.wk-filters button { text-align:center; min-width:42px }
+.wk-atlas,.wk-monsters { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,310px),1fr)); gap:10px; align-items:start }
+.wk-map { overflow:hidden }
+.wk-map-cover { position:relative; display:flex; flex-direction:column; justify-content:end; height:118px; padding:10px 12px; isolation:isolate;
+  color:white; text-shadow:0 1px 3px #101f47; background:linear-gradient(10deg,#172955ea,#22356670 58%,transparent),var(--art) center 55% / cover }
+.wk-map-cover img { position:absolute; z-index:-1; right:10px; bottom:8px; max-width:40%; max-height:86%; image-rendering:pixelated; filter:drop-shadow(0 2px 2px #27395677) }
+.wk-map-cover span { position:absolute; top:9px; left:10px; padding:3px 8px; border-radius:8px; font-size:var(--fs-xs); background:#152a57d9 }
+.wk-map-cover b { font-size:var(--fs-lg) }
+.wk-map-cover small { font-size:var(--fs-sm); color:#eef5ff }
+.wk-map-body,.wk-creature,.wk-reward { display:flex; flex-direction:column; gap:6px; padding:10px 12px; font-size:var(--fs-sm) }
+.wk-map-body strong { color:var(--ro-blue-3) }
+#wk-detail .wk-map-body .wk-p { font-size:var(--fs-sm); color:#535e81 }
+.wk-spawn { display:grid; grid-template-columns:66px 1fr auto; align-items:center; gap:6px; border-top:1px dotted #cbd9f3 }
+.wk-spawn time,.wk-spawn small { font-weight:800; color:#546894; font-variant-numeric:tabular-nums }
+#wk-detail .wk-spawn .wk-jump { padding:5px; background:none; border:0 }
+#wk-detail .wk-spawn .wk-jump:hover { text-decoration:underline }
+.wk-creature-head { display:grid; grid-template-columns:62px minmax(0,1fr); gap:10px; align-items:center }
+.wk-creature-head span { display:grid; place-items:center; height:62px; background:radial-gradient(#fff,#dae8ff); border:1px solid #cbd9f3; border-radius:10px }
+.wk-creature-head img { max-width:58px; max-height:60px; image-rendering:pixelated }
+.wk-creature-head b { font-size:var(--fs-md); color:var(--ro-blue-3) }
+.wk-creature-head small { display:block; margin-top:3px; font-size:var(--fs-sm); color:#536489 }
+.wk-creature-head small+small { color:#a2441a }
+#wk-detail .wk-drops .wk-jump { background:#fbf6e9; color:#81551c; border-color:#e7d8ac }
+#wk-detail .wk-drops .wk-jump:hover { background:#ffecb6 }
+.wk-reward { background:#f6f9ff; border-radius:9px }
+.wk-reward img { width:24px; vertical-align:middle; margin-right:5px }
+.wk-reward small { font-size:var(--fs-sm) }
+.wk-npc .wk-links { margin-top:5px }
+.wk-picker { display:grid; gap:5px; grid-template-columns:repeat(auto-fit,minmax(76px,1fr)) }
+.wk-picker .wk-jobbtn { width:100%; gap:3px; flex-direction:row; align-items:center; padding:6px 3px }
+.wk-picker .wk-jobbtn small { max-width:none; white-space:normal; font-size:var(--fs-xs) }
+#wk-detail .wk-skill-list { grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr)) }
+.wk-skill small { line-height:1.5; color:#52628a; font-size:var(--fs-xs) }
+.wk-skill.wk-advanced { background:linear-gradient(135deg,#f5efff,white); border-color:#cdb4e9 }
+.wk-advanced .wk-skill-head b { color:#7349a6 }
+.wk-advanced .wk-skill-head img { background:#ead9ff; border-color:#ae84db }
+.wk-fold summary { cursor:pointer; padding:12px; color:#314e98; font-weight:800 }
+.wk-fold summary span { float:right; color:#887026 }
+.wk-ach { display:grid; grid-template-columns:1fr auto; gap:3px 7px; padding:10px; border-top:1px solid #e5ebf9; font-size:var(--fs-sm) }
+.wk-ach small { grid-column:1; color:#536489 }
+.wk-ach strong { grid-area:1 / 2 / 3; align-self:center; color:#936421 }
+#wk-detail .wk-result { grid-template-columns:40px minmax(0,1fr) auto; background:linear-gradient(110deg,white,#f5f8ff) }
+#wk-detail .wk-result em { font-style:normal; background:#4468b5 }
+#wk-detail .wk-result small { display:block; color:#536489 }
+#wk-detail mark { background:#ffe9a4; color:inherit; border-radius:3px }
+#wk-detail .wk-found { outline:2px solid #dca344; outline-offset:-2px; border-radius:9px }
+#wk-next { align-self:center }
+@container (max-width:640px) {
+  .wk-directory { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .wk-featured { gap:5px }
+  .wk-featured button { padding:7px; align-items:end; min-height:98px; background:linear-gradient(0deg,#172657f5,#25438570 60%,transparent),var(--art) center / cover }
+  .wk-featured img { top:3px; right:7%; max-height:47%; max-width:60% }
+  .wk-featured b { font-size:var(--fs-sm) }
+  .wk-featured small { font-size:var(--fs-xs); margin-top:1px }
+  #wk-detail .wk-box { padding:9px }
+  #wk-detail :is(.wk-trio,.wk-grid3,.wk-calc,.wk-two,.wk-stats,.wk-gears,.wk-deity-list,.wk-items,.wk-npcs) { grid-template-columns:minmax(0,1fr) }
+  #wk-detail :is(.wk-qrow,.wk-grid4,.wk-pets,.wk-steps) { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  #wk-detail .wk-result { grid-template-columns:32px minmax(0,1fr); gap:3px 8px }
+  #wk-detail .wk-result em { grid-column:2; justify-self:start; color:#345493; padding:0; background:none }
+  #wk-detail .wk-result .wk-face { width:32px; height:32px }
+  #wk-detail .wk-result img { max-width:30px; max-height:30px }
+  #wk-detail .wk-picker { grid-template-columns:repeat(auto-fit,minmax(68px,1fr)) }
+  #wk-detail .wk-slider { grid-template-columns:minmax(65px,30%) minmax(0,1fr) 36px }
+  #wk-detail .wk-select { grid-template-columns:70px minmax(0,1fr) }
+  .wk-slider input,.wk-select select { min-width:0; max-width:100% }
+}
+@media (max-width:800px) {
+  #wiki .wiki-body { grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr); gap:6px; padding:7px }
+  #wiki .stg-side { flex-direction:row; gap:6px }
+  #wk-select { display:block; width:38%; min-width:0; color:var(--ro-blue-3); border:1px solid var(--ro-line); border-radius:9px; background:#fff; font:inherit; font-weight:800; padding:5px }
+  #wk-search { flex:1; min-width:0 }
+  #wk-nav { display:none }
+  body.pad-nav #wk-nav { display:flex; flex-direction:row; overflow-x:auto; flex:1 }
+  body.pad-nav #wiki :is(#wk-search,#wk-select) { display:none }
+  body.pad-nav #wk-nav .wk-nav-card { width:170px }
+  #wiki .btn-row.pad { padding:6px }
+  #wk-detail .wk-banner { height:112px }
+  #wk-detail .stg-banner-mvp img { max-height:94px }
+  #wk-detail .stg-banner-text b { font-size:19px }
+  #wk-status { font-size:var(--fs-xs) }
+}
+@media (max-height:480px) {
+  #wiki .wiki-window { height:calc(100dvh - 6px) }
+  #wiki .btn-row.pad { padding:4px 9px }
+  #wk-detail .wk-banner { height:90px }
+  #wk-detail .stg-banner-mvp img { max-height:86px }
+}
+#wk-detail .wk-gear .wk-jump { display:inline; padding:1px; background:none; border:0; color:#375fae; font:inherit; text-decoration:underline; text-underline-offset:2px }
+.wk-location { display:flex; align-items:center; flex-wrap:wrap; gap:5px }
+.wk-location small { color:#51658b }
+#wk-detail .wk-location .st-boss-hp { display:flex; gap:4px; flex-wrap:wrap; flex-basis:100%; font-size:var(--fs-xs); margin:0; color:#465584 }
+.wk-talent { display:grid; grid-template-columns:32px 1fr; gap:9px; font-size:var(--fs-sm); padding:10px; line-height:1.6; border-top:1px solid var(--ro-line) }
+.wk-talent img { width:32px; height:32px; image-rendering:pixelated }
+.wk-talent small { display:block; color:#556990; font-size:var(--fs-sm) }
+.wk-talent .wk-requires { color:#975124 }
+.wk-talent.wk-advanced { background:#f7f2ff }
+.wk-talent.wk-advanced b { color:#7349a6 }

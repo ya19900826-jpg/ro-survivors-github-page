@@ -21,7 +21,7 @@ export const XMAS_BALL_CARD_RATES = Object.freeze({ 3: .01, 4: .02, 5: .02 });
 export const COOKIE_FEAST = Object.freeze({ kills: 25, heal: .05 });
 export const MARIN_CHILL = Object.freeze({ chance: .05, seconds: 2 });
 export const GARM_BABY_BITE = .25;
-export const CRUISER_RANGE = Object.freeze({ distance: 240, damage: .12 });
+export const CRUISER_RANGED_DAMAGE = .08;
 export const PUMPKIN = Object.freeze({ crit: .03, radius: 90, cooldown: 3, delay: .12 });
 export const ICE_TITAN_GUARD = Object.freeze({ chance: .10, seconds: 2 });
 export const ANTONIO_GIFT = Object.freeze({ every: 20, heal: .05, distance: 70 });
@@ -65,13 +65,13 @@ export function registerXmasCards(define, { vit, agi, str, armor, flee, crit, sp
   ]);
   define(4293, "cookie", "shoes", [speed(.05)]);
   define(4297, "cruiser", "accessory", [
-    extra("xmasFarDamage", amount => text(
-      `+${percent(amount)} de daño si el objetivo está a ${CRUISER_RANGE.distance} o más al recibir el golpe.`,
-      `+${percent(amount)} damage when the target is at least ${CRUISER_RANGE.distance} away as the hit lands.`,
-      `命中時與目標距離 ${CRUISER_RANGE.distance} 以上，傷害 +${percent(amount)}。`,
-      `+${percent(amount)} de dano quando o alvo está a ${CRUISER_RANGE.distance} ou mais no momento do acerto.`,
-      `命中時に対象との距離が${CRUISER_RANGE.distance}以上ならダメージ+${percent(amount)}。`
-    ))(CRUISER_RANGE.damage),
+    extra("xmasRangedPhysicalDamage", amount => text(
+      `Daño físico a distancia +${percent(amount)}.`,
+      `Ranged physical damage +${percent(amount)}.`,
+      `遠程物理傷害 +${percent(amount)}。`,
+      `Dano físico à distância +${percent(amount)}.`,
+      `遠距離物理ダメージ+${percent(amount)}。`
+    ))(CRUISER_RANGED_DAMAGE),
   ]);
   define(4206, "mystcase", "garment", [flee(.02), zeny(.15)]);
   define(4109, "xmas_jakk", "headgear", [
@@ -155,15 +155,12 @@ function cardDamage(game, enemy, amount, cardId) {
 }
 
 // In PvP only the plain stat bonuses of these cards apply, as with Timeholder.
-export function xmasCardDamage(game, enemy) {
-  const { xmasFrozenDamage = 0, xmasFarDamage = 0 } = game.stats.ext;
+export function xmasCardDamage(game, enemy, hit, isRangedPhysicalSkill) {
+  const { xmasFrozenDamage = 0, xmasRangedPhysicalDamage = 0 } = game.stats.ext;
   if (game.pvp) return 1;
   let mult = 1;
   if (xmasFrozenDamage && (enemy.freezeUntil > game.time || enemy.chillUntil > game.time)) mult *= 1 + xmasFrozenDamage;
-  if (xmasFarDamage) {
-    const dx = enemy.x - game.player.x, dy = enemy.y - game.player.y;
-    if (dx * dx + dy * dy >= CRUISER_RANGE.distance ** 2) mult *= 1 + xmasFarDamage;
-  }
+  if (xmasRangedPhysicalDamage && isRangedPhysicalSkill(hit?.src)) mult *= 1 + xmasRangedPhysicalDamage;
   return mult;
 }
 
@@ -261,8 +258,8 @@ export function xmasIceTitanGuard(game, attacker) {
   return freeze(game, attacker, ICE_TITAN_GUARD.seconds);
 }
 
-export function installXmasCardHooks(hooks, fx) {
-  hooks.damageMult.push((game, enemy) => xmasCardDamage(game, enemy));
+export function installXmasCardHooks(hooks, fx, isRangedPhysicalSkill) {
+  hooks.damageMult.push((game, enemy, hit) => xmasCardDamage(game, enemy, hit, isRangedPhysicalSkill));
   hooks.hit.push((game, enemy, damage) => xmasCardOnHit(game, enemy, damage, fx));
   hooks.kill.push(game => xmasCardOnKill(game));
   hooks.tick.push(game => xmasCardTick(game, fx));

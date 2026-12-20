@@ -24,6 +24,8 @@ window.phoneFixture = {
   playing() { return !!H.bgmEl && !H.bgmEl.paused && H.bgmEl.currentTime > 0; },
   rememberTitle() { this.title = H.bgmEl; },
   sameTitle() { return this.title === H.bgmEl; },
+  motion() { return { ...W.touchMove, playerY: W.player.y, walking: !!W.movePath }; },
+  step() { Es.ticker.update(Es.ticker.lastTime+40); },
   addDetails() {
     W.runItems.slots.set("potion",{item:"p_hp",quality:1,vals:[.15]});
     W.addBuff("slow",.1,20,"bash");
@@ -43,11 +45,62 @@ window.phoneFixture = {
     await Zi(st("demo-0"),undefined,{...An,pace:1},"prontera");
     await W.world3d.whenReady();
     Es.ticker.maxFPS=0;
-    for (let i=0; i<12; i++) Es.ticker.update(Es.ticker.lastTime+40);
+    for (let i=0; i<12; i++) this.step();
     yt.update(); W.renderWorld(); Es.render();
   },
   resize() { Es.resize(); yt.update(); W.renderWorld(); Es.render(); }
 };`;
+
+// Real touch sequences exercise browser hit testing, native clicks and the game's joystick.
+async function checkBattleDrags(page) {
+  const client = await page.context().newCDPSession(page);
+  const send = (type, ...touchPoints) => client.send("Input.dispatchTouchEvent", {type, touchPoints});
+  const center = async selector => {
+    const {x,y,width,height} = await page.locator(selector).boundingBox();
+    return {x:Math.round(x+width/2), y:Math.round(y+height/2), id:1};
+  };
+  const item = await center("#runitems .run-slot:first-child");
+  const skill = await center("#skillbar [data-skill]:first-child");
+  const speed = await center('[data-battle-control="speed"]');
+  const auto = await center("#battle-auto-title");
+  const stats = await center("#run-stats-btn");
+  const stick = page.locator("#touch-ui .joy-base");
+  const motion = () => page.evaluate(() => window.phoneFixture.motion());
+
+  async function drag(start, y, end = "touchEnd") {
+    await send("touchStart", start);
+    await send("touchMove", {...start, y:start.y + Math.sign(y-start.y)*4});
+    assert.equal((await motion()).y, 0, "Finger jitter should not steer");
+    await send("touchMove", {...start, y});
+    await stick.waitFor({state:"visible", timeout:2000});
+    const held = await motion();
+    assert.equal(Math.sign(held.y), Math.sign(y-start.y));
+    await page.evaluate(() => window.phoneFixture.step());
+    assert.equal(Math.sign((await motion()).playerY - held.playerY), Math.sign(y-start.y), "Player moves while held");
+    await send(end);
+    await stick.waitFor({state:"hidden", timeout:2000});
+    const released = await motion();
+    assert.equal(released.y, 0);
+    assert.equal(released.walking, false, "Releasing a drag must not issue a tap-to-walk command");
+  }
+
+  await page.locator("#skillbar [data-skill]:first-child").tap();
+  assert.equal(await page.locator("#skill-tip").isVisible(), true);
+  await drag({...item, y:item.y-80}, skill.y);
+  assert.equal(await page.locator("#skill-tip").isVisible(), false, "Steering dismisses the open details");
+  await drag(item, skill.y);
+  await drag(skill, item.y-50, "touchCancel");
+  await drag(stats, skill.y);
+  await drag(speed, item.y);
+  await drag(auto, speed.y);
+  assert.equal(await page.locator("#run-stats").isVisible(), false);
+  assert.equal(await page.locator("#skill-tip").isVisible(), false);
+  assert.equal(await page.locator(".phone-hint").isVisible(), false);
+  assert.equal(await page.locator("#battle-auto-title").getAttribute("aria-expanded"), "false");
+  assert.equal(await page.locator('[data-battle-control="speed"]').textContent(), "1×");
+  await client.detach();
+}
+
 const server = spawn("python3", ["serve_local.py","--no-browser","--port","0"], {cwd:fileURLToPath(root)});
 let browser;
 try {
@@ -256,6 +309,7 @@ try {
   await page.locator("#sp-play:enabled").waitFor();
   assert.equal(await page.evaluate(()=>window.phoneFixture.track()),"title");
   await page.evaluate(()=>window.phoneFixture.battle());
+  if (!useWebkit) await checkBattleDrags(page);
   assert.equal(await page.evaluate(()=>window.phoneFixture.track()),"field");
   if (!useWebkit) {
     assert.equal(await page.evaluate(()=>window.phoneFixture.sameTitle()),true,"reuse the unlocked player for the field");
@@ -333,6 +387,11 @@ try {
     await details.waitFor({state:"visible",timeout:1000});
     await tap(slot);
     assert.equal(await details.isVisible(),false,slot+" closes on the second tap");
+    await tap(slot);
+    await details.waitFor({state:"visible",timeout:1000});
+    const {width,height} = page.viewportSize();
+    await page.touchscreen.tap(width/2,height/2);
+    assert.equal(await details.isVisible(),false,slot+" closes immediately on a battlefield tap");
   }
   await checkToggle(empty,page.locator(".phone-hint"));
   await page.evaluate(()=>window.phoneFixture.addDetails());

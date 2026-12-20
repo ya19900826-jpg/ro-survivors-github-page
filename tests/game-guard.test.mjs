@@ -184,7 +184,8 @@ test("mail quotas follow a normalized address across IPs, REST buckets are indep
     }
     advance(60);
   }
-  for(const [name,max] of [["ro_request_friend",10],["ro_find_friend",24],["ro_cloud_commit",48],["ro_guild_directory",60],["ro_guild_whisper",100],["ro_whisper_history",60],["ro_whisper_send",100]]){
+  for(const [name,max] of [["ro_request_friend",10],["ro_find_friend",24],["ro_cloud_commit",48],["ro_guild_directory",60],["ro_guild_whisper",100],["ro_whisper_history",60],["ro_whisper_send",100],["ro_guild_application_packet",100]]){
+    if (name==="ro_guild_application_packet") advance(60); // Stay below the shared REST quota.
     for(let i=0;i<=max;i++) {
       const res=await send("limit",undefined,{"x-ro-path":"/rest/v1/rpc/"+name});
       assert.equal(res.status,i<max?204:429);

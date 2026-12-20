@@ -114,6 +114,7 @@ export function installGameFriends({whispers,translate, getClient, getOwner, get
   let knownFriends=[];
   const chat=whispers.register({
     dialog, content:dialog.querySelector(".ro-body"), badge:updateBadge, refresh:poll,
+    notify:contact => alertFriend((contact ? playerLabel(contact)+" · " : "")+label("whisper")),
     async send(target,value,messageId) {
       await connect();
       return connection?.act(target,"message",value,messageId);
@@ -289,8 +290,9 @@ export function installGameFriends({whispers,translate, getClient, getOwner, get
     if (connection) return connection.sync();
     if (starting) return starting;
     const owner = getOwner();
-    const task = import("./standalone-friend-network.js").then(async module => {
-      const next = await module.createFriendNetwork({
+    const task = Promise.resolve().then(async () => {
+      const create = getClient().connectFriends ?? (await import("./standalone-friend-network.js")).createFriendNetwork;
+      const next = await create({
         game, lease:getLease, request, onMessage:addMessage, onParty,
         onGuildWhisper:(peer,text,messageId)=>guildService?.receiveWhisper(peer,text,messageId),
         show: display => {
@@ -472,6 +474,7 @@ export function installGameFriends({whispers,translate, getClient, getOwner, get
   let town;
   if (getPlayerId) townFriendService = {
     ready: () => Boolean(getOwner() && getPlayerId()),
+    officialTown: () => getOwner() ? getClient()?.enterTown?.() : undefined,
     contact: (peer, leave = false) => request("ro_town_contact", {p_peer: peer, p_leave: leave}),
     friend: (peer, contact, send) => request("ro_town_friend", {p_peer: peer, p_contact: contact, p_send: send}),
     respond: changeRequest,
@@ -694,8 +697,12 @@ export function installGameFriends({whispers,translate, getClient, getOwner, get
       await connect();
       return connection?.whisperGuild(self,member,text,messageId);
     },
+    async inspectApplicant(contact) {
+      await connect();
+      return connection?.inspectApplicant(contact);
+    },
     receiveTown(event) {
-      if (event?.kind === "packet" || event?.kind === "guild_whisper") {
+      if (event?.kind === "packet" || event?.kind === "guild_whisper" || event?.kind === "guild_application") {
         void connection?.receive(event);
         return;
       }

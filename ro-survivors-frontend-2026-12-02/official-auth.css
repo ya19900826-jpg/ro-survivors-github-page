@@ -1,0 +1,63 @@
+* { box-sizing: border-box; }
+body {
+  margin: 0; padding: 24px 16px; min-height: 100dvh;
+  display: grid; place-items: center; background: #edf3fc; color: #23395e;
+  font: 16px/1.55 system-ui, sans-serif;
+}
+main {
+  background: white; border: 1px solid #bccce5; border-radius: 16px;
+  width: min(100%, 430px); min-width: 0; padding: clamp(18px, 6vw, 32px);
+  box-shadow: 0 8px 28px #344f8220; overflow-wrap: anywhere;
+}
+header { display: flex; gap: 12px; align-items: center; font-size: 18px; font-weight: 750; }
+h1 { font-size: 23px; margin: 18px 0 14px; }
+#site-label { font-size: 14px; margin: 0 0 4px; }
+#site { display: block; font-weight: 700; background: #edf3fc; border-radius: 8px; padding: 10px 12px; margin-bottom: 16px; }
+#account { display: block; }
+#permissions { margin: 14px 0 6px; font-weight: 600; }
+#permissions + ul { margin-top: 0; }
+label { display: block; margin-bottom: 14px; }
+input, button { font: inherit; width: 100%; min-height: 46px; border-radius: 8px; padding: 8px 12px; }
+input { margin-top: 4px; border: 1px solid #91a7c8; }
+button { cursor: pointer; color: white; font-weight: 650; background: #304f91; border: 1px solid #304f91; }
+button:hover { background: #213c74; }
+button:disabled { opacity: .6; cursor: wait; }
+#allow:disabled { background: #dbe4f1; border-color: #dbe4f1; color: #50617c; opacity: 1; cursor: not-allowed; }
+#cancel { color: #304f91; background: white; margin-top: 10px; border-color: #bccce5; }
+#cancel:hover { background: #edf3fc; }
+.option { display: flex; align-items: flex-start; gap: 10px; font-size: 15px; cursor: pointer; }
+.option input { width: 19px; height: 19px; flex: none; min-height: 0; margin: 2px 0 0; accent-color: #304f91; }
+ul { padding-left: 1.3em; }
+li { margin: 6px 0; }
+#warning { color: #81420b; font-size: 15px; }
+#status { color: #992820; }
+#status:empty { display: none; }
+a { display: block; color: #304f91; text-align: center; margin-top: 12px; padding: 5px; }
+
+/* The login window and the embedded inbox have separate layouts. */
+body.inbox {
+  display:block; padding:0; overflow:hidden; --ro-panel:#fff; --ro-panel-2:#eef3fb;
+  --ro-text:#23395e; --ro-blue-3:#304f91;
+}
+body.inbox :is(#game-guild,#game-friends,#town-whispers)[open] {
+  display:flex; flex-direction:column; position:fixed; inset:0; margin:0; padding:0;
+  width:100%; height:100%; max-width:none; max-height:none; border:0; background:white; color:var(--ro-text);
+}
+.inbox .ro-title { color:white; }
+.inbox :is(input,button) { margin:0; min-height:0; width:auto; padding:0; }
+.inbox .whisper-compose button { min-width:4.5em; }
+.inbox button:disabled { opacity:.58; cursor:default; }
+.inbox .whisper-bubble { user-select:text; }
+.official-label { font-size:12px; white-space:nowrap; opacity:.9; }
+@media (width < 360px) { .official-label { display:none; } }
+#town-whispers:not(.in-whisper) > header { padding:10px 16px; background:#304f91; color:white; }
+#town-whispers > header h2 { flex:1; margin:0; font-size:18px; }
+#town-whispers > header button { width:40px; height:40px; font-size:24px; }
+#town-whispers > label { margin:14px 16px 8px; }
+#town-whispers input[type=search] { width:100%; padding:8px; }
+#town-contacts { overflow:auto; padding:0 16px 14px; }
+#town-contacts button {
+  display:block; text-align:left; padding:12px; margin:6px 0; width:100%;
+  background:#edf3fc; color:#23395e; border:1px solid #d1dff1;
+}
+#town-contacts button:hover { background:#dbe8fb; }

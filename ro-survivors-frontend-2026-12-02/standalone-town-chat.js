@@ -4,7 +4,7 @@ import { keepChatAboveKeyboard } from "./standalone-chat-keyboard.js";
 
 // Reuse the game's chat controller and existing DOM, including its tabs,
 // history, expression picker, keyboard focus and mobile collapse controls.
-export function createNativeTownChat({ lobby, createChat, getNetwork, name, guild, getParty, formatEmote = value => `/e${value}`, roomCommand = () => false }) {
+export function createNativeTownChat({ lobby, createChat, getNetwork, name, guild, getParty, official, formatEmote = value => `/e${value}`, roomCommand = () => false }) {
   let disposed = false, composing = false, selected = null, lastIncoming = null, connected = false, mode = "general", source = null, relayState = null, chat;
   let member = null, partyKey = null, partyOnline = false, lastPartySent = -Infinity;
   const drafts = { general: "", whisper: "", party: "", guild: "" };
@@ -57,10 +57,26 @@ export function createNativeTownChat({ lobby, createChat, getNetwork, name, guil
     setLang() {},
   });
   const { root, input, log, form } = chat;
+  function privateChat(id) {
+    input.blur();
+    lobby.keys.clear();
+    lobby.movePath = null;
+    void official.whisper(id);
+  }
+  if (official) {
+    official.unread = entries => {
+      if (entries.length) chat.fresh.add("whisper");
+      else chat.fresh.delete("whisper");
+      chat.showTabs();
+    };
+    chat.whisperTo = () => privateChat();
+  }
   // The native controller rebuilds tabs after each selection and unread change.
   const nativeTabs = chat.showTabs.bind(chat);
   chat.showTabs = () => {
     nativeTabs();
+    const privateTab = chat.tabs.querySelector(".whisper");
+    if (official && privateTab) privateTab.onclick = () => privateChat();
     const guildTab = chat.tabs.querySelector(".guild");
     if (guildTab) {
       guildTab.id = "town-guild-chat";
@@ -83,7 +99,19 @@ export function createNativeTownChat({ lobby, createChat, getNetwork, name, guil
   log.setAttribute("aria-label", "聊天紀錄");
   const startComposition = () => { composing = true; };
   const endComposition = () => { composing = false; };
-  const edit = () => { if (mode === "whisper" && selected && !input.value.startsWith(prefix(selected.name))) selected = null; };
+  function privateCommand() {
+    if (!official || composing) return false;
+    const command = /^\s*\/(w|whisper|r)(?:\s|$)/i.exec(input.value);
+    if (!command) return false;
+    // Never copy text from the public chat into a private conversation.
+    input.value = "";
+    privateChat(command[1].toLowerCase() === "r" ? "reply" : undefined);
+    return true;
+  }
+  const edit = () => {
+    if (/^\s*\/(?:w|whisper|r)\s/i.test(input.value) && privateCommand()) return;
+    if (mode === "whisper" && selected && !input.value.startsWith(prefix(selected.name))) selected = null;
+  };
   function block(event) {
     event.preventDefault();
     event.stopImmediatePropagation();
@@ -110,6 +138,7 @@ export function createNativeTownChat({ lobby, createChat, getNetwork, name, guil
   }
   function submit(event) {
     if (composing) return block(event);
+    if (privateCommand()) return block(event);
     const draft = input.value.trim();
     if (mode === "guild" || mode === "party") submitPrivate(event, mode, draft);
     else if (mode === "general" && draft.startsWith("$")) submitPrivate(event, "guild", draft.slice(1).trim());
@@ -144,6 +173,11 @@ export function createNativeTownChat({ lobby, createChat, getNetwork, name, guil
   }
   function channelChanged(channel) {
     if (!chat) return;
+    if (official && channel === "whisper") {
+      chat.selectChannel("general");
+      privateChat();
+      return;
+    }
     if (mode !== channel) {
       const wasGuild = mode === "guild";
       drafts[mode] = chat.input.value;
@@ -270,12 +304,14 @@ export function createNativeTownChat({ lobby, createChat, getNetwork, name, guil
     }
   }
   function whisperTo(peerId, playerName) {
+    if (official) return privateChat(peerId);
     const peer = getNetwork()?.peer(peerId);
     if (!peer) { chat.system(`${playerName} 已離開廣場，無法密語。`); return; }
     selected = { id: peer.id, name: peer.name };
     chat.whisperTo(peer.name);
   }
   async function whisper(target, draft, original, emptyPrefix) {
+    if (official) return privateChat(target?.id);
     const result = target ? await getNetwork()?.sendWhisper(target, draft).catch(() => ({ ok: false, reason: "offline" })) : { ok: false, reason: "missing" };
     if (disposed) return;
     if (result?.ok) {
@@ -325,6 +361,7 @@ export function createNativeTownChat({ lobby, createChat, getNetwork, name, guil
     destroy() {
       if (disposed) return;
       disposed = true;
+      if (official) official.unread = null;
       forget("guild");
       forget("party");
       root.removeEventListener("pointerdown", guardComposition, true);

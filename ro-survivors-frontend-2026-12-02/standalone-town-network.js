@@ -26,7 +26,8 @@ export async function createTownNetwork({ config, id, metadata, area, jobs, equi
     try { return (await target.httpSend("whisper", payload)).success === true; }
     finally { await client.removeChannel(target); }
   }
-  const whispers = createWhisperTransport({ id, room: channelName, identity, getPeer: peerId => peers.get(peerId), online: isCurrent, sendInbox, onWhisper, onParty, onInspect });
+  const whispers = identity.transport?.({onParty,onInspect}) ??
+    createWhisperTransport({ id, room: channelName, identity, getPeer: peerId => peers.get(peerId), online: isCurrent, sendInbox, onWhisper, onParty, onInspect });
 
   const feedAbort=new AbortController();
   const feedTask=createTownChatFeed({config,client,signal:feedAbort.signal,onMessage:message=>{
@@ -265,6 +266,7 @@ export async function createTownNetwork({ config, id, metadata, area, jobs, equi
       return whispers.send(peer, data, "party");
     },
     async sendWhisper(target, value) {
+      if (identity.transport) return {ok:false,reason:"unsupported"};
       const text = cleanText(value);
       if (!text || !isCurrent()) return { ok: false, reason: "offline" };
       let peer;

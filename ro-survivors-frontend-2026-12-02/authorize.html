@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self' https://supabase.xaidating.com wss://supabase.xaidating.com; base-uri 'none'; form-action 'none'">
+  <title>RO Survivors · 官方帳號</title>
+  <link rel="icon" href="./app-icons/favicon-ro-64.png">
+  <link rel="stylesheet" href="./standalone-guilds.css">
+  <link rel="stylesheet" href="./official-auth.css">
+  <script type="module" src="./official-auth.js"></script>
+</head>
+<body>
+  <main hidden>
+    <header><img width="44" height="44" alt="" src="./app-icons/favicon-ro-64.png">RO Survivors</header>
+    <h1 id="title">官方帳號登入</h1>
+    <p id="status" role="status" aria-live="polite"></p>
+    <section hidden>
+      <p id="site-label">要求連線的分站</p>
+      <bdi id="site" dir="ltr"></bdi>
+      <form id="signin" method="post">
+        <label>Email<input name="email" type="email" required maxlength="320" autocomplete="username" dir="ltr"></label>
+        <label><span id="password">密碼</span><input name="password" type="password" required autocomplete="current-password"></label>
+        <button id="next">登入並查看權限</button>
+        <a id="help" href="./" target="_blank" rel="noopener noreferrer">前往主站註冊或重設密碼</a>
+      </form>
+      <div id="consent" hidden>
+        <strong id="account" dir="ltr"></strong>
+        <p id="permissions"></p>
+        <ul><li id="saves"></li><li id="friends"></li><li id="guilds"></li></ul>
+        <label class="option"><input type="checkbox" id="remember" checked><span id="persistence"></span></label>
+        <p id="warning"></p>
+        <label class="option"><input type="checkbox" id="risk" required autocomplete="off" aria-describedby="warning"><span id="risk-label"></span></label>
+        <button id="allow" type="button" disabled>同意並回到分站</button>
+      </div>
+      <button id="cancel" type="button">取消</button>
+    </section>
+  </main>
+  <dialog id="game-friends"></dialog>
+  <dialog id="town-whispers" aria-label="南門密語">
+    <header><h2>南門密語</h2><button type="button" aria-label="關閉">×</button></header>
+    <label>選擇密語對象<input type="search" placeholder="搜尋角色名稱" autocomplete="off" maxlength="24"></label>
+    <div id="town-contacts"></div>
+  </dialog>
+  <dialog id="game-guild">
+      <form id="guild-whisper" class="whisper-panel" autocomplete="off" hidden>
+        <header class="ro-title">
+          <button type="button" id="guild-whisper-back" aria-label="返回成員名單" title="返回成員名單">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg>
+          </button>
+          <div class="whisper-contact">
+            <h2 id="guild-whisper-title"><bdi></bdi><small></small></h2>
+            <div class="whisper-presence"></div>
+          </div>
+          <span class="official-label">RO Survivors</span>
+          <button type="button" id="guild-whisper-close" aria-label="關閉" title="關閉公會">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></svg>
+          </button>
+        </header>
+        <div class="whisper-history">
+          <div role="log" aria-label="密語紀錄" aria-live="polite" tabindex="0"></div>
+          <div class="whisper-empty">
+            <svg aria-hidden="true" viewBox="0 0 48 48">
+              <path d="M18 28v3a5 5 0 0 0 5 5h8l8 6v-6a5 5 0 0 0 5-5V19a5 5 0 0 0-5-5h-6"/>
+              <path fill="white" d="M4 11a5 5 0 0 1 5-5h19a5 5 0 0 1 5 5v12a5 5 0 0 1-5 5H17l-8 6v-6a5 5 0 0 1-5-5z"/>
+              <path d="M12 17h.5m6 0h.5m6 0h.5" stroke-width="3"/>
+            </svg>
+            <strong>還沒有密語</strong>
+            <span></span>
+          </div>
+          <button class="ro-btn small" id="guild-whisper-latest" type="button" hidden>
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4v16m-7-7 7 7 7-7"/></svg><span>新訊息</span>
+          </button>
+        </div>
+        <div class="whisper-compose">
+          <input id="guild-message" type="text" aria-label="輸入密語" maxlength="160" enterkeyhint="send" required>
+          <button class="ro-btn small primary" type="submit">傳送</button>
+        </div>
+        <div class="whisper-status" role="status"></div>
+      </form>
+  </dialog>
+</body>
+</html>

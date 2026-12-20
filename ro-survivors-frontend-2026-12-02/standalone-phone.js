@@ -259,6 +259,10 @@ function mountPhone() {
     hint.hidden = true;
     tip.classList.add("hidden");
   }
+  // The joystick consumes canvas taps before click. Leave same-slot toggles to the bar.
+  document.addEventListener("pointerdown", event => {
+    if (activeSlot && !activeSlot.contains(event.target)) closeDetails();
+  }, {signal, capture:true, passive:true});
   function refreshItems() {
     if (activeSlot && !activeSlot.isConnected) closeDetails();
     items.querySelectorAll(".run-slot:not(.run-stats-btn)").forEach((slot,index) => {

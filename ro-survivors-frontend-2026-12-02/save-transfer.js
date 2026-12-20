@@ -168,7 +168,7 @@ function download(link) {
   }
 }
 
-export function installSaveTransfer({translate, dialog, describeCharacter, describeEquipment, refresh, setPlayBlocked, checkpointRun, friendGame, ...rules}) {
+export function installSaveTransfer({translate, dialog, describeCharacter, describeEquipment, refresh, setPlayBlocked, checkpointRun, pauseProgressSync, friendGame, ...rules}) {
   const actions = document.getElementById("save-transfer-actions");
   if (!actions) return;
   const exportButton = document.getElementById("save-export");
@@ -256,6 +256,27 @@ export function installSaveTransfer({translate, dialog, describeCharacter, descr
       // its original strings for recovery, but never let the game import them.
       if (reason === "manual") throw error;
       return {savedAt, reason, damaged: true, content: JSON.stringify(Object.fromEntries(sorted))};
+    }
+  }
+
+  async function backupBeforeRestore(previous, automatic) {
+    let timer;
+    try {
+      const record = snapshot(previous, "restore");
+      const saved = saveHistory(record);
+      if (automatic) {
+        // IndexedDB can stall without firing an error. The captured snapshot
+        // can still finish saving after the account has entered the game.
+        await Promise.race([saved, new Promise(resolve => { timer = setTimeout(resolve, 3000); })]);
+      } else {
+        await saved;
+      }
+      return record;
+    } catch (error) {
+      // Manual restores and guest transfers still require a durable backup.
+      if (!automatic) throw error;
+    } finally {
+      clearTimeout(timer);
     }
   }
 
@@ -547,6 +568,7 @@ export function installSaveTransfer({translate, dialog, describeCharacter, descr
     translate,
     setPlayBlocked,
     checkpointRun,
+    pauseProgressSync,
     canManage,
     canRestore,
     refresh,
@@ -556,13 +578,12 @@ export function installSaveTransfer({translate, dialog, describeCharacter, descr
     hasLocal: save => hasProgress(save.data),
     validate: save => checkedSave(JSON.stringify(save)),
     summarize,
-    restore: async (save, previous, isCurrent, offerBackup, beforeApply) => {
+    restore: async (save, previous, isCurrent, {automatic = false, offerBackup, beforeApply}) => {
       if (writing) throw new Error("A save transfer is already running");
       if (!isCurrent()) throw new Error("Save owner or screen changed");
       writing = true;
       try {
-        const record = snapshot(previous, "restore");
-        await saveHistory(record);
+        const record = await backupBeforeRestore(previous, automatic);
         if (beforeApply) {
           if (!isCurrent() || !sameProgress(readProgress(localStorage), previous)) throw new Error("Local progress changed");
           await beforeApply();

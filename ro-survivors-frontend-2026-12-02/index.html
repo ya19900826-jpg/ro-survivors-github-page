@@ -42,7 +42,9 @@
     <link rel="stylesheet" crossorigin href="./build/main-hOcO6pzu.css">
     <link rel="stylesheet" href="./standalone-content.css">
     <template data-scene-styles>
+      <link rel="stylesheet" href="./standalone-wiki.css">
       <link rel="stylesheet" href="./standalone-inventory-skills.css">
+      <link rel="stylesheet" href="./standalone-skill-test.css">
       <link rel="stylesheet" href="./save-transfer.css">
     </template>
     <link rel="stylesheet" href="./standalone-splash.css">
@@ -65,6 +67,7 @@
     <link data-startup-module rel="modulepreload" crossorigin href="./extensions/gear.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./extensions/index.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./extensions/registry.js" />
+    <link data-startup-module rel="modulepreload" crossorigin href="./official-account.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./save-code-ui.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./save-code.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./save-history.js" />
@@ -132,6 +135,7 @@
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-pyramid-status.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-pyramid.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-skill-jewels.js" />
+    <link data-startup-module rel="modulepreload" crossorigin href="./standalone-skill-test.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-stage-state.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-startup-assets.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-stealth.js" />
@@ -811,11 +815,15 @@
         <div class="ro-body stages-body wiki-body">
           <div class="stg-side">
             <input id="wk-search" class="wk-search" type="search" autocomplete="off" spellcheck="false" placeholder="Buscar en la wiki…" />
+            <select id="wk-select"></select>
             <div id="wk-nav" class="stg-list wk-nav"></div>
           </div>
-          <div id="wk-detail" class="stg-detail wk-detail"></div>
+          <div id="wk-detail" class="stg-detail wk-detail" tabindex="0"></div>
         </div>
         <div class="btn-row pad">
+          <button class="ro-btn" type="button" id="wk-back"></button>
+          <button class="ro-btn" type="button" id="wk-home"></button>
+          <span class="spacer" id="wk-status" role="status"></span>
           <span class="spacer"></span>
           <button class="ro-btn" id="wk-close">Cerrar</button>
         </div>
@@ -828,14 +836,20 @@
         <div class="ro-body smith-body">
           <div class="smith-side">
             <div id="smith-filters" class="inv-filters"></div>
+            <div id="smith-parts" class="inv-filters" role="group" hidden></div>
             <div id="smith-skills" class="gear-skills" hidden></div>
             <div id="smith-list" class="cand-list"></div>
           </div>
           <div id="smith-detail" class="smith-detail"></div>
         </div>
-        <div class="btn-row pad">
+        <div class="btn-row pad smith-actions">
           <button class="ro-btn" id="smith-close">Cerrar</button>
           <span class="spacer"></span>
+          <div id="smith-batch">
+            <label for="smith-target"></label>
+            <select id="smith-target" disabled></select>
+            <button class="ro-btn" type="button" id="smith-auto" disabled></button>
+          </div>
           <button class="ro-btn primary" id="smith-go">Refinar</button>
         </div>
       </div>

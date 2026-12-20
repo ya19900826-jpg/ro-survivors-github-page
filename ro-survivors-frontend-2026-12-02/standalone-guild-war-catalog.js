@@ -1991,7 +1991,7 @@ export const WAR_CARDS = {
   "4292": {"slot":"weapon","stats":{"critChance":0.02,"critMult":0.1}},
   "4293": {"slot":"shoes","stats":{"speedMult":0.05}},
   "4296": {"slot":"headgear","stats":{"zenyMult":0.12}},
-  "4297": {"slot":"accessory","stats":{"xmasFarDamage":0.12}},
+  "4297": {"slot":"accessory","stats":{"xmasRangedPhysicalDamage":0.08}},
   "4299": {"slot":"armor","stats":{"clockGuard":0.4}},
   "4301": {"slot":"armor","stats":{"killerMantisChance":0.1}},
   "4306": {"slot":"garment","stats":{"flee":0.05}},

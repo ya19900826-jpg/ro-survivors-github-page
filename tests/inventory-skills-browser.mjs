@@ -64,6 +64,25 @@ window.skillServices = {
   shop:()=>KU(()=>{},"skill-services"),
   smith:()=>WU("skill-services",()=>{}),
   snapshot:()=>Pt().inventory.map(item=>item.uid),
+  seedBatch() {
+    const hero = st("skill-services");
+    const piece = (uid,itemId,extra={}) => ({
+      ...Lh(itemId,ig(itemId,5)), uid, quality:5, tier:4, refine:0, affixes:[], ...extra,
+    });
+    const foreign = Object.keys(Ae).map(Number).find(id => au(Ae[id]) && !Ao(hero,Ae[id]));
+    const inventory = [
+      piece("coat",2303,{affixes:[{stat:"skill",skill:"bash",value:.15}]}),
+      piece("shield",2104), piece("other-job",foreign), piece("worn",1105),
+      piece("break",1105,{refine:4,jewels:["r.bash.0"],cards:[4115]}),
+      piece("max",1105,{refine:10}),
+    ];
+    Yo({...Pt(),inventory,cards:{},materials:{[Ut.phracon]:7,[Ut.emveretarcon]:2}});
+  },
+  batchSave() {
+    const {inventory,cards,materials} = Pt();
+    return {levels:Object.fromEntries(inventory.map(it=>[it.uid,it.refine])),
+      ore:materials[Ut.phracon]??0, next:materials[Ut.emveretarcon]??0, cards};
+  },
 };`;
 const server = spawn("python3", ["serve_local.py", "--no-browser", "--port", "0"], {cwd: repo});
 let browser;
@@ -311,6 +330,89 @@ try {
     assert.ok(await go.isDisabled());
     await smith.locator(".inv-skill-clear").click();
     assert.equal(await smith.locator("#smith-list .cand").count(),6);
+    await smith.locator("#smith-close").click();
+    await page.evaluate(()=>{ window.skillServices.seedBatch(); window.skillServices.smith(); });
+    const auto = smith.locator("#smith-auto"), target = smith.locator("#smith-target");
+    const confirm = page.locator("#npc-options button.primary");
+    const select = id => smith.locator('[data-uid="'+id+'"]').click();
+    const snapshot = () => page.evaluate(()=>window.skillServices.batchSave());
+    const initial = await snapshot();
+    await page.setViewportSize({width:390,height:844});
+    await smith.locator("#smith-mine").check();
+    assert.equal(await smith.locator('[data-uid="other-job"]').count(),0);
+    await smith.locator('[data-f="armor"]').click();
+    assert.equal(await smith.locator('#smith-parts [data-part=""] small').innerText(),"2");
+    assert.ok(await smith.locator('[data-part="head_mid"]').isDisabled());
+    await smith.locator('[data-part="armor"]').click();
+    assert.equal(await smith.locator("#smith-list .cand").count(),1);
+    await choose(smith,"狂擊");
+    assert.ok(await smith.locator('[data-part="shield"]').isDisabled());
+    await select("coat");
+    assert.equal(await target.inputValue(),"4");
+    await shot("smith-armor-phone");
+    await auto.click();
+    assert.match(await page.locator("#npc-text").innerText(),/\+0 → \+4/);
+    await page.locator("#npc-options button:first-of-type").click();
+    assert.deepEqual(await snapshot(),initial);
+    await smith.locator(".inv-skill-clear").click();
+    await smith.locator('[data-f="all"]').click();
+    assert.ok(await smith.locator("#smith-parts").isHidden());
+    await auto.click();
+    await confirm.evaluate(button=>{
+      button.click();
+      document.querySelector('#smith-list [data-uid="shield"]').click();
+    });
+    await page.waitForTimeout(400);
+    assert.deepEqual((await snapshot()).levels,{...initial.levels,coat:1});
+    await auto.click();
+    await confirm.evaluate(button=>{button.click();document.querySelector("#smith-auto").click()});
+    await page.waitForTimeout(400);
+    assert.equal((await snapshot()).levels.shield,1);
+    await auto.click();
+    await confirm.evaluate(button=>{button.click();document.querySelector("#smith-close").click()});
+    await page.evaluate(()=>window.skillServices.smith());
+    await page.waitForTimeout(400);
+    assert.equal((await snapshot()).levels.shield,2);
+    assert.ok(await smith.locator("#smith-mine").isChecked());
+    await select("worn");
+    await target.selectOption("10");
+    await auto.click();
+    assert.match(await page.locator("#npc-text .ref-warn").innerText(),/1[.]04%/);
+    await page.screenshot({path:fileURLToPath(new URL("smith-confirm-risk.png",results)),animations:"disabled"});
+    await page.locator("#npc-options button:first-of-type").click();
+    await select("coat");
+    assert.equal(await target.inputValue(),"4","a risky goal must not follow a new piece");
+    await auto.click();
+    await confirm.click();
+    assert.ok(await go.isDisabled());
+    assert.ok(await target.isDisabled());
+    await smith.locator('[data-uid="coat"] b').first().filter({hasText:/^\+4 /}).waitFor();
+    assert.equal(await target.inputValue(),"");
+    assert.ok(await auto.isDisabled());
+    assert.equal((await snapshot()).ore,1);
+    await select("worn");
+    await auto.click();
+    await confirm.click();
+    await smith.locator(".ref-result").filter({hasText:/礦石不足/}).waitFor();
+    assert.equal((await snapshot()).levels.worn,1);
+    assert.equal((await snapshot()).ore,0);
+    await select("max");
+    assert.ok(await auto.isDisabled() && await target.isDisabled());
+    await select("break");
+    assert.ok(await auto.isDisabled());
+    await target.selectOption("7");
+    await auto.click();
+    assert.match(await page.locator("#npc-text").innerText(),/寶石/);
+    await confirm.evaluate(button=>{
+      const saved = Math.random;
+      try {Math.random=()=>.999;button.click();} finally {Math.random=saved;}
+    });
+    assert.ok(await smith.locator(".ref-result.fail").isVisible());
+    const broken = await snapshot();
+    assert.equal(broken.levels.break,undefined);
+    assert.deepEqual(broken.cards,{});
+    assert.equal(broken.next,1);
+    assert.ok(await auto.isDisabled());
     assert.equal(errors.length,0);
     console.log("Inventory skill checks passed", {mine,largePages:total});
   } catch(e) {

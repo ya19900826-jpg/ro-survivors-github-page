@@ -113,6 +113,74 @@ body:has(:is(#shop, #smith, #charpanel):not(.hidden)) .sp-top {
   opacity: 1;
 }
 
+#cp-cos-shield-eye {
+  position: absolute;
+  top: 1px;
+  right: 2px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  color: var(--ro-blue-3);
+  background: transparent;
+  border: 0;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+#cp-cos-shield-eye svg {
+  width: 22px;
+  height: 22px;
+}
+
+#cp-cos-shield-eye[aria-checked="true"] .eye-slash {
+  display: none;
+}
+
+@media (hover: hover) {
+  #cp-cos-shield-eye:hover {
+    background: var(--ro-panel-2);
+  }
+}
+
+#cp-cos-shield-eye:focus-visible {
+  outline: 2px solid var(--ro-blue-2);
+  outline-offset: -3px;
+}
+
+@media (max-width: 700px), (pointer: coarse) {
+  #cp-cos-shield-eye {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+@media (max-width: 700px) {
+  #cp-tab-cos .cos-detail:has(#cp-cos-shield-eye) {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 46%) minmax(0, 1fr);
+    column-gap: 8px;
+    align-items: center;
+  }
+
+  #cp-tab-cos .cos-detail:has(#cp-cos-shield-eye) .box-title {
+    grid-column: 1 / -1;
+  }
+
+  #cp-tab-cos:has(#cp-cos-shield-eye) canvas {
+    max-width: 100%;
+    height: auto;
+    margin: 0 auto;
+  }
+
+  #cp-tab-cos:has(#cp-cos-shield-eye) [data-cos-use] {
+    min-height: 44px;
+    width: 100%;
+  }
+}
+
 #cp-inv-head .inv-chip,
 #cp-inv-detail [data-equip-slot] {
   min-height: 24px;

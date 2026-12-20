@@ -21,9 +21,10 @@ window.__towerTest={
  syncDyes:syncStandaloneTowerDyes,rewards:towerDyeRewards,
  hideOver(){ve('gameover');ve('npc-dialog');ve('towerkeeper');rf();},
  ready(){Es.ticker.stop();Gt.hide();},
- make({promoted=true,mvps=true}={}){
-  const job=promoted?'knight':'swordsman',c={...OI(job),id:'tower-browser',name:'塔測試角色',slot:0,job,look:{gender:'m',hair:1,hairColor:0,cloth:0},record:II(),createdAt:Date.now(),level:60,jobLevel:50,mvpsDefeated:mvps?Ps.map(p=>p.mvp.id):[]};
-  if(promoted)c.promotion=job;io(c);return st(c.id);
+ make({job='knight',promotion=job==='knight'?job:null,castle=false,mvps=Ps.length}={}){
+  const c={...OI(job),id:'tower-browser',name:'塔測試角色',slot:0,job,look:{gender:'m',hair:1,hairColor:0,cloth:0},record:II(),createdAt:Date.now(),level:60,jobLevel:50,
+    stagesCleared:castle?['prt_castle']:[],mvpsDefeated:Ps.slice(0,mvps).map(p=>p.mvp.id)};
+  if(promotion)c.promotion=promotion;io(c);return st(c.id);
  },
  show(){m9('tower-browser',(run,floors)=>{Ws();return Zi(st('tower-browser'),undefined,{...An},'endless',null,1,null,run??null,floors??null);});},
  async start(run=null,floors=null){await Zi(st('tower-browser'),undefined,{...An},'endless',null,1,null,run,floors);await W?.world3d.whenReady();},
@@ -65,12 +66,24 @@ try{
     await page.evaluate(async()=>{await window.__towerTest.world().world3d.whenReady();});
   };
   await page.goto(url,{waitUntil:"domcontentloaded"});await ready();
-  await page.evaluate(()=>{const t=window.__towerTest;t.make({promoted:false});t.show();});
-  assert.equal(await page.locator('#tk-new').count(),0);
-  await page.locator('#tk-close').click();
-  await page.evaluate(()=>{const t=window.__towerTest;t.make({mvps:false});t.show();});
-  assert.equal(await page.locator('#tk-new').count(),0);
-  await page.locator('#tk-close').click();
+  const openTower=options=>page.evaluate(options=>{
+    const t=window.__towerTest,hero=t.make(options);
+    t.show();
+    return t.Wc(hero);
+  },options);
+  for(const options of [
+    {job:'swordsman'},{job:'taekwon'},{job:'ninja'},{job:'gunslinger'},
+    {mvps:0},{job:'ninja',castle:true,mvps:0},
+  ]){
+    assert.equal(await openTower(options),0);
+    const hint=await page.locator('#tk-detail .info-panel').innerText();
+    assert.equal(hint.includes('MVP'),options.mvps===0);
+    assert.equal(await page.locator('#tk-new').count(),0);
+    await page.locator('#tk-nav [data-tab="floors"]').click();
+    assert.equal(await page.locator('#tk-floor').isDisabled(),true);
+    assert.equal(await page.locator('#tk-floor small').innerText(),hint);
+    await page.locator('#tk-close').click();
+  }
   await page.evaluate(()=>{const t=window.__towerTest;t.make();t.show();});
   await page.locator('#tk-new').waitFor({state:'visible'});
   assert.equal(await page.locator('#tk-new').isEnabled(),true);
@@ -83,8 +96,9 @@ try{
   await page.setViewportSize({width:1280,height:900});
 
   await page.locator('#tk-nav [data-tab="skills"]').click();
-  const skill=await page.evaluate(()=>[...document.querySelectorAll('[data-skill]')].find(b=>window.__towerTest.scene()&&b.dataset.skill)?.dataset.skill);
-  assert.ok(skill);await page.locator(`[data-skill="${skill}"]`).click();
+  const tile=page.locator('#tk-detail .tk-tile[data-skill]').first();
+  const skill=await tile.getAttribute('data-skill');
+  assert.ok(skill);await tile.click();
   await page.waitForFunction(()=>window.__towerTest.Xn(window.__towerTest.st('tower-browser')).skills.length===1);
   report.skill=skill;
   await page.locator('#tk-nav [data-tab="tower"]').click();await page.locator('#tk-new').click();
@@ -218,8 +232,36 @@ try{
   report.persisted=await page.evaluate(()=>{const t=window.__towerTest;t.syncDyes();return {info:t.store.info('tower-browser'),dyes:t.sC()};});
   assert.equal(report.persisted.info.progress.best,60);assert.equal(report.persisted.info.floors.next,1);
   assert.deepEqual(report.persisted.dyes,['Bronze Sentry','Blood Savage','Black Guard']);
+
+  for(const job of ['ninja','gunslinger','star_gladiator','soul_linker']){
+    const awakened=job==='ninja'||job==='gunslinger';
+    const options=awakened?{job}:{job:'taekwon',promotion:job};
+    assert.equal(await openTower({...options,castle:true,mvps:1}),10,job);
+    await page.locator('#tk-nav [data-tab="skills"]').click();
+    assert.equal(await page.locator('#tk-detail .tk-slot').count(),5,job);
+    if(awakened){
+      for(let i=0;i<5;i++)await page.locator('#tk-detail .tk-tile[data-skill]:not(.on)').first().click();
+      assert.equal(await page.locator('#tk-detail .tk-slot.on').count(),5,job);
+    }
+    await page.locator('#tk-nav [data-tab="floors"]').click();
+    assert.equal(await page.locator('#tk-floor').isEnabled(),true,job);
+    const floors=job==='gunslinger'||job==='soul_linker';
+    if(floors)await page.locator('#tk-floor').click();
+    else{
+      await page.locator('#tk-nav [data-tab="tower"]').click();
+      await page.locator('#tk-new').click();
+      if(await page.locator('#npc-dialog').isVisible())await page.locator('#npc-options button').first().click();
+    }
+    await worldReady();
+    assert.deepEqual(await page.evaluate(()=>{
+      const t=window.__towerTest,w=t.world();
+      return [t.character().job,!!w.look.awakened,w.maxSkills,!!w.endless.floors,w.endless.wave.n];
+    }),[job,awakened,5,floors,1]);
+    if(awakened)assert.equal(await page.evaluate(()=>window.__towerTest.world().slots.length),5,job);
+    await page.evaluate(()=>{const t=window.__towerTest;t.settle(false,true);t.close();t.hideOver();});
+  }
   report.pageErrors=errors;report.remoteTowerRequests=requests;
   await writeFile(new URL('standalone-tower-browser.json',results),JSON.stringify(report,null,2));
   assert.deepEqual(errors,[]);assert.deepEqual(requests,[]);
-  console.log('Passed: local tower entry, frozen-build replay, one-use resume, floor retries, 60 supported floors, 30/50/60 dyes, upgrades/reset and persistent saves.');
+  console.log('Passed: tower entry for promoted and awakened jobs, frozen-build replay, one-use resume, floor retries, 60 supported floors, 30/50/60 dyes, upgrades/reset and persistent saves.');
 }finally{await browser?.close();server.kill('SIGTERM');}

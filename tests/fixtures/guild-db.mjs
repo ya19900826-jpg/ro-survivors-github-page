@@ -33,6 +33,8 @@ export function guildDatabase(accounts,channels,reviewer,warAdmin) {
     pg("","-f","tests/guild-level-curve.sql"); // Seeds legacy guilds and applies the curve migration.
     pg("","-f","server/guild-research.sql");
     pg("","-f","server/guild-directory.sql");
+    pg("","-f","server/guild-request-names.sql");
+    pg("","-f","server/guild-application-chat.sql");
     pg("","-f","tests/guilds.sql");
     pg("","-f","tests/guild-directory.sql");
     pg("","-f","tests/guild-emblem-admin.sql");
@@ -40,6 +42,7 @@ export function guildDatabase(accounts,channels,reviewer,warAdmin) {
     pg("","-f","tests/guild-levels.sql");
     pg("","-f","tests/guild-research.sql");
     pg("","-f","tests/guild-members.sql");
+    pg("","-f","tests/guild-application-chat.sql");
     pg("","-f","tests/chat-history.sql");
     for(const a of accounts) {
       sessions.set(a,{sub:a.id,session_id:randomUUID()});
@@ -57,6 +60,7 @@ export function guildDatabase(accounts,channels,reviewer,warAdmin) {
     ro_whisper_history:"ro_whisper_history((j->>'p_lease')::uuid,(j->>'p_thread')::uuid)",
     ro_whisper_send:"ro_whisper_send((j->>'p_lease')::uuid,(j->>'p_request')::uuid,(j->>'p_sender')::uuid,(j->>'p_target')::uuid,j->'p_packet',j->>'p_body')",
     ro_guild_whisper:"ro_guild_whisper((j->>'p_lease')::uuid,(j->>'p_sender')::uuid,(j->>'p_target')::uuid,j->'p_packet')",
+    ro_guild_application_packet:"ro_guild_application_packet((j->>'p_lease')::uuid,(j->>'p_application')::uuid,(j->>'p_reviewer')::uuid,j->'p_packet')",
     ro_town_friend:"ro_town_friend((j->>'p_peer')::uuid,(j->>'p_contact')::uuid,false)",
     ro_town_contact:"ro_town_contact((j->>'p_peer')::uuid, coalesce((j->>'p_leave')::boolean,false))",
     ro_guild_action:"ro_guild_action(j->>'p_action',j->'p_data')",
@@ -73,8 +77,8 @@ export function guildDatabase(accounts,channels,reviewer,warAdmin) {
     assert.ok(Object.hasOwn(calls,name));
     const json = pg("set role authenticated;set request.jwt.claims=:'claims';select coalesce(to_jsonb("+calls[name]+"),'null') from (select :'args'::jsonb j) x;",
       "-v","claims="+JSON.stringify(sessions.get(account)),"-v","args="+JSON.stringify(args??{}));
-    if(name==="ro_guild_whisper" || name==="ro_whisper_send" || name==="ro_friend_packet") {
-      const rows=pg("delete from realtime.messages where event='friend' and payload->>'kind' in ('guild_whisper','packet') returning to_jsonb(messages);");
+    if(name==="ro_guild_whisper" || name==="ro_whisper_send" || name==="ro_friend_packet" || name==="ro_guild_application_packet") {
+      const rows=pg("delete from realtime.messages where event='friend' and payload->>'kind' in ('guild_whisper','packet','guild_application') returning to_jsonb(messages);");
       for(const line of rows.split("\n").filter(Boolean)) {
         const notice=JSON.parse(line);
         assert.equal(notice.private,true);

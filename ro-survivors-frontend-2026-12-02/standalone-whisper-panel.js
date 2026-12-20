@@ -33,9 +33,10 @@ function el(tag, text, cls) {
 
 // Each roster authorizes its own sends. Both show the same account-pair thread.
 // On servers without the migration, retain the original relationship-scoped IDs.
-const key=peer=>peer.whisper_id ?? peer.request_id ?? peer.member_id;
+const key=peer=>peer.application_id ? peer.application_id+":"+peer.reviewer_id
+  : peer.whisper_id ?? peer.request_id ?? peer.member_id;
 
-export function createWhispers({getLease,getClient,translate,place}) {
+export function createWhispers({getLease,getClient,translate,place,delegated=false,onUnread,onExit}) {
   const panels=[];
   const t=name=>translate(...labels[name]);
   const ready=()=>!!getLease();
@@ -50,6 +51,7 @@ export function createWhispers({getLease,getClient,translate,place}) {
   const clock = new Intl.DateTimeFormat(locale,{hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
   const day = new Intl.DateTimeFormat(locale,{month:"long",day:"numeric",weekday:"short"});
   const threads = new Map(), unseen = new Map();
+  let lastUnread = "";
   let talking, rosterScroll, composing = false;
 
   const status=whisper.querySelector('[role="status"]');
@@ -64,6 +66,14 @@ export function createWhispers({getLease,getClient,translate,place}) {
       }
       panel.badge();
     }
+    if (onUnread) {
+      const counts = panels.map(panel=>[panel.dialog.id,[...unseen].filter(([id])=>panel.contacts.has(id))]);
+      const next = JSON.stringify(counts);
+      if (next!==lastUnread) {
+        lastUnread=next;
+        onUnread(Object.fromEntries(counts));
+      }
+    }
     const other=[...unseen.keys()].some(id=>id!==talking && active?.contacts.has(id));
     back.toggleAttribute("data-unread",other);
     back.ariaLabel=other ? back.title+" · "+t("unread") : back.title;
@@ -73,7 +83,7 @@ export function createWhispers({getLease,getClient,translate,place}) {
     if (!threads.has(id)) threads.set(id,{lines:[],draft:"",sending:false,failed:false,read:0});
     return threads.get(id);
   }
-  function closeWhisper() {
+  function closeWhisper(exit = false) {
     if (!talking) return;
     const thread=threads.get(talking);
     if (thread) thread.read++;
@@ -92,6 +102,7 @@ export function createWhispers({getLease,getClient,translate,place}) {
     message();
     active=null;
     content.scrollTop = rosterScroll;
+    onExit?.(exit);
   }
   function clearWhispers() {
     closeWhisper();
@@ -213,9 +224,10 @@ export function createWhispers({getLease,getClient,translate,place}) {
     whisper.id=friend?"friend-chat":"guild-whisper";
     draft.id=friend?"friend-message":"guild-message";
     dialog.append(whisper);
-    back.title=friend?t("friends"):t("members");
+    back.title=friend?t("friends"):member.application_id ? "返回申請與邀請" : t("members");
     const close=whisper.querySelector("#guild-whisper-close");
     close.title=close.ariaLabel=t("close");
+    if (dialog.id==="town-whispers") back.title="返回南門名單";
     log.ariaLabel=t("log");
     draft.ariaLabel=t("prompt");
     send.textContent=t("send");
@@ -274,7 +286,10 @@ export function createWhispers({getLease,getClient,translate,place}) {
     trigger?.focus({preventScroll:true});
   }
   back.onclick=returnToMembers;
-  whisper.querySelector("#guild-whisper-close").onclick=()=>dialog.close();
+  whisper.querySelector("#guild-whisper-close").onclick=()=>{
+    if (onExit) closeWhisper(true);
+    else dialog.close();
+  };
   draft.addEventListener("compositionstart",()=>{composing=true;});
   draft.addEventListener("compositionend",()=>{composing=false;});
   draft.oninput=()=>{
@@ -328,25 +343,34 @@ export function createWhispers({getLease,getClient,translate,place}) {
     if (document.activeElement===dialog || document.activeElement===document.body) draft.focus({preventScroll:true});
   };
 
-  function register({dialog,content,send,badge,refresh}) {
-    const panel={dialog,content,send,badge,refresh,contacts:new Map(),title:dialog.getAttribute("aria-labelledby")};
+  function register({dialog,content,send,badge,refresh,notify}) {
+    const panel={dialog,content,send,badge,refresh,notify,contacts:new Map(),title:dialog.getAttribute("aria-labelledby")};
     panels.push(panel);
     dialog.addEventListener("cancel",event=>{
       if (active!==panel) return;
       event.preventDefault();
       returnToMembers();
     });
-    const close=()=>{ if (active===panel) closeWhisper(); };
+    const close=()=>{
+      if (delegated) getClient()?.closeWhisper(dialog);
+      else if (active===panel) closeWhisper(!dialog.open);
+    };
     dialog.addEventListener("close",()=>{ if (!dialog.open) close(); });
     return {
       close,
-      open(peer) { startWhisper(panel,key(peer)); },
+      open(peer) {
+        if (delegated) {
+          if (ready() && dialog.open) getClient()?.openWhisper(dialog,key(peer));
+          return;
+        }
+        startWhisper(panel,key(peer));
+      },
       id:key,
       has(peer) {
         const thread=threads.get(key(peer));
-        return !!(peer.has_whispers || thread?.lines.length || thread?.draft);
+        return !!(peer.has_whispers || unseen.has(key(peer)) || thread?.lines.length || thread?.draft);
       },
-      unread() { return [...unseen.keys()].some(id=>panel.contacts.has(id)); },
+      unread() { return !!panel.remoteUnread || [...unseen.keys()].some(id=>panel.contacts.has(id)); },
       update:indicators,
       sync(peers) {
         panel.contacts=new Map(peers.map(peer=>[key(peer),peer]));
@@ -360,6 +384,7 @@ export function createWhispers({getLease,getClient,translate,place}) {
         indicators();
       },
       receive(peer,text,messageId) {
+        if (delegated) return false;
         const line=addWhisper(peer,text,false,messageId);
         return line && unseen.has(key(peer));
       },
@@ -368,9 +393,28 @@ export function createWhispers({getLease,getClient,translate,place}) {
   window.addEventListener("online",()=>{
     if (talking && active?.contacts.has(talking)) void restoreWhispers(active.contacts.get(talking),threads.get(talking));
   });
-  return {register,clear(){
+  function setUnread(counts) {
+    if (!delegated || !ready()) return;
+    const previous = new Map(unseen);
+    unseen.clear();
+    for (const panel of panels) {
+      const entries=counts[panel.dialog.id] ?? [];
+      panel.remoteUnread=entries.length>0;
+      for (const [id,count] of entries) {
+        unseen.set(id,count);
+        if (count > (previous.get(id) ?? 0)) panel.notify?.(panel.contacts.get(id));
+      }
+      if (entries.some(([id])=>!panel.contacts.has(id))) void panel.refresh();
+    }
+    indicators();
+  }
+  return {register,setUnread,clear(){
     clearWhispers();
-    for (const panel of panels) panel.contacts.clear();
+    for (const panel of panels) {
+      if (delegated) getClient()?.closeWhisper(panel.dialog);
+      panel.remoteUnread=false;
+      panel.contacts.clear();
+    }
     indicators();
   }};
 }

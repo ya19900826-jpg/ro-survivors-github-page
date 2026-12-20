@@ -100,7 +100,7 @@ export function guildCommand(text) {
   return match ? match[1] ?? "" : null;
 }
 
-export function installGuilds({getClient, getPublicClient, getOwner, whispers, ready, openAccount, sendWhisper, game}) {
+export function installGuilds({getClient, getPublicClient, getOwner, whispers, ready, openAccount, sendWhisper, inspectApplicant, game}) {
   const dialog = document.getElementById("game-guild");
   const content = dialog.querySelector("#guild-content");
   const nav = dialog.querySelector("#guild-tabs");
@@ -156,7 +156,7 @@ export function installGuilds({getClient, getPublicClient, getOwner, whispers, r
   }
   const chat=whispers.register({
     dialog,content,refresh:()=>load(true),
-    send:(member,value,messageId)=>sendWhisper(guild().member_id,member,value,messageId),
+    send:(member,value,messageId)=>sendWhisper(guild()?.member_id,member,value,messageId),
     badge() {
       const attention=chat.unread() || !!data?.requests.some(r=>r.application===!!guild());
       for (const node of document.querySelectorAll("[data-open-guild]")) node.toggleAttribute("data-unread",attention);
@@ -167,8 +167,28 @@ export function installGuilds({getClient, getPublicClient, getOwner, whispers, r
   function findMember(id) {
     return guild()?.members.find(m => m.member_id===id);
   }
+  function applicationContact(peer) {
+    return data?.application_contacts?.find(c=>c.application_id===peer.application_id && c.reviewer_id===peer.reviewer_id);
+  }
+  const applicationInbox=[];
+  function deliverApplication(peer,text,messageId) {
+    const contact=applicationContact(peer);
+    if (contact?.presence?.id!==peer.id) return false;
+    chat.receive(contact,text,messageId);
+    return true;
+  }
   async function receiveWhisper(peer,text,messageId) {
     if (!peer || !ready()) return;
+    if (peer.application_id) {
+      // A first message can arrive before the contact is visible, including
+      // during a write. Wait for a snapshot started after the delivery.
+      if (!deliverApplication(peer,text,messageId)) {
+        applicationInbox.push({peer,text,messageId});
+        if (applicationInbox.length>100) applicationInbox.shift();
+        receive("application");
+      }
+      return;
+    }
     const started=version;
     if (guild()?.member_id!==peer.self || !findMember(peer.member)?.presence) await load();
     if (started!==version || !ready() || guild()?.member_id!==peer.self) return;
@@ -176,6 +196,7 @@ export function installGuilds({getClient, getPublicClient, getOwner, whispers, r
     if (member) chat.receive(member,text,messageId);
   }
   function reset({keepTownBadge = false} = {}) {
+    applicationInbox.length=0;
     chat.sync([]);
     const visible = keepTownBadge && town && getOwner() && badge();
     idleBadge = visible ? {owner:getOwner(), value:visible} : undefined;
@@ -211,6 +232,7 @@ export function installGuilds({getClient, getPublicClient, getOwner, whispers, r
     if (!getOwner() || !ready()) return;
     if (writing && !afterWrite) { pending = true; return; }
     const read = ++reading;
+    const waiting=applicationInbox.length;
     try {
       const next = await rpc("ro_guild_snapshot");
       if (reading !== read || !ready()) return;
@@ -225,7 +247,9 @@ export function installGuilds({getClient, getPublicClient, getOwner, whispers, r
         unread = false;
       }
       data = next;
-      chat.sync(guild()?.members.filter(member=>member.member_id!==guild().member_id) ?? []);
+      const members=guild()?.members.filter(member=>member.member_id!==guild().member_id) ?? [];
+      chat.sync(members.concat(data.application_contacts ?? []));
+      for (const {peer,text,messageId} of applicationInbox.splice(0,waiting)) deliverApplication(peer,text,messageId);
       // A confirmed snapshot, including no membership, supersedes the badge.
       idleBadge = undefined;
       if (town) {
@@ -235,7 +259,7 @@ export function installGuilds({getClient, getPublicClient, getOwner, whispers, r
       if (wasRecruitable !== canReceiveInvites() || couldInvite !== rights()?.invite ||
           JSON.stringify(oldBadge) !== JSON.stringify(badge())) town?.refresh();
       if (dialog.open && (force || switched || changed)) {
-        const editing = content.contains(document.activeElement) && !document.activeElement.closest(".guild-directory-header,.guild-directory");
+        const editing = content.contains(document.activeElement) && !document.activeElement.closest(".guild-directory-header,.guild-directory,.guild-application,.guild-application-reply");
         if (force || switched || (tab==="research" || !editing) && !content.querySelector("[data-dirty]")) {
           render();
         } else {
@@ -368,17 +392,85 @@ export function installGuilds({getClient, getPublicClient, getOwner, whispers, r
     box.append(choices,submit);
     return box;
   }
+  function appendPlayerName(node, player, self = false) {
+    node.append(el("bdi",player.display_name || player.handle));
+    if (self) node.append("（你）");
+    if (player.display_name) node.append(el("small","ID · "+player.handle,"fr-handle"));
+  }
+  function applicationWhisper(contact) {
+    const talk=button("密語",()=>chat.open(contact));
+    if (contact) talk.dataset.whisper=chat.id(contact);
+    talk.disabled=!contact || (!contact.presence && !chat.has(contact));
+    if (talk.disabled) talk.title=contact ? "對方已離線" : "伺服器尚未開放申請密語";
+    return talk;
+  }
+  async function viewApplicant(contact,trigger) {
+    const started=version;
+    trigger.disabled=true;
+    trigger.textContent="讀取中";
+    let gear;
+    try {
+      gear=await inspectApplicant(contact);
+    } catch { /* A changed application or lease can reject the request. */ }
+    if (started!==version || !dialog.open || !trigger.isConnected) return;
+    trigger.disabled=false;
+    trigger.textContent="查看";
+    if (writing || dialog.classList.contains("in-whisper")) return;
+    const live=applicationContact(contact)?.presence;
+    if (!gear || !ready() || live?.id!==contact.presence.id || gear.name!==live.name) {
+      message("無法取得裝備，請確認對方仍在線且申請尚未結束。",true);
+      void load(true);
+      return;
+    }
+    const scroll=content.scrollTop;
+    dialog.close();
+    game.inspect(gear.name,gear.look,gear.profile,()=>{
+      if (started!==version || !ready() || dialog.open || !guild()) return;
+      open();
+      tab="members";
+      render();
+      content.scrollTop=scroll;
+    });
+  }
   function requests() {
     if (!data.requests.length) return;
     content.append(el("h3", "申請與邀請"));
+    const guildSide = !!guild();
     for (const req of data.requests) {
-      const who = guild() ? req.handle : req.name;
-      const incoming = req.application === !!guild();
-      const line = row(emblem(req.emblem,req.pixels), el("strong",who), el("small",req.application ? "申請入會" : "入會邀請"));
-      if (incoming) line.append(button("接受", () => act("accept",{request:req.id},"已接受。"),true),
+      const incoming = req.application === guildSide;
+      const contacts=data.application_contacts?.filter(c=>c.application_id===req.id) ?? [];
+      const line = row();
+      if (guildSide) {
+        const name = el("strong");
+        appendPlayerName(name,req);
+        line.append(name);
+      } else {
+        line.append(emblem(req.emblem,req.pixels),el("strong",req.name));
+      }
+      line.append(el("small",req.application ? "申請入會" : "入會邀請"));
+      let actions=line;
+      if (guildSide && incoming) {
+        const [contact]=contacts;
+        const inspect=button("查看",()=>viewApplicant(contact,inspect));
+        inspect.disabled=!contact?.presence?.name;
+        inspect.title=!contact ? "伺服器尚未開放查看裝備" : !contact.presence ? "對方已離線"
+          : !contact.presence.name ? "對方尚未選擇角色" : "查看裝備";
+        line.classList.add("guild-application");
+        actions=el("div",null,"guild-application-actions");
+        actions.append(applicationWhisper(contact),inspect);
+        line.append(actions);
+      }
+      if (incoming) actions.append(button("接受", () => act("accept",{request:req.id},"已接受。"),true),
         button("拒絕", () => act("decline",{request:req.id},"已拒絕。")));
       else line.append(button("撤回", () => act("cancel",{request:req.id},"已撤回。")));
       content.append(line);
+      if (!guildSide) for (const contact of contacts) {
+        const name=el("strong");
+        appendPlayerName(name,contact);
+        const reply=row(name,applicationWhisper(contact));
+        reply.classList.add("guild-application-reply");
+        content.append(reply);
+      }
     }
   }
   function applyToGuild(value) {
@@ -655,9 +747,7 @@ export function installGuilds({getClient, getPublicClient, getOwner, whispers, r
       const self = target===g.member_id;
       const line = el("div",null,"guild-member fr-row"+(member.online?" on":""));
       const name = el("b");
-      name.append(el("bdi",member.display_name || member.handle));
-      if (self) name.append("（你）");
-      if (member.display_name) name.append(el("small","ID · "+member.handle,"fr-handle"));
+      appendPlayerName(name,member,self);
       line.append(el("i",null,"fr-dot"),name,el("span",title,"guild-rank"));
       content.append(line);
       if (self) continue;

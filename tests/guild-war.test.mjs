@@ -181,6 +181,16 @@ test("castle sprites carry the same visible layers for self and peers without im
   assert.equal(arena.join(user("seat"),visitor,{...kit,gear:{...kit.gear,weapon:0}},0).error,"build");
 });
 
+test("hiding a shield suppresses its issued or cosmetic sprite without losing shield skills",()=>{
+  const arena=createGuildWar({now:()=>1000});
+  for(const [id,hideShield,shield] of [["shown","true",2103],["hidden",true,2103],["issued",true,undefined]]){
+    const visitor={...hero,look:{...hero.look,hideShield,equip:{shield}}};
+    const joined=arena.join(user(id),visitor,build(),0);
+    assert.deepEqual(joined.profile.look.equip,hideShield===true?{weapon:1101}:{weapon:1101,shield});
+    assert.equal(joined.spawn[3],warStats("swordsman",build()).mhp);
+  }
+});
+
 test("riding and carts are display-only and restricted to their jobs",()=>{
   const arena=createGuildWar({now:()=>1000});
   for (const job of ["knight","crusader","merchant","blacksmith","alchemist","mage"]){

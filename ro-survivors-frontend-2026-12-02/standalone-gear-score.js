@@ -47,14 +47,14 @@ function extendedScore(ext, weights, skills) {
     killerMantisChance = 0, darkLordMeteorChance = 0, mayaCounter = 0,
     basicAttackSpeed = 0, killExpBonus = 0, extraDamageTaken = 0, nightmareCurseChance = 0,
     silenceResist = 0, nightmareSlowResist = 0,
-    xmasCookieHeal = 0, xmasChillChance = 0, xmasFrozenDamage = 0, xmasFarDamage = 0, xmasPumpkin = 0,
+    xmasCookieHeal = 0, xmasChillChance = 0, xmasFrozenDamage = 0, xmasRangedPhysicalDamage = 0, xmasPumpkin = 0,
     xmasIceGuard = 0, xmasGiftHeal = 0, xmasSnowball = 0, xmasLowHpGuard = 0, xmasStormGust = 0, xmasHowl = 0,
   } = ext;
   // All monsters grant this bonus. Keep its damage cost outside the limited-target discount.
   const killExpScore = killExpBonus * weights.expMult / (1 + extraDamageTaken);
   const limited = orcArcherChance * weights.expMult
     + (silenceResist + nightmareSlowResist) * weights.stunChance * CONTROL_SHARE
-    + (orcDamage + physicalMobDamage + xmasFrozenDamage + xmasFarDamage) * weights.damageMult
+    + (orcDamage + physicalMobDamage + xmasFrozenDamage + xmasRangedPhysicalDamage) * weights.damageMult
     + (neutralResist + demonResist + clockGuard + xmasLowHpGuard) * weights.damageReduction
     // The pumpkin repeats one critical hit on the enemies around the target.
     + (xmasPumpkin ? xmasPumpkin * (weights.areaMult ?? 0) * PUMPKIN.radius / (RANGE_UNIT + PUMPKIN.radius) : 0);

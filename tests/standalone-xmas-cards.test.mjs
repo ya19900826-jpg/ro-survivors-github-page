@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import {
   XMAS_CARDS, XMAS_BALL_CARDS, XMAS_BALL_CARD_RATES, XMAS_UNIQUE_CARDS, COOKIE_FEAST, MARIN_CHILL, GARM_BABY_BITE,
-  CRUISER_RANGE, PUMPKIN, ICE_TITAN_GUARD, ANTONIO_GIFT, GOBLIN_SNOWBALL, ORC_RAGE, STORM_GUST, GARM_HOWL,
+  CRUISER_RANGED_DAMAGE, PUMPKIN, ICE_TITAN_GUARD, ANTONIO_GIFT, GOBLIN_SNOWBALL, ORC_RAGE, STORM_GUST, GARM_HOWL,
   registerXmasCards, xmasCardDamage, xmasCardResistance, xmasCardOnHit, xmasCardOnCrit, xmasCardOnKill, xmasCardTick,
   xmasCardHurt, xmasIceTitanGuard, installXmasCardHooks, captureXmasCardState, restoreXmasCardState,
 } from "../ro-survivors-frontend-2026-12-02/standalone-xmas-cards.js";
@@ -71,6 +71,7 @@ test("14 cards: one per Snow Festival monster, original IDs except the two new f
     4318: "weapon", 4324: "accessory",
   });
   assert.deepEqual(cards[4293].bonuses, { speed: .05 });
+  assert.deepEqual(cards[4297].bonuses, { xmasRangedPhysicalDamage: .08, text: "遠程物理傷害 +8%。" });
   assert.deepEqual(cards[4415].bonuses, { maxHpPct: .08 });
   assert.deepEqual({ ...cards[4206].bonuses }, { flee: .02, zeny: .15 });
   assert.equal(cards[4323].bonuses.xmasFrozenDamage, .25);
@@ -96,22 +97,24 @@ test("boss cards come from the Christmas balls at the Lantern Festival's odds", 
   assert.match(main, /const localFestivalCardRates=Object\.assign\(\[\.01,\.02,\.02\],XMAS_BALL_CARD_RATES\);/);
 });
 
-test("Garm Baby and Cruiser multiply damage only when their condition holds", () => {
+test("Cruiser boosts ranged physical hits at any distance and multiplies with Garm Baby", () => {
   const game = fakeGame();
-  const near = enemy(100), far = enemy(CRUISER_RANGE.distance), frozen = enemy(50);
-  assert.equal(xmasCardDamage(game, near), 1);
+  const near = enemy(10), far = enemy(500), frozen = enemy(50);
+  const damage = (target, src) => xmasCardDamage(game, target, { src }, id => id === "atk_bow");
+  assert.equal(damage(near, "atk_bow"), 1);
   game.stats.ext.xmasFrozenDamage = GARM_BABY_BITE;
-  game.stats.ext.xmasFarDamage = CRUISER_RANGE.damage;
-  assert.equal(xmasCardDamage(game, near), 1);
-  assert.equal(xmasCardDamage(game, far), 1.12);
+  game.stats.ext.xmasRangedPhysicalDamage = CRUISER_RANGED_DAMAGE;
+  assert.equal(damage(near, "atk_bow"), 1.08);
+  assert.equal(damage(far, "atk_bow"), 1.08);
+  assert.equal(damage(far, "atk_sword"), 1);
+  assert.equal(damage(far), 1);
   frozen.freezeUntil = game.time + 1;
-  assert.equal(xmasCardDamage(game, frozen), 1.25);
+  assert.equal(damage(frozen, "atk_sword"), 1.25);
   frozen.freezeUntil = 0; frozen.chillUntil = game.time + 1;
-  assert.equal(xmasCardDamage(game, frozen), 1.25);
-  far.chillUntil = game.time + 1;
-  assert.ok(Math.abs(xmasCardDamage(game, far) - 1.25 * 1.12) < 1e-9);
+  assert.equal(damage(frozen), 1.25);
+  assert.equal(damage(frozen, "atk_bow"), 1.25 * 1.08);
   game.pvp = {};
-  assert.equal(xmasCardDamage(game, far), 1);
+  assert.equal(damage(frozen, "atk_bow"), 1);
 });
 
 test("Christmas Orc reduces damage below 40% HP, also with no attacker", () => {
@@ -272,11 +275,13 @@ test("cooldowns, the next meat and the cookie count survive a save", () => {
 
 test("hooks run through the game's hook lists and the bundle registers the cards", () => {
   const hooks = { damageMult: [], hit: [], kill: [], tick: [], hurt: [] };
-  installXmasCardHooks(hooks, {});
+  installXmasCardHooks(hooks, {}, id => id === "atk_gun");
   assert.deepEqual(Object.values(hooks).map(list => list.length), [1, 1, 1, 1, 1]);
   const game = fakeGame();
+  game.stats.ext.xmasRangedPhysicalDamage = CRUISER_RANGED_DAMAGE * 2;
+  assert.equal(hooks.damageMult[0](game, enemy(5), { src: "atk_gun" }), 1.16);
   assert.equal(hooks.hurt[0](game, 123), 123);
-  assert.match(main, /installXmasCardHooks\(ns, xmasCardFx\);/);
+  assert.match(main, /installXmasCardHooks\(ns, xmasCardFx, isRangedPhysicalSkill\);/);
   assert.match(data, /registerXmasCards\(\(id, monster, slot, bonuses\) => \{\s*de\(id, monster, slot, 4, bonuses\);\s*\}/);
   assert.match(data, /for \(const id of XMAS_UNIQUE_CARDS\) Df\[id\]\.uniquePerCharacter = true;/);
   for (const id of Object.values(XMAS_CARDS)) {
@@ -292,7 +297,7 @@ test("every Snow Festival effect has a finite, positive gear score", () => {
   const weights = Function(`return ${source}`)();
   const score = ext => scoreStatChanges({ ext: {} }, { ext }, weights, {}, true, {});
   for (const [key, value] of Object.entries({ xmasCookieHeal: .05, xmasChillChance: .05, xmasFrozenDamage: .25,
-    xmasFarDamage: .12, xmasPumpkin: 1, xmasIceGuard: .1, xmasGiftHeal: .05, xmasSnowball: .05, xmasLowHpGuard: .1,
+    xmasRangedPhysicalDamage: .08, xmasPumpkin: 1, xmasIceGuard: .1, xmasGiftHeal: .05, xmasSnowball: .05, xmasLowHpGuard: .1,
     xmasStormGust: .03, xmasHowl: 1 })) {
     const value_ = score({ [key]: value });
     assert.ok(Number.isFinite(value_) && value_ > 0, key);

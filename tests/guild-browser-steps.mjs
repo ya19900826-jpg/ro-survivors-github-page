@@ -107,6 +107,7 @@ export async function verifyGuilds({url,device,alice,bob,novice,newcomer,recruit
   };
   const [a,b]=await Promise.all([enter(alice),enter(bob)]);
   const guild=p=>p.locator("#game-guild");
+  const requestRow=(p,label)=>guild(p).locator(".guild-row").filter({has:p.getByText(label,{exact:true})});
   const invite=p=>p.locator('#player-menu [data-town-party="guild"]');
   const closeMenu=p=>p.locator('[data-town-party="close"]').click();
   const click=(p,label)=>guild(p).getByRole("button",{name:label,exact:true}).click();
@@ -418,14 +419,83 @@ export async function verifyGuilds({url,device,alice,bob,novice,newcomer,recruit
     await a.locator("#cloud-device").waitFor({state:"hidden"});
     await a.locator("#town-guild-chat").waitFor();
     console.log("Idle guild name and crest survived lease loss for both players while private guild chat closed.");
+    // Before friendship or membership, the reviewer can contact an applicant
+    // without exchanging public South Gate messages or granting party rights.
+    await b.locator("#town-guild").click();
+    await guild(b).getByRole("group",{name:"星光旅團"}).getByRole("button",{name:"申請入會"}).click();
+    await a.locator("#town-guild[data-unread]").click();
+    await click(a,"成員");
+    const review=requestRow(a,"申請入會");
+    await review.getByText(bob.display_name,{exact:true}).waitFor();
+    assert.deepEqual(await review.locator("button").allTextContents(),["密語","查看","接受","拒絕"]);
+    guildDB.setOffline(bob,true);
+    await click(a,"重新整理");
+    await review.locator("[data-whisper]:disabled").waitFor();
+    assert.ok(await review.getByRole("button",{name:"查看"}).isDisabled());
+    assert.ok(await review.getByRole("button",{name:"接受"}).isEnabled());
+    guildDB.setOffline(bob,false);
+    await click(a,"重新整理");
+    await review.locator("[data-whisper]:enabled").waitFor();
+    await screen(a,"application-desktop");
+    for (const width of [320,390]) {
+      await a.setViewportSize({width,height:740});
+      assert.ok(await review.evaluate(row=>{
+        const rects=[...row.querySelectorAll("button")].map(n=>n.getBoundingClientRect());
+        return row.scrollWidth<=row.clientWidth+1 && rects.every(r=>r.top===rects[0].top && r.height>=44)
+          && rects[0].top>row.querySelector("strong").getBoundingClientRect().bottom;
+      }));
+    }
+    await screen(a,"application-mobile");
+    for (let i=0;i<2;i++) {
+      await review.getByRole("button",{name:"查看",exact:true}).click();
+      await a.locator("#inspect:not(.hidden) #ins-title").getByText(/SameHero/).waitFor();
+      await a.locator("#ins-head .gs-total").waitFor();
+      if (i===0 && process.env.GUILD_SCREENSHOTS) await a.screenshot({animations:"disabled",path:process.env.GUILD_SCREENSHOTS+"/application-gear.png"});
+      await a.locator("#ins-close").click();
+      await review.waitFor();
+    }
+    assert.equal(await guild(b).locator("[data-whisper]").count(),0);
+    await click(b,"關閉");
+    await review.getByRole("button",{name:"密語"}).click();
+    const applicationText="申請確認，明晚能參加嗎？", response="可以，謝謝！";
+    const sendApplication=async(p,text)=>{
+      await guild(p).locator("#guild-message").fill(text);
+      await click(p,"傳送");
+      await guild(p).locator(".mine").filter({hasText:text}).getByText("已送達").waitFor();
+    };
+    await sendApplication(a,applicationText);
+    await b.locator("#town-guild[data-unread]").click();
+    const respond=guild(b).locator(".guild-application-reply");
+    await respond.getByText(alice.handle,{exact:true}).waitFor();
+    await screen(b,"application-reply");
+    await respond.locator('[data-whisper][data-unread="1"]').click();
+    await guild(b).getByRole("log").getByText(applicationText,{exact:true}).waitFor();
+    await sendApplication(b,response);
+    await guild(a).getByRole("log").getByText(response,{exact:true}).waitFor();
+    await screen(a,"application-whisper");
+    for (const text of [applicationText,response]) assert.ok(!JSON.stringify(town.packets).includes(text));
+    await click(b,"返回申請與邀請");
+    await click(b,"撤回");
+    await guild(a).locator("#guild-message").waitFor({state:"hidden"});
+    await review.waitFor({state:"detached"});
+    await respond.waitFor({state:"detached"});
+    await click(a,"關閉");
+    await click(b,"關閉");
+    await a.setViewportSize(viewport);
+    console.log("Applicant gear, two-way private messages, phone layout and withdrawal passed.");
     await a.locator(".town-player-name").click();
     assert.equal(await invite(a).textContent(),"邀請入會");
     if(process.env.GUILD_SCREENSHOTS) await a.locator("#player-menu").screenshot({animations:"disabled",path:process.env.GUILD_SCREENSHOTS+"/player-menu.png"});
     await invite(a).click();
     await click(a,"送出邀請");
+    const invitation=requestRow(a,"入會邀請");
+    await invitation.getByText(bob.display_name,{exact:true}).waitFor();
+    assert.equal(await invitation.locator(".guild-crest").count(),0);
+    assert.deepEqual(await invitation.locator("button").allTextContents(),["撤回"]);
     await b.locator("#town-guild[data-unread]").waitFor();
     await b.locator("#town-guild").click();
-    await guild(b).locator(".guild-row .guild-custom").waitFor();
+    await requestRow(b,"入會邀請").locator(".guild-custom").waitFor();
+    assert.equal(await requestRow(b,"入會邀請").locator("strong").textContent(),"星光旅團");
     const directory=guild(b).getByRole("region",{name:"公會列表"});
     const listing=directory.getByRole("group",{name:"星光旅團"});
     await listing.locator(".guild-custom").waitFor();
@@ -637,6 +707,12 @@ export async function verifyGuilds({url,device,alice,bob,novice,newcomer,recruit
     await person.getByText("指派").click();
     await invite(b).waitFor();
     await closeMenu(b);
+    await guild(a).getByPlaceholder("玩家 ID",{exact:true}).fill(recruit.handle);
+    await click(a,"邀請入會");
+    await invitation.getByText(recruit.handle,{exact:true}).waitFor();
+    assert.equal(await invitation.locator("strong").textContent(),recruit.handle);
+    await click(a,"撤回");
+    await invitation.waitFor({state:"detached"});
     await c.context().close();
     await b.locator("#town-guild").click();
     await guild(b).getByText(/我的職位.*新人教官/).waitFor();
@@ -738,7 +814,14 @@ export async function verifyGuilds({url,device,alice,bob,novice,newcomer,recruit
     await directory.getByText(/尚未開放公會列表/).waitFor();
     await guild(b).getByPlaceholder("完整公會名稱").fill("星光旅團");
     await click(b,"申請加入");
-    await guild(a).getByRole("button",{name:"接受"}).waitFor();
+    const application=requestRow(a,"申請入會");
+    await application.getByText(bob.display_name,{exact:true}).waitFor();
+    await application.getByText("ID · "+bob.handle,{exact:true}).waitFor();
+    assert.equal(await application.locator(".guild-crest").count(),0);
+    assert.equal(await respond.count(),0,"a new application has no previous reviewer contacts");
+    await requestRow(b,"申請入會").locator(".guild-crest").waitFor();
+    assert.equal(await requestRow(b,"申請入會").locator("strong").textContent(),"星光旅團");
+    await screen(a,"guild-application");
     await click(b,"撤回");
     await guild(a).getByRole("button",{name:"接受"}).waitFor({state:"detached"});
     const longName="普隆德拉南門冒險者與初心者互助會";

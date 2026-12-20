@@ -60,7 +60,7 @@ const routes = {
   ro_guild_snapshot: ["guild-read", 120], ro_guild_directory: ["guild-directory", 60],
   ro_guild_action: ["guild-write", 60],
   ro_whisper_history: ["whisper-read", 60], ro_whisper_send: ["whisper-send", 100],
-  ro_guild_whisper: ["guild-whisper", 100],
+  ro_guild_whisper: ["guild-whisper", 100], ro_guild_application_packet: ["guild-application", 100],
 };
 
 function reject(status, code, wait = 0) {

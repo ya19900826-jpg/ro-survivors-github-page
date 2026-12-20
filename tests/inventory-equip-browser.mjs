@@ -22,6 +22,10 @@ export async function verifyInventoryEquip(page) {
     t.LG(hero.id, { onBack() {} });
   });
   const inventory = page.locator('#charpanel [data-tab="inv"]');
+  const openShields = async () => {
+    await page.locator('#charpanel [data-tab="cos"]').click();
+    await page.locator('#cp-cos-filters [data-s="shield"]').click();
+  };
   const filter = id => page.locator(`#cp-inv-filters [data-f="${id}"]`);
   const cell = uid => page.locator(`#cp-inventory [data-uid="${uid}"]`);
   const targets = () => page.locator("#cp-inv-detail [data-equip-slot]").evaluateAll(
@@ -66,10 +70,18 @@ export async function verifyInventoryEquip(page) {
   assert.deepEqual(await targets(), ["shield"]);
   await equip("shield");
   assert.equal((await state()).shield, "shield");
+  await openShields();
+  await page.locator("#cp-cos-shield-eye").click();
+  await inventory.click();
   await cell("sword").click();
   await equip("shield");
   assert.deepEqual((await state()).shieldCards, [4322], "a shield card stays on its shield");
   assert.equal((await state()).shield, "sword");
+  assert.deepEqual(await page.evaluate(() => {
+    const t = window.__roTest;
+    const gear = t.Qs(t.st("inventory-assassin"));
+    return [gear.offhand, gear.hideShield];
+  }), [1105, true], "hiding shields keeps the off-hand sword visible");
 
   await filter("weapon").click();
   await cell("off").click();
@@ -95,6 +107,12 @@ export async function verifyInventoryEquip(page) {
   await inventory.click();
   await filter("shield").click();
   assert.equal(await cell("sword").count(), 0);
+  await cell("shield").click();
+  await equip("shield");
+  await openShields();
+  assert.equal(await page.locator("#cp-cos-shield-eye").getAttribute("aria-checked"), "true",
+    "another character shows the same shield by default");
+  await inventory.click();
   await filter("weapon").click();
   await cell("sword").click();
   assert.deepEqual(await targets(), ["weapon"]);

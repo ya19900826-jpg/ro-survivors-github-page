@@ -70,6 +70,8 @@ async function verifySmith(page){
   // Check node identity instead of wall time, which varies by test machine.
   const untouched=await page.locator('#smith-list [data-uid="first"]').elementHandle();
   await page.locator('#smith-list [data-uid="second"] .cand-info b').click();
+  assert.equal(await page.locator('#smith-target').inputValue(),'4');
+  assert.ok(await page.locator('#smith-auto').isEnabled());
   assert.ok(await untouched.evaluate(node=>node.isConnected),'selecting a piece keeps the list');
   await go.click();
   assert.ok(await untouched.evaluate(node=>node.isConnected),'refining keeps unrelated rows');
@@ -81,6 +83,7 @@ async function verifySmith(page){
   await go.click(); // The selected weapon is still in the detail panel.
   assert.deepEqual(await save(),[2,true,0,1]);
   assert.ok(await go.isDisabled());
+  assert.ok(await page.locator('#smith-auto').isDisabled());
   await page.locator('#smith-list [data-uid="risky"]').click();
   await go.click();
   assert.deepEqual(await save(),[2,true,0,1],'confirmation must precede spending ore');
@@ -211,7 +214,7 @@ try{
   }
   await page.evaluate(()=>window.__servicesTest.arrive(0,0));await page.waitForTimeout(300);
   report.npcs=await page.evaluate(()=>window.__servicesTest.npcs());
-  assert.deepEqual(report.npcs.map(npc=>npc.id).sort(),['armory','captain','chronicle','event','festival','jeweler','librarian','petkeeper','presets','smith','stylist','vendor']);
+  assert.deepEqual(report.npcs.map(npc=>npc.id).sort(),['armory','captain','chronicle','event','festival','jeweler','librarian','petkeeper','presets','smith','stylist','vendor','xmas']);
   // East and west arcs mirror each other across the gate path.
   const at=Object.fromEntries(report.npcs.map(npc=>[npc.id,npc])),axis=(at.chronicle.x+at.captain.x)/2;
   for(const [west,east]of [['chronicle','captain'],['petkeeper','smith'],['stylist','jeweler'],['presets','vendor'],['librarian','armory']]){

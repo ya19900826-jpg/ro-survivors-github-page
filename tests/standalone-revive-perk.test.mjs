@@ -168,7 +168,7 @@ test("no offer on wins, abandons, co-op, online accounts, the dev hero, the deat
 });
 
 test("the game asks for the offer before settling a death, and revives at full HP", () => {
-  assert.match(main, /function Pc\(a,e=!1\)\{var g;if\(!W\|\|!Ht\)return;if\(W\.endless\)return Js\?void 0:dW\(a,e\);if\(standaloneReviveOffer\(a,e\)\)return;/);
+  assert.match(main, /function Pc\(a,e=!1\)\{var g;if\(W\?\.isSkillTest\)return W\.exitPractice\(\);if\(!W\|\|!Ht\)return;if\(W\.endless\)return Js\?void 0:dW\(a,e\);if\(standaloneReviveOffer\(a,e\)\)return;/);
   const body = slice("perkRevive(){", "revivePlayer(e){");
   const announced = [], knocked = [];
   const game = {

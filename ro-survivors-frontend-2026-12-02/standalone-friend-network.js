@@ -4,6 +4,7 @@ import {createWhisperIdentity, createWhisperTransport} from "./standalone-town-w
 import {cleanText, validPeerId, validWhisperKey, validateLook} from "./standalone-town-protocol.js";
 import {whisperScope} from "./standalone-whisper-history.js";
 import {createTownInspect} from "./standalone-town-inspect.js";
+import {createApplicationInbox} from "./standalone-guild-application-network.js";
 import {TOWN_INVITE_LIFETIME} from "./standalone-town-party-protocol.js";
 import {PARTY_LIMIT} from "./standalone-party-protocol.js";
 import {pvpRoomLimit} from "./standalone-pvp-protocol.js";
@@ -14,6 +15,7 @@ export async function createFriendNetwork({game, lease, request, onMessage, onGu
   let stopped = false, last, publishing, retryAt = 0;
   const active = () => !stopped && navigator.onLine && Boolean(lease());
   const online = () => active() && last?.token === lease();
+  const applications=createApplicationInbox({identity,online,lease,request,game,onGuildWhisper});
   const transport = createWhisperTransport({
     id: identity.id, identity, room: "ro-friends", online,
     getPeer: id => peers.get(id),
@@ -119,6 +121,7 @@ export async function createFriendNetwork({game, lease, request, onMessage, onGu
     if (!active() || packet?.to !== identity.id) return;
     await sync();
     if (!online()) return;
+    if (event.kind === "guild_application") return applications.receive(event);
     if (event.kind === "guild_whisper") {
       if (!["message","ack"].includes(packet.kind) ||
           !rememberGuild(event.target,event.sender,packet.from,event.key)) return;
@@ -146,8 +149,13 @@ export async function createFriendNetwork({game, lease, request, onMessage, onGu
     sync, receive,
     async whisperGuild(self,member,text,messageId) {
       await sync();
+      if (member.application_id) return applications.send(self,member,text,messageId);
       const peer=rememberGuild(self,member.member_id,member.presence?.id,member.presence?.key);
       return !!peer && sendMessage(guildTransport,peer,member,text,messageId,self);
+    },
+    async inspectApplicant(contact) {
+      await sync();
+      return online() && applications.inspect(contact);
     },
     async act(contact, kind, value, messageId) {
       await sync();
@@ -166,6 +174,7 @@ export async function createFriendNetwork({game, lease, request, onMessage, onGu
       window.removeEventListener("pageshow",sync);
       window.removeEventListener("online",sync);
       inspector.destroy();
+      applications.close();
       transport.close();
       guildTransport.close();
       guildPeers.clear();

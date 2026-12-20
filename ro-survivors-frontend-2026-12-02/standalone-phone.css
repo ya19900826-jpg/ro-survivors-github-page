@@ -768,7 +768,7 @@ html.phone-ui #hud #timer-box {
   color:#203d7f; width:44px; height:44px; border:1px solid #526b9d; box-shadow:var(--ph-shadow);
 }
 .phone-ui #hud #boss-bar { top:calc(var(--ph-top) + 142px); width:min(90vw,430px); }
-.phone-ui #hud :is(#runitems,#skillbar) { width:var(--ph-dock); gap:4px; justify-content:space-evenly; }
+.phone-ui #hud :is(#runitems,#skillbar) { width:var(--ph-dock); gap:4px; justify-content:space-evenly; touch-action:none; }
 .phone-ui #hud #skillbar {
   bottom:var(--ph-bottom); height:calc(var(--ph-skill) + 12px); padding:5px; background:var(--ph-dark);
   border:1px solid #e1eaff; border-radius:14px; box-shadow:inset 0 1px 2px #a7bfe177,0 2px 6px #1a2e4a77;
@@ -779,7 +779,7 @@ html.phone-ui #hud #timer-box {
 }
 .phone-ui #hud #skillbar .skill-slot.empty { background:#263c60; border:1px dashed #94accc; }
 .phone-ui #hud #skillbar .skill-slot img { width:70%; height:auto; }
-.phone-ui #hud #skillbar .skill-slot[data-skill] { pointer-events:auto; touch-action:manipulation; }
+.phone-ui #hud #skillbar .skill-slot[data-skill] { pointer-events:auto; }
 .phone-ui #hud #skillbar .lvl { right:0; bottom:0; font-size:11px; }
 .phone-ui #hud #runitems {
   bottom:var(--ph-items-y); height:calc(var(--ph-item) + 8px); padding:4px 0;
@@ -824,7 +824,7 @@ html.phone-ui #hud #timer-box {
 .phone-ui #battle-controls .battle-auto-chevron { transform:rotate(180deg); }
 .phone-ui #battle-controls [aria-expanded=true] .battle-auto-chevron { transform:none; }
 .phone-ui #battle-controls :is(.battle-controls-title,[data-battle-control=speed]) {
-  height:46px; min-height:46px; padding:0; font-size:12px; border:none; border-radius:0;
+  height:46px; min-height:46px; padding:0; font-size:12px; border:none; border-radius:0; touch-action:none;
 }
 .phone-ui #battle-controls [data-battle-control=speed]::before {
   content:""; position:absolute; top:0; left:5px; right:5px; height:1px; background:#b8c7e3;

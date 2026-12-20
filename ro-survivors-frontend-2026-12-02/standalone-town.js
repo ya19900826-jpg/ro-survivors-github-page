@@ -163,7 +163,7 @@ function createUI(lobby, area, onExit, onCharacter, onRetry, chatUI) {
 }
 
 export async function mountSouthGateTown({ lobby, area, three, camera, tileSize, name, look, jobs, equipment, encodeFacing, applyPeerPose, createChat, formatEmote, onCharacter, onExit, configLoader, party, captain, services = null, quick = null, inspect = null }) {
-  const whisperIdentity = await createWhisperIdentity();
+  const whisperIdentity = await (townFriendService?.officialTown?.() ?? createWhisperIdentity());
   const id = whisperIdentity.id, remote = new Map();
   const restoreCamera = installTownCameraGuard(lobby, area, camera, tileSize);
   let disposed = false, network = null, bootGeneration = 0, rooms = null;
@@ -182,7 +182,7 @@ export async function mountSouthGateTown({ lobby, area, three, camera, tileSize,
   lobby.nameLabel.classList.remove("guest");
   document.body.classList.add("in-south-gate-town");
   const chatUI = createNativeTownChat({ lobby, createChat, getNetwork: () => network, name, formatEmote,
-    guild: guildService, getParty: () => partyUI,
+    guild: guildService, getParty: () => partyUI, official:whisperIdentity.whisper ? whisperIdentity : null,
     roomCommand: text => guildService?.command(text) || rooms?.command(text) || false });
   lobby.chat = chatUI.chat;
   const ui = createUI(lobby, area, onExit, () => { partyUI?.editingCharacter(); onCharacter(); }, () => void boot(), chatUI);
@@ -401,6 +401,7 @@ export async function mountSouthGateTown({ lobby, area, three, camera, tileSize,
       warNotices?.destroy();
       worldBossTicker?.destroy();
       rooms.dispose();
+      whisperIdentity.close?.();
       lobby.setAvatar = nativeSetAvatar;
       restoreCamera();
       window.removeEventListener("blur", stop); document.removeEventListener("visibilitychange", visibility);

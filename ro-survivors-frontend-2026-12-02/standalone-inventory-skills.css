@@ -198,3 +198,37 @@
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   overflow-wrap: anywhere;
 }
+#smith-parts[hidden], #smith-batch[hidden] { display: none; }
+#smith-parts {
+  padding-block: 6px;
+  border-block: 1px solid var(--ro-line);
+}
+#smith-parts .inv-chip { padding-inline: 6px; }
+#smith-batch {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ro-blue-2);
+  font-weight: 800;
+}
+#smith-target {
+  font: inherit;
+  color: var(--ro-text);
+  padding: 6px;
+  min-height: 36px;
+  border: 1px solid var(--ro-slot-border);
+  border-radius: 8px;
+  background: white;
+}
+#smith-target.risk { color: #a42e26; border-color: #c6695e; }
+#smith-auto.running {
+  color: #992b22;
+  background: #fff2f1;
+  border-color: #c6695e;
+}
+@media (max-width: 660px) {
+  #smith .smith-actions { gap: 6px; padding: 8px 10px 10px; }
+  #smith .smith-actions .ro-btn { margin: 0; min-height: 36px; padding-inline: 9px; }
+  #smith-batch { order: -1; flex: 1 0 100%; }
+  #smith-target { flex: 1; min-width: 0; }
+}

@@ -13,6 +13,7 @@ function extract(start,end){
 }
 const native=vm.createContext({
   H:{play(){},music(){}},ns:{kill:[]},
+  checkpointImportantRun(game){game.checkpoint=Array.from(game.runBalls);},
   sR:{dancing_dragon:0,rice_cake_boy:0,spring_rabbit:0,bacsojin:1,dark_snake_lord:2},
 });
 vm.runInContext(`class FestivalWorld {
@@ -43,6 +44,14 @@ function fixture(){
 }
 const balls=game=>Array.from(game.runBalls);
 
+test("a solo festival checkpoint includes the awarded ball",()=>{
+  const f=fixture();
+  f.game.standaloneParty=null;
+  f.game.coop=null;
+  f.game.seasonBall(f.enemy());
+  assert.deepEqual(f.game.checkpoint,[1]);
+});
+
 test("White Lady awards a ball to the host, the local finisher and a remote party member",()=>{
   const people=Array.from({length:3},()=>fixture());
   const host=people[0],finisher=people[1],remote=people[2];
@@ -50,6 +59,7 @@ test("White Lady awards a ball to the host, the local finisher and a remote part
   finisher.game.killEnemy(finisher.enemy());
   remote.game.netKill(remote.enemy());
   assert.deepEqual(people.map(({game})=>balls(game)),[[1],[1],[1]]);
+  assert.ok(people.every(({game})=>!game.checkpoint),"party rewards are saved at settlement");
 });
 
 test("host death echoes and repeated packets cannot duplicate a festival ball",()=>{

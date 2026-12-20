@@ -167,7 +167,7 @@ try {
   close(stats[4196].ext.xmasChillChance, .1, "marin");
   close(stats[4323].ext.xmasFrozenDamage, .5, "garm baby");
   close(stats[4293].speed, .1, "cookie speed");
-  close(stats[4297].ext.xmasFarDamage, .24, "cruiser");
+  close(stats[4297].ext.xmasRangedPhysicalDamage, .16, "cruiser");
   close(stats[4206].flee, .04, "myst flee"); close(stats[4206].zeny, .3, "myst zeny");
   close(stats[4109].crit, .06, "jakk crit"); close(stats[4109].ext.xmasPumpkin, 2, "jakk pumpkin");
   assert.equal(stats[4417].vit, 4); close(stats[4417].ext.xmasIceGuard, .2, "ice titan");
@@ -184,7 +184,7 @@ try {
   assert.ok(stats[4324].hp > 1.03 && stats[4324].hp < 1.06, `garm hp ${stats[4324].hp}`);
 
   // Each effect through the real combat code.
-  const combat = await page.evaluate(() => {
+  const combat = await page.evaluate(cruiserBonus => {
     const t = window.xmasCardTest, g = t.world(), p = g.player;
     const run = () => { for (const job of g.scheduled.splice(0)) job.fn(); };
     const spawn = (id, x, y = 0) => {
@@ -206,6 +206,15 @@ try {
     const hit = (enemy, extra = {}) => { const hp = enemy.hp; g.damageEnemy(enemy, 100, { src: "atk_sword", final: true, bossTaken: true, ...extra }); return hp - enemy.hp; };
     out.frozen = hit(b) / hit(a);
     delete ext.xmasFrozenDamage;
+    // Cruiser uses the attack's power type, including hybrid and Taekwon overrides.
+    const far = spawn("cookie", 400);
+    ext.xmasRangedPhysicalDamage = cruiserBonus / 2;
+    const sources = ["atk_bow", "atk_gun", "atk_shuriken", "double_strafe", "arrow_shower",
+      "atk_sword", "atk_rod", "arcane_shot", "tornado_kick", "venom_knife"];
+    out.cruiser = Object.fromEntries(sources.map(src => [src, [hit(a, { src }), hit(far, { src })]]));
+    ext.xmasRangedPhysicalDamage = cruiserBonus;
+    out.cruiserStacked = hit(a, { src: "atk_bow" });
+    delete ext.xmasRangedPhysicalDamage;
     // Storm Gust: damage and freeze after the hit, bosses are not frozen.
     clear();
     const target = spawn("cookie", 60), mob = spawn("marin", 120), boss = spawn("ice_titan", 60, 60);
@@ -271,8 +280,13 @@ try {
     out.saved = JSON.parse(JSON.stringify(g.snapshot())).xmasCardState;
     delete ext.xmasCookieHeal;
     return out;
-  });
+  }, stats[4297].ext.xmasRangedPhysicalDamage);
   close(combat.frozen, 1.25, "frozen damage");
+  assert.deepEqual(combat.cruiser, {
+    atk_bow: [108, 108], atk_gun: [108, 108], atk_shuriken: [108, 108], double_strafe: [108, 108], arrow_shower: [108, 108],
+    atk_sword: [100, 100], atk_rod: [100, 100], arcane_shot: [100, 100], tornado_kick: [100, 100], venom_knife: [100, 100],
+  });
+  assert.equal(combat.cruiserStacked, 116);
   assert.deepEqual(combat.storm.damaged, [true, true, true]);
   assert.deepEqual(combat.storm.frozen, [true, true, false]);
   close(combat.storm.cooldown, 8, "storm cooldown");

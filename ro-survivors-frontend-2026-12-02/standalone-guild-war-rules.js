@@ -99,7 +99,9 @@ export function warAppearance(job, look, {weapon:weaponIndex,offhand}) {
   if(offhand!==undefined){
     equip.weapon=issued.id;
     equip.offhand=WAR_WEAPONS[offhand].id;
-  }else if(!issued.twoHanded)equip.shield=WAR_VISUALS.shield.includes(source.shield) ? source.shield : 2101;
+  }else if(!issued.twoHanded && look.hideShield!==true){
+    equip.shield=WAR_VISUALS.shield.includes(source.shield) ? source.shield : 2101;
+  }
   for(const slot of ["headTop","headMid","headLow"]) {
     if(WAR_VISUALS.headgear.includes(source[slot]))equip[slot]=source[slot];
   }
