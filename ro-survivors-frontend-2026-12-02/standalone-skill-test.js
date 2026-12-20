@@ -1,6 +1,6 @@
 // Practice has no entry in the expedition catalog, no save key and no resume path.
 export const SKILL_TEST = "skill_test";
-const duration = 300, interval = 30, picks = 15, totalHp = 500000;
+const duration = 300, interval = 30, picks = 15, totalHp = 50000000;    //修改了 500000 變成 50000000 高 DPS 角色才不會太快打完
 const slots = {potion:"藥水", elixir:"萬能藥", blessing:"祝福", dish:"料理", deity:"神器"};
 const aspects = {dmg:"傷害", cd:"冷卻縮減", count:"數量", targets:"目標數量", area:"範圍",
   reach:"射程", pierce:"穿透", speed:"速度", duration:"持續時間"};
