@@ -384,3 +384,4 @@
 }
 #official-whispers::backdrop { background:rgb(12 20 44 / 54%); }
 #official-whispers iframe { display:block; border:0; width:100%; height:100%; }
+#official-whispers[data-login] { height:min(740px,calc(var(--view-height,100dvh) - 24px)); }

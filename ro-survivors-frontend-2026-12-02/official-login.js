@@ -10,9 +10,28 @@ function forget(approval) {
   try { if (approval && lastApproval() === approval) localStorage.removeItem(approvalKey); } catch {}
 }
 
-// The fork receives one game-only port, scoped to this tab. The two official
-// documents negotiate their own private channel without passing it through us.
-function authorize(approval) {
+// Both login and whispers must stay usable above a phone's software keyboard.
+function showFrame(dialog) {
+  const view = window.visualViewport;
+  function fit() {
+    if (!view || !dialog.open) return;
+    dialog.style.setProperty("--view-height",view.height+"px");
+    dialog.style.setProperty("--view-top",view.offsetTop+"px");
+  }
+  dialog.showModal();
+  fit();
+  view?.addEventListener("resize",fit);
+  view?.addEventListener("scroll",fit);
+  return () => {
+    view?.removeEventListener("resize",fit);
+    view?.removeEventListener("scroll",fit);
+    dialog.close();
+  };
+}
+
+// The fork receives one game-only port, scoped to this tab. The password
+// popup and the Home Screen code form both keep credentials on the official site.
+function authorize(approval, byCode = false) {
   const state = crypto.randomUUID();
   // Moving an iframe between dialogs reloads it and destroys its credentials.
   // Use a single modal for the lifetime of the official document.
@@ -26,7 +45,7 @@ function authorize(approval) {
   dialog.append(frame);
   document.body.append(dialog);
   let popup;
-  if (!approval) {
+  if (!approval && !byCode) {
     let index = 0;
     while (index < window.length && window[index] !== frame.contentWindow) index++;
     try {
@@ -39,11 +58,11 @@ function authorize(approval) {
   return new Promise((resolve, reject) => {
     // A background tab can resume after the popup closes but before the
     // browser dispatches the already queued grant from the official frame.
-    let closing;
+    let closing, hideForm, ready = false;
     const watch = popup && setInterval(() => {
-      if (popup?.closed) closing ??= setTimeout(() => cancel("cancelled"), 1000);
+      if (popup?.closed) closing ??= setTimeout(() => cancel(ready ? "cancelled" : "blocked"), 1000);
     }, 500);
-    const timeout = popup && setTimeout(() => cancel("timeout"), 5 * 60 * 1000);
+    const timeout = !approval && setTimeout(() => cancel("timeout"), (byCode ? 10 : 5) * 60 * 1000);
     const startup = setTimeout(() => cancel("unavailable"), approval ? 10000 : 20000);
     function cleanup() {
       clearInterval(watch);
@@ -52,6 +71,12 @@ function authorize(approval) {
       clearTimeout(timeout);
       window.removeEventListener("message", receive);
       frame.onload = null;
+      dialog.oncancel = null;
+      if (byCode) {
+        hideForm?.();
+        dialog.removeAttribute("data-login");
+        frame.title = dialog.ariaLabel = "RO Survivors · 密語";
+      }
     }
     function cancel(reason) {
       cleanup();
@@ -69,16 +94,25 @@ function authorize(approval) {
         return resolve(null);
       }
       if (type === "unavailable") return cancel("unavailable");
-      if (type === "ready" && popup) clearTimeout(startup);
+      if (type === "ready" && (popup || byCode)) {
+        ready = true;
+        clearTimeout(startup);
+      }
       if (type === "cancelled") return cancel("cancelled");
       if (type !== "authorized" || !event.ports[0] || typeof id !== "string") return;
       cleanup();
       resolve({dialog, frame, port:event.ports[0], id, approval:event.data.approval});
     }
-    if (!popup && !approval) return cancel("blocked");
+    if (!popup && !approval && !byCode) return cancel("blocked");
+    if (byCode) {
+      frame.title = dialog.ariaLabel = "RO Survivors · Email";
+      dialog.dataset.login = "";
+      dialog.oncancel = () => cancel("cancelled");
+      hideForm = showFrame(dialog);
+    }
     window.addEventListener("message", receive);
     frame.onload = () => frame.contentWindow.postMessage(
-      approval ? {type:"resume", state, approval} : {type:"attach", state}, officialSite);
+      approval ? {type:"resume", state, approval} : {type:byCode ? "email" : "attach", state}, officialSite);
   });
 }
 
@@ -101,16 +135,10 @@ export function createOfficialLogin(onExpired, onUnread) {
     for (const settle of pending.values()) settle({error:{code:"disconnected"}});
     pending.clear();
   }
-  function fit() {
-    const view = window.visualViewport;
-    if (!view || !current?.dialog.open) return;
-    current.dialog.style.setProperty("--view-height",view.height+"px");
-    current.dialog.style.setProperty("--view-top",view.offsetTop+"px");
-  }
+  let hideFrame;
   function hide(exit = false) {
-    window.visualViewport?.removeEventListener("resize",fit);
-    window.visualViewport?.removeEventListener("scroll",fit);
-    current?.dialog.close();
+    hideFrame?.();
+    hideFrame = null;
     if (exit) roster?.close();
     roster = null;
   }
@@ -122,10 +150,7 @@ export function createOfficialLogin(onExpired, onUnread) {
     if (!current || current.dialog.open) return;
     const grant = current;
     roster = dialog;
-    grant.dialog.showModal();
-    fit();
-    window.visualViewport?.addEventListener("resize",fit);
-    window.visualViewport?.addEventListener("scroll",fit);
+    hideFrame = showFrame(grant.dialog);
     const opened = await social("open",{roster:dialog?.id ?? "town-whispers",thread});
     if (current === grant && !opened && roster === dialog) hide();
   }
@@ -216,8 +241,8 @@ export function createOfficialLogin(onExpired, onUnread) {
       friends = remoteFriends(social, options);
       return friends;
     },
-    async login() {
-      const grant = await authorize();
+    async login(byCode = false) {
+      const grant = await authorize(null, byCode);
       try {
         if (grant.approval) localStorage.setItem(approvalKey, grant.approval);
         else localStorage.removeItem(approvalKey);

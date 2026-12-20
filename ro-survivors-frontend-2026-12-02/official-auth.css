@@ -1,4 +1,5 @@
 * { box-sizing: border-box; }
+#signin [hidden] { display: none; }
 body {
   margin: 0; padding: 24px 16px; min-height: 100dvh;
   display: grid; place-items: center; background: #edf3fc; color: #23395e;
@@ -25,6 +26,16 @@ button:disabled { opacity: .6; cursor: wait; }
 #allow:disabled { background: #dbe4f1; border-color: #dbe4f1; color: #50617c; opacity: 1; cursor: not-allowed; }
 #cancel { color: #304f91; background: white; margin-top: 10px; border-color: #bccce5; }
 #cancel:hover { background: #edf3fc; }
+#change-email { margin-top: 8px; background: white; color: #304f91; }
+#signin iframe { display: block; width: 100%; height: 154px; border: 0; }
+body.email-login { padding: 0; background: white; }
+.email-login main { border: 0; box-shadow: none; padding: 18px; }
+.email-login h1 { margin-top: 10px; font-size: 21px; }
+.email-login #status { font-size: 14px; margin: 8px 0; }
+.email-login #status.info { color: #304f91; }
+.email-login input[readonly] { background: #f1f5fb; color: #425575; }
+.email-login .option { align-items: flex-start; }
+.email-login .option input { margin-top: 3px; }
 .option { display: flex; align-items: flex-start; gap: 10px; font-size: 15px; cursor: pointer; }
 .option input { width: 19px; height: 19px; flex: none; min-height: 0; margin: 2px 0 0; accent-color: #304f91; }
 ul { padding-left: 1.3em; }

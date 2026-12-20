@@ -30,15 +30,48 @@ const permission = {
   cancel: text("取消", "Cancel"),
 };
 
-async function officialClient(refresh, saved) {
+async function configuration() {
   const response = await fetch("./cloud-save-config.json", {redirect:"error", signal:AbortSignal.timeout(10000)});
-  const {supabaseUrl, publishableKey} = await response.json();
-  if (!response.ok || supabaseUrl !== officialAPI) throw new Error("Wrong game service");
+  const config = await response.json();
+  if (!response.ok || config.supabaseUrl !== officialAPI) throw new Error("Wrong game service");
+  return config;
+}
+
+// Keep third-party scripts out of the document that holds the session and
+// whispers. The short-lived challenge document only receives a public key.
+async function proof(key, action) {
+  const widget = document.createElement("iframe");
+  widget.title = text("安全驗證", "Security check");
+  widget.src = "./official-challenge.html";
+  const ready = new Promise((resolve, reject) => {
+    widget.onload = resolve;
+    widget.onerror = reject;
+  });
+  byId("next").before(widget);
+  try {
+    await ready;
+    return await widget.contentWindow.emailChallenge(key, action);
+  } finally {
+    widget.remove();
+  }
+}
+
+async function officialClient(refresh, saved, config) {
+  const {publishableKey, turnstileSiteKey} = config ?? await configuration();
+  async function request(url, options) {
+    const send = (init, ms = 15000) => fetch(url, {...init, redirect:"error", credentials:"omit", signal:AbortSignal.timeout(ms)});
+    const response = await send(options);
+    // The mail guard can require a second proof before consuming the first.
+    if (response.status !== 429 || new URL(url).pathname !== "/auth/v1/otp" ||
+        response.headers.get("x-sb-error-code") !== "mail_challenge_required") return response;
+    const body = JSON.parse(options.body);
+    body.gotrue_meta_security.extra_captcha_token = await proof(turnstileSiteKey, "confirm_otp");
+    return send({...options, body:JSON.stringify(body)}, 21000);
+  }
   return createClient(officialAPI, publishableKey, {
     auth:{persistSession:Boolean(saved), autoRefreshToken:refresh, detectSessionInUrl:false,
       storageKey:saved?.key ?? "ro-grant-" + state},
-    global:{fetch:(url, options) => fetch(url, {...options, redirect:"error", credentials:"omit",
-      signal:AbortSignal.timeout(15000)})},
+    global:{fetch:request},
   });
 }
 
@@ -95,8 +128,8 @@ async function restore(site, approval) {
   }
 }
 
-// One binding to the immediate top-level page. Only a separate, top-level
-// official window opened by that page can receive the credential channel.
+// One binding to the immediate top-level page. Only the official window
+// (password) or the official frame itself (email) holds the credential channel.
 // Never take a port, a claimed site name or an identity from the parent.
 function bridge() {
   let site;
@@ -106,6 +139,9 @@ function bridge() {
       if (event.data.type === "resume") {
         window.removeEventListener("message", receive);
         void restore(event.origin, event.data.approval);
+      } else if (event.data.type === "email") {
+        window.removeEventListener("message", receive);
+        startReview(event.origin);
       } else if (event.data.type === "attach") {
         site = event.origin;
       }
@@ -115,26 +151,45 @@ function bridge() {
         !event.source || event.source === parent || event.source.top !== event.source ||
         event.source.opener !== parent) return;
     window.removeEventListener("message", receive);
-    const sessions = siteSessions(site);
-    const {port1, port2} = new MessageChannel();
-    port1.onmessage = async ({data}) => {
-      port1.onmessage = null;
-      if (data === "cancel") return parent.postMessage({type:"cancelled", state}, site);
-      try {
-        await accept(site, sessions, data);
-        port1.postMessage("done");
-      } catch {
-        port1.postMessage("failed");
-      }
-      port1.close();
-    };
-    event.source.postMessage({type:"review", state, site, canRemember:sessions.available()}, officialSite, [port2]);
-    parent.postMessage({type:"ready", state}, site);
+    startReview(site, event.source);
   }
   window.addEventListener("message", receive);
 }
 
-function review(port, {site, canRemember}) {
+function startReview(site, popup) {
+  const sessions = siteSessions(site);
+  const {port1, port2} = new MessageChannel();
+  port1.onmessage = async ({data}) => {
+    port1.onmessage = null;
+    if (data === "cancel") {
+      port1.close();
+      return parent.postMessage({type:"cancelled", state}, site);
+    }
+    try {
+      await accept(site, sessions, data);
+      if (!popup) {
+        form.reset();
+        byId("account").textContent = "";
+        main.remove();
+        document.body.classList.remove("email-login");
+      }
+      port1.postMessage("done");
+    } catch {
+      port1.postMessage("failed");
+      if (!popup) parent.postMessage({type:"unavailable", state}, site);
+    }
+    port1.close();
+  };
+  const info = {type:"review", state, site, canRemember:sessions.available()};
+  if (popup) popup.postMessage(info, officialSite, [port2]);
+  else {
+    prepare();
+    review(port2, info, true);
+  }
+  parent.postMessage({type:"ready", state}, site);
+}
+
+function review(port, {site, canRemember}, byCode = false) {
   const risk = byId("risk");
   const allow = byId("allow");
   risk.onchange = () => { allow.disabled = !risk.checked; };
@@ -144,20 +199,68 @@ function review(port, {site, canRemember}) {
   if (!canRemember) byId("persistence").textContent = text("瀏覽器限制網站儲存，這次只能在此頁面登入。", "Browser storage is restricted. Sign-in is available for this page only.");
   section.hidden = false;
   status.textContent = "";
-  let client, session;
+  const email = form.elements.email;
+  const code = form.elements.code;
+  const next = byId("next");
+  const change = byId("change-email");
+  let client, session, config, sentTo;
+  function codeStep(address) {
+    sentTo = address;
+    email.readOnly = Boolean(address);
+    change.hidden = code.disabled = byId("code-label").hidden = !address;
+    code.value = "";
+    next.textContent = address ? permission.next : text("寄送驗證碼", "Send code");
+    status.classList.toggle("info", Boolean(address));
+    status.textContent = address ? text("請輸入信件中的登入驗證碼。", "Enter the code from your email.") : "";
+  }
+  if (byCode) {
+    document.body.classList.add("email-login");
+    form.elements.password.closest("label").remove();
+    byId("help").remove();
+    byId("code-text").textContent = text("Email 驗證碼", "Email code");
+    change.textContent = text("更換信箱或重新寄送", "Change email or resend");
+    change.onclick = () => { codeStep(); email.focus(); };
+    codeStep();
+  }
   form.onsubmit = async event => {
     event.preventDefault();
-    if (byId("next").disabled) return;
-    byId("next").disabled = true;
+    if (next.disabled) return;
+    change.disabled = next.disabled = true;
+    status.classList.remove("info");
     status.textContent = "";
     try {
-      client ??= await officialClient(false);
-      const {data, error} = await client.auth.signInWithPassword({
-        email:form.elements.email.value.trim(), password:form.elements.password.value,
-      });
+      config ??= await configuration();
+      client ??= await officialClient(false, null, config);
+      if (byCode && !sentTo) {
+        const address = email.value.trim();
+        email.readOnly = true;
+        let captchaToken;
+        try {
+          captchaToken = await proof(config.turnstileSiteKey, "otp");
+        } catch {
+          status.textContent = text("安全驗證未完成，請重試或用瀏覽器開啟分站。", "Security check failed. Retry or open the site in your browser.");
+          return;
+        }
+        const {error} = await client.auth.signInWithOtp({
+          email:address, options:{shouldCreateUser:false, emailRedirectTo:config.emailRedirectTo, captchaToken},
+        });
+        if (error) {
+          status.textContent = error.status === 429
+            ? text("寄送次數過多，請稍後再試。", "Too many requests. Try again later.")
+            : text("無法寄送驗證碼，請確認信箱已註冊後再試。", "Could not send a code. Check your registered email.");
+          return;
+        }
+        codeStep(address);
+        code.focus();
+        return;
+      }
+      const {data, error} = byCode
+        ? await client.auth.verifyOtp({type:"email", email:sentTo, token:code.value.trim()})
+        : await client.auth.signInWithPassword({email:email.value.trim(), password:form.elements.password.value});
       if (error || !data.session) {
         status.textContent = error?.status === 429
           ? text("登入次數過多，請稍後再試。", "Too many attempts. Try again later.")
+          : byCode ? text("驗證碼錯誤或已過期，請重新輸入。", "Invalid or expired code. Try again.")
           : text("無法登入，請檢查信箱和密碼。", "Could not sign in. Check your email and password.");
         return;
       }
@@ -169,18 +272,22 @@ function review(port, {site, canRemember}) {
       byId("title").textContent = text("允許分站使用遊戲帳號？", "Allow this site to use your game account?");
       byId("consent").hidden = false;
       byId("cancel").focus({preventScroll:true});
+      if (byCode) window.scrollTo(0,0);
     } catch {
       status.textContent = retry;
     } finally {
-      form.elements.password.value = "";
-      byId("next").disabled = false;
+      if (byCode) {
+        email.readOnly = Boolean(sentTo);
+        code.value = "";
+      } else form.elements.password.value = "";
+      change.disabled = next.disabled = false;
     }
   };
   byId("cancel").onclick = async () => {
     risk.disabled = allow.disabled = byId("cancel").disabled = true;
     if (session) await client.auth.signOut({scope:"local"}).catch(() => {});
     port.postMessage("cancel");
-    window.close();
+    if (!byCode) window.close();
   };
   allow.onclick = () => {
     if (!session || !risk.checked) return;
@@ -189,11 +296,12 @@ function review(port, {site, canRemember}) {
     const timeout = setTimeout(() => { status.textContent = retry; }, 20000);
     port.onmessage = ({data}) => {
       clearTimeout(timeout);
-      if (data === "done") window.close();
-      else status.textContent = retry;
+      if (data === "done") {
+        if (!byCode) window.close();
+      } else status.textContent = retry;
     };
-    // This port connects only the two official documents. Persistence is
-    // handled by the official frame, never by the game site.
+    // Both ends of this port belong to the official origin. Only the
+    // embedded document persists a session, never the game site.
     port.postMessage({
       tokens:{access_token:session.access_token, refresh_token:session.refresh_token},
       remember:byId("remember").checked,
@@ -202,11 +310,15 @@ function review(port, {site, canRemember}) {
   };
 }
 
-function login() {
+function prepare() {
   document.documentElement.lang = zh ? "zh-Hant" : "en";
   for (const [id, label] of Object.entries(permission)) byId(id).textContent = label;
   document.title = "RO Survivors · " + permission.title;
   main.hidden = false;
+}
+
+function login() {
+  prepare();
   status.textContent = retry;
   if (!window.opener || !/^\d{1,4}$/.test(frameIndex)) return;
   const frame = window.opener.frames[Number(frameIndex)];

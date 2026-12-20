@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self' https://supabase.xaidating.com wss://supabase.xaidating.com; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; frame-src 'self'; connect-src 'self' https://supabase.xaidating.com wss://supabase.xaidating.com; base-uri 'none'; form-action 'none'">
   <title>RO Survivors · 官方帳號</title>
   <link rel="icon" href="./app-icons/favicon-ro-64.png">
   <link rel="stylesheet" href="./standalone-guilds.css">
@@ -22,7 +22,9 @@
       <form id="signin" method="post">
         <label>Email<input name="email" type="email" required maxlength="320" autocomplete="username" dir="ltr"></label>
         <label><span id="password">密碼</span><input name="password" type="password" required autocomplete="current-password"></label>
+        <label id="code-label" hidden><span id="code-text">Email 驗證碼</span><input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" maxlength="10" required disabled></label>
         <button id="next">登入並查看權限</button>
+        <button id="change-email" type="button" hidden>更換信箱</button>
         <a id="help" href="./" target="_blank" rel="noopener noreferrer">前往主站註冊或重設密碼</a>
       </form>
       <div id="consent" hidden>
