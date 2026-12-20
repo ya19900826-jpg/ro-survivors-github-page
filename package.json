@@ -29,7 +29,7 @@
     "build:admin": "node scripts/build-emblem-admin.mjs",
     "start:admin": "npm run build:admin && python3 -m http.server 4180 --bind 127.0.0.1 --directory test-results/admin-site",
     "test:admin": "node tests/emblem-admin-browser.mjs",
-    "test:official-login": "node --test tests/official-login.test.mjs && node tests/official-login-browser.mjs",
+    "test:official-login": "node --test tests/official-login.test.mjs tests/login-pairing.test.mjs && node tests/official-login-browser.mjs",
     "test:guilds": "node tests/game-friends-browser.mjs --guilds",
     "test:town": "node --test tests/standalone-town.test.mjs && node tests/standalone-town-browser.mjs",
     "test:town:load": "node tests/standalone-town-load.mjs",

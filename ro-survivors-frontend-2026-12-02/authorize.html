@@ -19,6 +19,11 @@
     <section hidden>
       <p id="site-label">要求連線的分站</p>
       <bdi id="site" dir="ltr"></bdi>
+      <div id="pair" hidden>
+        <div id="pair-row"><span id="pair-label">配對號碼</span><strong id="pair-code" dir="ltr"></strong></div>
+        <p id="pair-hint"></p>
+        <a id="pair-open" target="_blank" rel="noopener noreferrer" hidden>前往官方網站登入</a>
+      </div>
       <form id="signin" method="post">
         <label>Email<input name="email" type="email" required maxlength="320" autocomplete="username" dir="ltr"></label>
         <label><span id="password">密碼</span><input name="password" type="password" required autocomplete="current-password"></label>

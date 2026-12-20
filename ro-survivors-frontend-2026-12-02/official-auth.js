@@ -1,5 +1,6 @@
 import {officialSite, officialAPI} from "./official-account.js";
 import {siteSessions} from "./official-session.js";
+import {startPairing, reviewPairing} from "./official-pairing.js";
 import {serveGame} from "./official-game-access.js";
 import {createOfficialInbox} from "./official-inbox.js";
 import {createClient} from "./vendor/supabase-client.js";
@@ -16,6 +17,8 @@ const retry = text("無法連線，請關閉視窗並從分站重試。", "Could
 const permission = {
   title: text("官方帳號登入", "Official account sign-in"),
   "site-label": text("要求連線的分站", "Site requesting access"),
+  "pair-label": text("配對號碼", "Pairing number"),
+  "pair-open": text("前往官方網站登入", "Open official sign-in"),
   password: text("密碼", "Password"),
   next: text("登入並查看權限", "Sign in to review access"),
   help: text("前往主站註冊或重設密碼", "Register or reset your password on the main site"),
@@ -38,8 +41,8 @@ async function configuration() {
 }
 
 // Keep third-party scripts out of the document that holds the session and
-// whispers. The short-lived challenge document only receives a public key.
-async function proof(key, action) {
+// whispers. The challenge only receives public inputs.
+async function proof(key, action, binding) {
   const widget = document.createElement("iframe");
   widget.title = text("安全驗證", "Security check");
   widget.src = "./official-challenge.html";
@@ -47,10 +50,10 @@ async function proof(key, action) {
     widget.onload = resolve;
     widget.onerror = reject;
   });
-  byId("next").before(widget);
+  byId(binding ? "cancel" : "next").before(widget);
   try {
     await ready;
-    return await widget.contentWindow.emailChallenge(key, action);
+    return await widget.contentWindow.loginChallenge(key, action, binding);
   } finally {
     widget.remove();
   }
@@ -129,7 +132,7 @@ async function restore(site, approval) {
 }
 
 // One binding to the immediate top-level page. Only the official window
-// (password) or the official frame itself (email) holds the credential channel.
+// or the official frame itself holds the credential channel.
 // Never take a port, a claimed site name or an identity from the parent.
 function bridge() {
   let site;
@@ -139,6 +142,9 @@ function bridge() {
       if (event.data.type === "resume") {
         window.removeEventListener("message", receive);
         void restore(event.origin, event.data.approval);
+      } else if (event.data.type === "pair") {
+        window.removeEventListener("message", receive);
+        void pairFromGame(event.origin);
       } else if (event.data.type === "email") {
         window.removeEventListener("message", receive);
         startReview(event.origin);
@@ -189,7 +195,130 @@ function startReview(site, popup) {
   parent.postMessage({type:"ready", state}, site);
 }
 
-function review(port, {site, canRemember}, byCode = false) {
+function showNumber(code, hint) {
+  byId("pair").hidden = false;
+  byId("pair-code").textContent = code;
+  byId("pair-hint").textContent = hint;
+}
+
+// Home Screen apps may suspend this entire document while the official site
+// is open. Check immediately on return, with at most one outstanding pickup.
+async function pairFromGame(site) {
+  const sessions = siteSessions(site);
+  const link = byId("pair-open");
+  let pair, timer, expiry, stopped = false, busy = false;
+  prepare();
+  document.body.classList.add("email-login");
+  form.remove();
+  section.hidden = false;
+  byId("site").textContent = site;
+  status.className = "info";
+  status.textContent = text("正在準備官方登入頁…", "Preparing official sign-in…");
+  parent.postMessage({type:"ready", state}, site);
+  function stop() {
+    stopped = true;
+    clearTimeout(timer);
+    clearTimeout(expiry);
+    document.removeEventListener("visibilitychange", check);
+    window.removeEventListener("pageshow", check);
+    window.removeEventListener("focus", check);
+    link.removeAttribute("href");
+    link.onclick = null;
+  }
+  function end(type) {
+    stop();
+    parent.postMessage({type,state},site);
+  }
+  function expire() {
+    stop();
+    byId("pair").hidden = true;
+    status.className = "";
+    status.textContent = text("配對已失效，請回到遊戲重新登入。", "Pairing expired. Return to the game and sign in again.");
+    byId("cancel").textContent = text("回到遊戲", "Back to game");
+    byId("cancel").onclick = () => end("cancelled");
+  }
+  byId("cancel").onclick = () => {
+    if (stopped) return;
+    pair?.cancel().catch(() => {});
+    end("cancelled");
+  };
+  async function check() {
+    if (stopped || busy || document.hidden) return;
+    clearTimeout(timer);
+    busy = true;
+    try {
+      const result = await pair.poll();
+      if (stopped) return;
+      if (result.status === "cancelled") return end("cancelled");
+      if (result.status === "approved") {
+        stop();
+        byId("cancel").disabled = true;
+        status.textContent = text("正在登入…", "Signing in…");
+        await accept(site, sessions, result.session);
+        main.remove();
+        document.body.classList.remove("email-login");
+        return;
+      }
+    } catch (error) {
+      if (error.status === 410 && !stopped) return expire();
+      if (stopped || (error.status && error.status < 500) || error.name === "OperationError") return end("unavailable");
+      // Connectivity can lag behind visibilitychange after switching apps.
+    } finally {
+      busy = false;
+    }
+    if (!stopped) timer = setTimeout(check, 2000);
+  }
+  try {
+    const {turnstileSiteKey} = await configuration();
+    pair = await startPairing(site, sessions.available(), binding => proof(turnstileSiteKey,"pair_login",binding));
+    if (stopped) return void pair.cancel().catch(() => {});
+    expiry = setTimeout(expire, 300000);
+    status.textContent = "";
+    showNumber(pair.code, text("請在 5 分鐘內前往 ro.philforge.com，核對號碼後再登入。無須輸入號碼。",
+      "Open ro.philforge.com within 5 minutes. Check that the numbers match. No typing required."));
+    link.href = pair.url;
+    link.hidden = false;
+    link.onclick = () => {
+      link.onclick = null;
+      link.hidden = true;
+      byId("pair-hint").textContent = text("請在官方頁面完成授權，再關閉該頁回到遊戲。遊戲會自動登入。",
+        "Approve on the official site, then close it and return here to sign in automatically.");
+      document.addEventListener("visibilitychange", check);
+      window.addEventListener("pageshow", check);
+      window.addEventListener("focus", check);
+      timer = setTimeout(check, 2000);
+    };
+  } catch {
+    if (!stopped) {
+      status.className = "";
+      status.textContent = text("暫時無法開啟官方登入頁，請稍後再試或改用 Email 驗證碼。", "Official sign-in is unavailable. Try again later or use an email code.");
+      byId("cancel").textContent = text("回到遊戲", "Back to game");
+    }
+  }
+}
+
+async function pairOnOfficialSite() {
+  window.opener = null;
+  history.replaceState(null,"",location.pathname);
+  prepare();
+  status.textContent = retry;
+  if (!/^[\w-]{43}$/.test(frameIndex)) return;
+  status.className = "info";
+  status.textContent = text("正在確認分站網址…", "Checking the site address…");
+  try {
+    const pairing = await reviewPairing(state, frameIndex);
+    showNumber(pairing.code, text("確認分站網址與遊戲中的配對號碼都相符。若有人傳給你這個連結，請勿登入。",
+      "Match the site and number with your game. Do not sign in through a link sent by someone else."));
+    status.className = "";
+    byId("allow").textContent = text("同意授權", "Allow access");
+    review(null,pairing);
+  } catch {
+    status.className = "";
+    status.textContent = text("連結已失效或無法連線，請關閉此頁並從遊戲重新登入。", "Link expired or unavailable. Close this page and start again in the game.");
+  }
+}
+
+function review(port, {site, canRemember, finish}, byCode = false) {
   const risk = byId("risk");
   const allow = byId("allow");
   risk.onchange = () => { allow.disabled = !risk.checked; };
@@ -271,8 +400,9 @@ function review(port, {site, canRemember}, byCode = false) {
       form.hidden = true;
       byId("title").textContent = text("允許分站使用遊戲帳號？", "Allow this site to use your game account?");
       byId("consent").hidden = false;
+      if (finish) byId("pair-hint").hidden = true;
       byId("cancel").focus({preventScroll:true});
-      if (byCode) window.scrollTo(0,0);
+      if (byCode || finish) window.scrollTo(0,0);
     } catch {
       status.textContent = retry;
     } finally {
@@ -283,15 +413,36 @@ function review(port, {site, canRemember}, byCode = false) {
       change.disabled = next.disabled = false;
     }
   };
+  async function decide(grant) {
+    section.hidden = true;
+    status.className = "info";
+    status.textContent = text("正在連線…", "Connecting…");
+    try {
+      await finish(grant);
+      byId("title").textContent = grant ? text("授權完成", "Access granted") : text("已取消登入", "Sign-in cancelled");
+      status.textContent = text("請關閉此頁，回到主畫面的遊戲。", "Close this page and return to the game on your Home Screen.");
+    } catch {
+      status.className = "";
+      status.textContent = retry;
+      if (grant) await client.auth.signOut({scope:"local"}).catch(() => {});
+    }
+    session = null;
+  }
   byId("cancel").onclick = async () => {
     risk.disabled = allow.disabled = byId("cancel").disabled = true;
     if (session) await client.auth.signOut({scope:"local"}).catch(() => {});
+    if (finish) return decide(null);
     port.postMessage("cancel");
     if (!byCode) window.close();
   };
   allow.onclick = () => {
-    if (!session || !risk.checked) return;
+    if (!session || !risk.checked || allow.disabled) return;
     risk.disabled = allow.disabled = byId("cancel").disabled = true;
+    const grant = {
+      tokens:{access_token:session.access_token, refresh_token:session.refresh_token},
+      remember:byId("remember").checked,
+    };
+    if (finish) return decide(grant);
     status.textContent = text("正在連線…", "Connecting…");
     const timeout = setTimeout(() => { status.textContent = retry; }, 20000);
     port.onmessage = ({data}) => {
@@ -302,10 +453,7 @@ function review(port, {site, canRemember}, byCode = false) {
     };
     // Both ends of this port belong to the official origin. Only the
     // embedded document persists a session, never the game site.
-    port.postMessage({
-      tokens:{access_token:session.access_token, refresh_token:session.refresh_token},
-      remember:byId("remember").checked,
-    });
+    port.postMessage(grant);
     session = null;
   };
 }
@@ -346,4 +494,5 @@ function login() {
 if (location.origin === officialSite && /^[a-f0-9-]{36}$/.test(state)) {
   if (mode === "bridge" && window !== top && parent === top) bridge();
   if (mode === "login" && window === top) login();
+  if (mode === "pair" && window === top) void pairOnOfficialSite();
 }

@@ -19,7 +19,6 @@ const domainHints = new Map([
 ].flatMap(([correct, errors]) => errors.map(error => [error, correct])));
 const copy = {
   officialCodeLogin: ["Entrar con código por email", "Sign in with an email code", "使用 Email 驗證碼登入", "Entrar com código por email", "メール認証コードでログイン"],
-  officialCodeNotice: ["Usa tu email de RO Survivors. No introduzcas tu contraseña.", "Use your RO Survivors email. No password is needed.", "請用 RO Survivors 官方帳號的信箱收取驗證碼，不需要輸入密碼。", "Use o email da sua conta RO Survivors. Não é necessário inserir a senha.", "RO Survivors に登録したメール宛てに認証コードを送ります。パスワードは不要です。"],
   officialLogin: ["Entrar con RO Survivors", "Sign in with RO Survivors", "使用 RO Survivors 官方帳號登入", "Entrar com RO Survivors", "RO Survivors 公式アカウントでログイン"],
   officialNotice: ["Introduce tu contraseña solo en ro.philforge.com. Autoriza este sitio solo si confías en él.", "Enter your password only at ro.philforge.com. Only authorize sites you trust.", "請只在 ro.philforge.com 輸入密碼。確認分站網址及權限後，再決定是否授權。", "Digite a senha apenas em ro.philforge.com. Autorize somente sites confiáveis.", "パスワードは ro.philforge.com でのみ入力し、信頼できるサイトだけを許可してください。"],
   officialRegister: ["Crear cuenta en la web oficial", "Register on the official site", "前往官方網站註冊", "Criar conta no site oficial", "公式サイトで登録"],
@@ -441,7 +440,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     const focus = panel.contains(document.activeElement) && ![title, close].includes(document.activeElement);
     content.replaceChildren();
     actions.replaceChildren();
-    actions.classList.remove("cloud-signed-in-actions");
+    actions.classList.remove("cloud-signed-in-actions", "cloud-official-actions");
     download.replaceChildren();
     const message = notice ?? (preview?.mode === "guest" ? null : syncState);
     status.textContent = busy ? label("busy") : message ? label(message.key) : "";
@@ -458,10 +457,11 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
       } else {
         // Home Screen apps can open external links without a usable opener.
         const standalone = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
-        paragraph(standalone ? "officialCodeNotice" : "officialNotice");
-        if (!standalone) action("officialLogin", () => run(loginOfficial, "officialFailed"), {primary:true});
+        paragraph("officialNotice");
+        action("officialLogin", () => run(() => loginOfficial(standalone ? "pair" : "password"), "officialFailed"), {primary:true});
         if (standalone || ["officialBlocked","officialFailed"].includes(message?.key)) {
-          action("officialCodeLogin", () => run(() => loginOfficial(true), "officialFailed"), {primary:standalone});
+          actions.classList.add("cloud-official-actions");
+          action("officialCodeLogin", () => run(() => loginOfficial("email"), "officialFailed"));
         }
       }
     } else if (accountView === "setPassword" && (user || recovery)) {
@@ -1232,10 +1232,10 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     });
   }
 
-  async function loginOfficial(byCode = false) {
+  async function loginOfficial(method) {
     const generation = accountGeneration;
     try {
-      const player = await client.login(byCode);
+      const player = await client.login(method);
       if (generation !== accountGeneration || guestMode || !accountPanel()) return client.logout();
       setUser(player);
       await onSignedIn();

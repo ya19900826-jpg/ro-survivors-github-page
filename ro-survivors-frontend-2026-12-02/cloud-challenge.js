@@ -1,4 +1,4 @@
-// Loaded on demand for email operations only. Never persist or reuse a proof.
+// Loaded on demand. Never persist or reuse a proof.
 let loading;
 function loadScript() {
   if (window.turnstile) return Promise.resolve(window.turnstile);
@@ -24,7 +24,7 @@ function loadScript() {
   return loading;
 }
 
-export async function challenge(sitekey, action, status, signal) {
+export async function challenge(sitekey, action, status, signal, cData) {
   const api = await loadScript();
   signal.throwIfAborted();
   const target = document.createElement("div");
@@ -36,7 +36,7 @@ export async function challenge(sitekey, action, status, signal) {
       signal.addEventListener("abort", cancel, {once: true});
       timer = setTimeout(cancel, 120000);
       widget = api.render(target, {
-        sitekey, action, size: target.clientWidth < 300 ? "compact" : "flexible",
+        sitekey, action, ...(cData ? {cData} : {}), size: target.clientWidth < 300 ? "compact" : "flexible",
         callback: resolve, "error-callback": cancel, "expired-callback": cancel,
         "timeout-callback": cancel, retry: "never", "response-field": false,
         "before-interactive-callback": () => target.scrollIntoView({block: "nearest"}),

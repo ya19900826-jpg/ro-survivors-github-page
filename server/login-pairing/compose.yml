@@ -1,0 +1,21 @@
+services:
+  pairing:
+    image: node:24.23.0-alpine3.25
+    container_name: ro-login-pairing
+    command: ["node", "--max-old-space-size=96", "/app/pairing.mjs"]
+    user: "1000:1000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    cpus: 0.35
+    mem_limit: 160m
+    pids_limit: 48
+    env_file: [../game-guard/turnstile.env]
+    volumes:
+      - ./pairing.mjs:/app/pairing.mjs:ro
+    networks: [proxy]
+networks:
+  proxy:
+    external: true
+    name: xai-proxy

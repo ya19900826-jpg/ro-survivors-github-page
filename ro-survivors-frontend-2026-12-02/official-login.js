@@ -29,9 +29,10 @@ function showFrame(dialog) {
   };
 }
 
-// The fork receives one game-only port, scoped to this tab. The password
-// popup and the Home Screen code form both keep credentials on the official site.
-function authorize(approval, byCode = false) {
+// The fork receives one game-only port, scoped to this tab. All three
+// sign-in methods keep account credentials on the official origin.
+function authorize(approval, method) {
+  const inline = method === "email" || method === "pair";
   const state = crypto.randomUUID();
   // Moving an iframe between dialogs reloads it and destroys its credentials.
   // Use a single modal for the lifetime of the official document.
@@ -45,7 +46,7 @@ function authorize(approval, byCode = false) {
   dialog.append(frame);
   document.body.append(dialog);
   let popup;
-  if (!approval && !byCode) {
+  if (!approval && !inline) {
     let index = 0;
     while (index < window.length && window[index] !== frame.contentWindow) index++;
     try {
@@ -62,7 +63,7 @@ function authorize(approval, byCode = false) {
     const watch = popup && setInterval(() => {
       if (popup?.closed) closing ??= setTimeout(() => cancel(ready ? "cancelled" : "blocked"), 1000);
     }, 500);
-    const timeout = !approval && setTimeout(() => cancel("timeout"), (byCode ? 10 : 5) * 60 * 1000);
+    const timeout = !approval && setTimeout(() => cancel("timeout"), (inline ? 10 : 5) * 60 * 1000);
     const startup = setTimeout(() => cancel("unavailable"), approval ? 10000 : 20000);
     function cleanup() {
       clearInterval(watch);
@@ -72,7 +73,7 @@ function authorize(approval, byCode = false) {
       window.removeEventListener("message", receive);
       frame.onload = null;
       dialog.oncancel = null;
-      if (byCode) {
+      if (inline) {
         hideForm?.();
         dialog.removeAttribute("data-login");
         frame.title = dialog.ariaLabel = "RO Survivors · 密語";
@@ -94,7 +95,7 @@ function authorize(approval, byCode = false) {
         return resolve(null);
       }
       if (type === "unavailable") return cancel("unavailable");
-      if (type === "ready" && (popup || byCode)) {
+      if (type === "ready" && (popup || inline)) {
         ready = true;
         clearTimeout(startup);
       }
@@ -103,16 +104,16 @@ function authorize(approval, byCode = false) {
       cleanup();
       resolve({dialog, frame, port:event.ports[0], id, approval:event.data.approval});
     }
-    if (!popup && !approval && !byCode) return cancel("blocked");
-    if (byCode) {
-      frame.title = dialog.ariaLabel = "RO Survivors · Email";
+    if (!popup && !approval && !inline) return cancel("blocked");
+    if (inline) {
+      frame.title = dialog.ariaLabel = "RO Survivors · Sign in";
       dialog.dataset.login = "";
       dialog.oncancel = () => cancel("cancelled");
       hideForm = showFrame(dialog);
     }
     window.addEventListener("message", receive);
     frame.onload = () => frame.contentWindow.postMessage(
-      approval ? {type:"resume", state, approval} : {type:byCode ? "email" : "attach", state}, officialSite);
+      approval ? {type:"resume", state, approval} : {type:inline ? method : "attach", state}, officialSite);
   });
 }
 
@@ -241,8 +242,8 @@ export function createOfficialLogin(onExpired, onUnread) {
       friends = remoteFriends(social, options);
       return friends;
     },
-    async login(byCode = false) {
-      const grant = await authorize(null, byCode);
+    async login(method = "password") {
+      const grant = await authorize(null, method);
       try {
         if (grant.approval) localStorage.setItem(approvalKey, grant.approval);
         else localStorage.removeItem(approvalKey);

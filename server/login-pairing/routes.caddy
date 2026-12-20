@@ -1,0 +1,10 @@
+  handle /ro-login/v1/* {
+    request_body {
+      max_size 16KB
+    }
+    reverse_proxy ro-login-pairing:8792 {
+      header_up -Cookie
+      header_up -Authorization
+      header_up X-Ro-Client-IP {remote_host}
+    }
+  }
