@@ -166,13 +166,13 @@ function makeHud(game,session,emblem,quit,cast){
 }
 
 export function mountNativeWar({game:g,session,build,native,emblem,send,cast,quit,onRespawn}){
-  const me=session.me, people=new Map(),targets=new Map(),byNid=new Map(),hits=new Map(),attacks=new Map();
+  const me=session.me, people=new Map(),targets=new Map(),byNid=new Map();
   const metal=emperium(g,native.emperium);
   const hud=makeHud(g,session,emblem,quit,cast);
   let epoch=session.epoch,life=session.spawn[6],host=false,active=true,loaded=false,respawnAt=0;
-  let world,nextRoster,received=performance.now(),lastSend=-Infinity,seq=0,healing=0,selected=null,casts=[],receipts=[];
+  let world,nextRoster,received=performance.now(),lastSend=-Infinity,seq=0,selected=null,actions=[];
   let friendlyGuard;
-  let myGuild,oldHp=session.metal,support=[],pendingLabel;
+  let myGuild,oldHp=session.metal;
   const mates=new Map();
   const notify=copy=>g.events.onAnnounce(copy);
   const t=()=>world?world.at+performance.now()-received:session.now;
@@ -183,9 +183,7 @@ export function mountNativeWar({game:g,session,build,native,emblem,send,cast,qui
     g.releaseKeys();g.walk.updateFlow(row[1],row[2]);g.updateCamera();
   };
   resetPos(session.spawn);
-  // Keep the server's issued HP as the unit for the entire seat. Levels and
-  // chest items change effective HP only in this scene. All incoming health
-  // and outgoing receipts/heals cross the same conversion boundary.
+  // Frame HP is authoritative. Keep the native HUD in local display units.
   const baseHp=g.stats.maxHp,issuedHp=build.mhp;
   const hpScale=()=>g.stats.maxHp/issuedHp;
   const recompute=g.recomputeStats.bind(g);
@@ -202,10 +200,11 @@ export function mountNativeWar({game:g,session,build,native,emblem,send,cast,qui
   // The server spawns monsters. Only pickups owned by this run are allowed.
   g.spawn=()=>{};
   const drop=g.dropPickup.bind(g);
-  // The shared ledger rolls the chest drop; the native engine rolls the rest.
-  const allowed=new Set(["gem_blue","gem_yellow","gem_red","zeny","magnet","meat"]);
+  // The ledger issues combat pickups. Only non-combat loot is rolled locally.
+  const allowed=new Set(["gem_blue","gem_yellow","gem_red","zeny","magnet"]);
   const growth=warProgress(g,session,native,send);
   g.dropPickup=(kind,...args)=>{if(allowed.has(kind))drop(kind,...args);};
+  g.dropMeat=()=>{};
   g.perksMax=g.perksLeft={revive:0,banish:0,banish_up:0,reroll:0,reroll_card:0,focus:0};
   g.revivesUsed=Number.MAX_SAFE_INTEGER;
   const nativeDeath=g.killEnemy.bind(g);
@@ -250,38 +249,30 @@ export function mountNativeWar({game:g,session,build,native,emblem,send,cast,qui
     if(target)selected=target.warId;
     moveTo(x,y);
   };
+  // Native releases animate locally. The server selects legal victims and
+  // sends back its absolute deadlines even when it rejected an early cast.
   const onCast=g.onSkillCast.bind(g);
   g.onSkillCast=weapon=>{
     onCast(weapon);
-    if(active&&!g.player.dead&&casts.length<8)casts.push(native.cast(g,weapon));
+    if(!active||g.player.dead||actions.length>=8)return;
+    const skill=native.skillId(g,weapon);
+    const target=weapon.shot?.e?.warId??selected;
+    actions.push({skill,target,life:target===0?epoch:people.get(target)?.life});
   };
-  for(const method of ["healPlayer","trickleHeal"]){
-    const run=g[method].bind(g);
-    g[method]=(...args)=>{
-      const before=g.hp;
-      run(...args);
-      if(g.hp>before){healing+=(g.hp-before)/hpScale();g.hp=before;}
-    };
+  function timers({at,cooldowns}){
+    for(const w of g.weapons){
+      const key=w.id===g.basicAttack?"basic":w.id;
+      const remaining=(cooldowns[key]-at)/1000;
+      if(!Number.isFinite(remaining)||w.isCasting())continue;
+      w.timer=Math.max(0,remaining-w.finalCastTime(g));
+      w.cdTotal=Math.max(w.timer,w.cdTotal);
+    }
   }
-  g.shareParty=effect=>{if(!g.player.dead&&support.length<8)support.push(effect);};
+  timers({at:session.now,cooldowns:session.progress.cooldowns});
   const number=g.addNumber.bind(g);
-  g.addNumber=(amount,x,y,...rest)=>{
-    // Suppress the preliminary full hit on a player. The server delivers the
-    // credited damage after the opponent has applied native defenses.
-    const hide=pendingLabel && pendingLabel.x===x && pendingLabel.y===y;
-    pendingLabel=null;
-    if(!hide)return number(amount,x,y,...rest);
-  };
-  // Trigger the same evasion, incoming-hit, guard, healing and card code as
-  // expeditions. Only the server can actually remove HP and award a kill.
-  function incoming(hit){
-    if(hit.life!==life||g.player.dead)return;
-    const before=g.hp;
-    g.hurtPlayer(hit.amount,targets.get(hit.from));
-    const loss=Math.max(0,before-g.hp)/hpScale();
-    g.hp=before;
-    receipts.push([hit.id,loss]);
-  }
+  // No local combat callbacks may change HP, create a second number, or
+  // forward a support effect. Even healing from passive ticks is server-only.
+  g.damageEnemy=g.hurtPlayer=g.healPlayer=g.trickleHeal=g.shareParty=()=>{};
   function remove(id){
     if(friendlyGuard?.warId===id){
       friendlyGuard.view.destroy({children:true});
@@ -290,7 +281,7 @@ export function mountNativeWar({game:g,session,build,native,emblem,send,cast,qui
     }
     const target=targets.get(id);
     if(!target)return;
-    targets.delete(id);byNid.delete(target.nid);hits.delete(id);
+    targets.delete(id);byNid.delete(target.nid);
     if(selected===id)selected=null;
     if(id<0)g.replicaDeath(target);
     else{target.removed=true;target.killed=true;target.setState("dead");target.view.visible=false;}
@@ -409,6 +400,7 @@ export function mountNativeWar({game:g,session,build,native,emblem,send,cast,qui
       if(error)notify(error);
       return;
     }
+    if(packet.t==="timers"){timers(packet);return;}
     if(growth.receive(packet))return;
     if(packet.t==="roster"){nextRoster=packet;return;}
     if(packet.t!=="frame"||packet.start!==session.start)return;
@@ -424,7 +416,7 @@ export function mountNativeWar({game:g,session,build,native,emblem,send,cast,qui
     // Rejoining after a death can already have the new life number. The
     // authoritative HP still needs to restore the local character in that case.
     if(life!==own[6] || (own[3]>0 && g.player.dead)){
-      life=own[6];hits.clear();receipts=[];healing=0;
+      life=own[6];actions=[];
       if(own[3]>0 && g.player.dead)g.perkRevive();
       resetPos(own);
     }
@@ -434,7 +426,7 @@ export function mountNativeWar({game:g,session,build,native,emblem,send,cast,qui
       // The native revive announcement can outlast spawn protection.
       document.getElementById("announce")?.classList.remove("show");
       g.player.die();
-      casts=[];support=[];hits.clear();healing=0;selected=null;
+      actions=[];selected=null;
     }
     if(Math.hypot(g.player.x-own[1],g.player.y-own[2])>170)resetPos(own);
     g.hp=own[3]/issuedHp*g.stats.maxHp;
@@ -482,11 +474,13 @@ export function mountNativeWar({game:g,session,build,native,emblem,send,cast,qui
       if(event.kind==="guardian")notify(hud.name(event.guild)+" 召喚了 "+WAR_GUARDIANS[event.monster].name);
       if(event.kind==="defeated")notify("守城 MVP "+WAR_GUARDIANS[event.monster].name+" 已被擊倒");
       if(event.kind==="pulse"&&targets.has(event.id))native.capture(g,targets.get(event.id));
-      if(event.kind==="hurt"&&event.to===me)incoming(event);
-      if(event.kind==="support"&&event.from!==me&&myGuild===event.guild)
-        g.receiveParty(event.effect,event.x,event.y);
-      if(event.kind==="impact"&&event.from===me&&event.amount>0){
-        const target=people.get(event.to)?.avatar;
+      if(event.kind==="miss"&&event.to===me)native.miss(g);
+      if(event.kind==="heal"&&event.to===me)
+        number(Math.round(event.amount*hpScale()),g.player.x,g.player.y,95,0x82ff8b,1.45);
+      if(event.kind==="hurt"&&event.to===me)
+        number(Math.round(event.amount*hpScale()),g.player.x,g.player.y,75,0xff8888,1.5);
+      if((event.kind==="impact"||event.kind==="hurt")&&event.from===me&&event.amount>0){
+        const target=event.to===0?CENTER:people.get(event.to)?.avatar??targets.get(event.to);
         if(target)number(Math.round(event.amount),target.x,target.y,82,0xffda76,1.65);
       }
       if(event.kind==="control"&&event.to<0&&host){
@@ -546,22 +540,9 @@ export function mountNativeWar({game:g,session,build,native,emblem,send,cast,qui
     if(performance.now()-lastSend<85)return;
     lastSend=performance.now();
     const mobs=[];
-    if(host)for(const [id,e] of targets)if(id<0&&!e.guardianGuild)mobs.push([id,Math.round(e.x),Math.round(e.y),e.sprite.dir??0,attacks.get(id)??0]);
-    send({t:"native",seq:++seq,life,x:g.player.x,y:g.player.y,face:native.face(g.player),
-      hits:[...hits.values()].slice(0,64),casts,receipts,heal:healing,mobs,support});
-    support=[];pendingLabel=null;
-    casts=[];receipts=[];healing=0;hits.clear();attacks.clear();
-  }
-  function strike(enemy,amount){
-    if(!active||!loaded||g.player.dead||!(amount>0)||!Number.isFinite(amount))return;
-    const id=enemy.warId;
-    if(targets.get(id)!==enemy)return;
-    if(id>0)pendingLabel=enemy;
-    const hit=hits.get(id)??[id,0,id===0?epoch:people.get(id)?.life??0,0,0];
-    hit[1]+=amount;
-    hit[3]=Math.max(hit[3],enemy.stunUntil-g.time,enemy.freezeUntil-g.time);
-    hit[4]=Math.max(hit[4],enemy.slowUntil-g.time);
-    hits.set(id,hit);
+    if(host)for(const [id,e] of targets)if(id<0&&!e.guardianGuild)mobs.push([id,Math.round(e.x),Math.round(e.y),e.sprite.dir??0]);
+    send({t:"native",seq:++seq,life,x:g.player.x,y:g.player.y,face:native.face(g.player),actions,mobs});
+    actions=[];
   }
   function destroy(){
     if(!active)return;
@@ -572,7 +553,7 @@ export function mountNativeWar({game:g,session,build,native,emblem,send,cast,qui
   }
   g.state="partywait";
   g.pvp={remaining,destroy};
-  g.guildWar={strike,quit,update,me,mates,growth,
+  g.guildWar={quit,update,me,mates,growth,
     drawMinimap(ctx,project,scale,size){
       // The castle minimap image only covers the story's outdoor section.
       // Fill the palace using the native walk mask and native zoom projection.
@@ -604,14 +585,15 @@ export function mountNativeWar({game:g,session,build,native,emblem,send,cast,qui
       }else{enemy.view.visible=false;enemy.kx=enemy.ky=0;}
       return true;
     },
-    melee(enemy,player){attacks.set(enemy.warId,player.warPeer??me);},
+    melee(){},
   };
   return {receive,notify,destroy,respawn:hud.respawn,
     start(){loaded=true;update(0);},
     reconnect(next){
       session.skills=next.skills;
       growth.reconnect(next);
-      seq=0;life=next.spawn[6];hits.clear();casts=[];receipts=[];attacks.clear();support=[];healing=0;
+      seq=0;life=next.spawn[6];actions=[];
+      timers({at:next.now,cooldowns:next.progress.cooldowns});
       resetPos(next.spawn);update(0);
     },
     captured(banner){

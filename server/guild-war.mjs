@@ -1,5 +1,6 @@
-// The native engine reports movement and hits, as in cooperative battles.
-// Only this ledger resolves HP, eliminations, ownership and the winner.
+// The browser supplies movement and cast intentions. Only the server computes
+// combat results, spends cooldowns, updates HP and settles the standings.
+import {createWarCombat,prepareCombat,combatProgress,gainPersonal,pickLoot,train} from "./guild-war-combat.mjs";
 import {existsSync,readFileSync,writeFileSync,renameSync} from "node:fs";
 import {validGuildPixels} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-emblem.js";
 import {createHash,randomInt} from "node:crypto";
@@ -8,7 +9,6 @@ import {CENTER,HOUR,WAR_RESTART_MS,DEFENDER_PRIORITY_MS,CELL,HALL,WAR_MAP,WAR_PR
   from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-rules.js";
 import {PARTY_LIMIT,validatePartyProfile} from "../ro-survivors-frontend-2026-12-02/standalone-party-protocol.js";
 
-import {validDuelCast} from "../ro-survivors-frontend-2026-12-02/standalone-duel-protocol.js";
 import {defaults,validRules,currentSlot,nextSlot,castleAt,durationFor,openCommands} from "./guild-war-settings.mjs";
 import {createGuildWarHistory} from "./guild-war-history.mjs";
 
@@ -138,7 +138,7 @@ function timetable({enabled,schedule,duration,startMinute,interval,days,rightMin
   if(schedule==="weekly")return {...base,days,startMinute};
   return {...base,days,startMinute,rightMinute,rightDuration};
 }
-export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=null,log=()=>{},initial=defaults,reportProgress}={}) {
+export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=null,log=()=>{},initial=defaults,reportProgress,combatFactory=createWarCombat}={}) {
   if(!validRules(initial))throw Error("Invalid initial siege rules");
   let rules={...initial},cursor=0,activeId=0,queue=[],cancelledStart=null;
   let castles=null,played={};
@@ -164,7 +164,7 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
     return hp&&regen;
   }
   let seats=new Map(),serial=0,revision=0,events=[],mobSerial=0,nextSpawn=0;
-  const players=new Map(),monsters=new Map(),pending=new Map(),budgets=new Map();
+  const players=new Map(),monsters=new Map(),budgets=new Map();
   // Keep the latest unsent totals per guild and battle in the private journal.
   // A later kill can replace an in-flight report without losing the new count.
   const progress=new Map();
@@ -197,7 +197,17 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
       }
     }finally{sending=false;}
   }
-  let host=null,nextReceipt=0;
+  let host=null;
+  function targets(p,at){
+    const list=[...monsters.values()];
+    if(round.hp>0&&at>=round.metalProtectedUntil&&p.guild!==round.holder)list.push(CENTER);
+    if(round.guardian&&round.guardian.guardianGuild!==p.guild)list.push(round.guardian);
+    for(const q of players.values()){
+      if(q.ready&&living(q)&&q.protect<=at&&q.guild!==p.guild)list.push(q);
+    }
+    return list;
+  }
+  const combat=combatFactory({players,targets,level:()=>round.level,random,record,strike});
   const eligible=p=>p?.ready&&!p.offline&&living(p)&&now()-p.lastPacket<=2200;
   const resuming=file&&existsSync(file);
   // Schedule edits save a full copy of the rules, including the default HP.
@@ -384,7 +394,7 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
   }
   const battleEnded=at=>round.idle||at>=round.end||round.restartAt>0&&at>=round.restartAt;
   function clearBattle(at){
-    players.clear();monsters.clear();seats.clear();events=[];pending.clear();budgets.clear();host=null;
+    players.clear();monsters.clear();seats.clear();events=[];budgets.clear();host=null;
     revision++;serial=0;mobSerial=0;nextSpawn=0;last=at;
   }
   // Keep the crest and opening credit attached to the flag even after a time
@@ -434,7 +444,7 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
     }else if(round.idle){
       begin(at,round.owner,round.previous,{manual:rules.schedule==="manual",midSlot:true});
     }else{
-      // Keep the same round ID, HP fraction, seats, pending hits and death
+      // Keep the same round ID, HP fraction, seats, cooldowns and death
       // deadlines. New protection and revive timers apply on the next event.
       if(old.hp!==rules.hp)round.hp=round.hp/metalMax(old.hp)*metalMax();
       const incumbent=round.rows.find(r=>r.id===round.owner?.id);
@@ -505,8 +515,6 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
         queue.shift();applyRules(job,when);persist();continue;
       }
       if(!battleEnded(at))return regenerateMetal(at);
-      const cutoff=Math.min(round.restartAt||round.end,round.end);
-      for(const receipt of pending.values())resolveHit(receipt,receipt.amount,cutoff-1);
       if(at<round.end){restartBattle();persist();return;}
       finish(when>round.end && when<=at ? round.end : at);
     }
@@ -633,6 +641,7 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
   function beginLife(p,at) {
     p.hp=p.mhp;p.face=0;p.respawn=0;p.protect=at+2200;p.life=(p.life||0)+1;
     p.attack=0;p.lastMove=at;
+    p.effects={};p.fields={};p.regenAt=at;p.regen5At=at+5000;
     dirty=true;
   }
   function prepare({user,profile:rawProfile,build:loadout},reconnect) {
@@ -736,19 +745,32 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
     p.offline=0;p.ready=false;p.seq=0;p.lastPacket=at;p.lastMove=at;
     p.moveCredit=48;
     if(p.respawn && at>=p.respawn)beginLife(p,at);
+    p.fields??={};p.food??={};p.extraGems??={};
+    if(changed)p.fields={};
+    prepareCombat(p,at,changed);
     players.set(p.id,p);revision++;
     dirty=true;
     // Chest eligibility depends on the original basic attack and skills.
     const rollKit=p.rollKit??[WAR_WEAPONS[build.gear.weapon].attack,...p.skills];
-    return {id:p.id,spawn:pose(p),profile:{name:p.name,look:p.look},rollSeed:p.rollSeed,rollKit,picks:[...p.picks]};
+    return {id:p.id,spawn:pose(p),profile:{name:p.name,look:p.look},rollSeed:p.rollSeed,rollKit,picks:[...p.picks],progress:combatProgress(p)};
   }
   // The client sends pickup IDs, never an XP amount. A monster can contribute
   // to the whole battlefield once, and only its credited killer can collect it.
-  function collect(id,ids){
+  function collect(id,ids,food=[]){
     const p=players.get(id);
-    if(!p||p.offline||failed||battleEnded(now())||!Array.isArray(ids)||ids.length>64)return false;
+    if(!p||p.offline||failed||battleEnded(now())||!Array.isArray(ids)||ids.length>64||
+       !Array.isArray(food)||food.length>64)return false;
+    if(p.ready&&living(p))for(const nid of food){
+      if(!Number.isSafeInteger(nid)||nid>=0||!Object.hasOwn(p.food,nid))continue;
+      delete p.food[nid];
+      combat.potion(p);
+      dirty=true;
+    }
+    const personal=p.bonus;
     for(const nid of ids){
       if(!Number.isSafeInteger(nid)||nid>=0||!Object.hasOwn(p.gems,nid))continue;
+      gainPersonal(p,p.gems[nid]+(p.extraGems[nid]??0),round.level);
+      delete p.extraGems[nid];
       round.exp+=p.gems[nid];
       delete p.gems[nid];
       dirty=true;
@@ -758,8 +780,29 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
       round.exp-=warXpNext(round.level);
       round.level++;
     }
-    if(before!==round.level)persist();
+    if(before!==round.level||personal!==p.bonus){
+      for(const q of players.values()){
+        const added=round.level-before+(p===q?p.bonus-personal:0);
+        if(added)combat.heal(q,q.mhp*.3*added,"level");
+      }
+      persist();
+    }
     return !failed;
+  }
+  function progression(id){
+    const p=players.get(id);
+    if(p)return combatProgress(p);
+  }
+  function upgrade(id,index,choice,deity){
+    const p=players.get(id);
+    if(!p||p.offline||failed||battleEnded(now()))return false;
+    if(deity!==undefined){
+      const basic=WAR_WEAPONS[p.build.gear.weapon].attack;
+      if(round.level+p.bonus<20||deity!==basic&&!p.skills.includes(deity)||p.deity&&p.deity!==deity)return false;
+      p.deity=deity;
+    }else if(!train(p,round.level,index,choice))return false;
+    dirty=true;
+    return true;
   }
   function pickChest(id,index,choice,box){
     const p=players.get(id);
@@ -769,6 +812,7 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
       const paid=index>=guaranteedChests(round.level);
       if(paid&&(!Number.isSafeInteger(box)||!Object.hasOwn(p.boxes,box)))return null;
       if(Number.isSafeInteger(box))delete p.boxes[box];
+      pickLoot(p,index,choice);
       p.picks.push(choice);
       persist();
     }
@@ -786,9 +830,6 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
        new Set(entries.map(e=>e.user.seat)).size!==entries.length)return {error:"party"};
     if(entries.some(e=>!e.user.seat||!e.user.guild||e.user.guild!==entries[0].user.guild))
       return {error:"party_guild"};
-    // Resolve overdue hits even if admission races the next battle tick.
-    settle(at);
-    if(failed)return {error:"unavailable"};
     // All members share a guild. The later deadline wins, including for parties.
     const reviveAt=Math.max(...entries.map(({user})=>seats.get(user.seat)?.respawn||0));
     const entryAt=entries[0].user.guild===round.holder?0:round.attackersEnterAt;
@@ -829,7 +870,6 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
     const at=now();
     boundary(at);
     if(round.idle||round.restartAt||failed)return "unavailable";
-    settle(at);
     const p=seats.get(user.seat);
     if(!p?.ready||p.offline||players.get(p.id)!==p||p.guild!==user.guild)return "denied";
     const skills=skillInfo(user);
@@ -894,46 +934,41 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
     monsters.set(-id,{id:-id,kind,...gate,hp:mhp,mhp,elite,face:0,next:at+500,attack:0});
     revision++;
   }
-  function resolveHit(receipt,damage,at){
-    if(!pending.delete(receipt.id))return;
-    const target=players.get(receipt.to);
-    if(!target||!living(target)||target.life!==receipt.life)return;
-    if(receipt.from>0)record("impact",{from:receipt.from,to:receipt.to,amount:Math.min(target.hp,damage)});
-    target.hp=Math.max(0,target.hp-damage);
+  function hurt(from,target,damage,at,reflected=false){
+    if(!target?.ready||!living(target)||target.protect>at||target.guild===from.guild||target.guild===from.guardianGuild)return 0;
+    const raw=from.id>0?damage*(rules.pvp/100):damage;
+    if(!(raw>0))return 0;
+    combat.sustain(target,at);
+    const defended=combat.defend(target,raw,at,from);
+    const amount=Math.min(target.hp,defended);
+    if(!Number.isFinite(amount)||amount<=0)return 0;
+    record("hurt",{from:from.id,to:target.id,amount,life:target.life});
+    target.hp-=amount;
     if(target.hp===0){
-      if(target.revive>0){
-        target.revive--;target.revivesUsed=(target.revivesUsed??0)+1;
-        target.hp=target.mhp;target.protect=at+1000;
+      const kaizel=target.effects.kaizel?.until>at?target.effects.kaizel.revive:0;
+      target.effects={};target.fields={};
+      if(target.revive>0||kaizel){
+        if(!kaizel){
+          target.revive--;target.revivesUsed=(target.revivesUsed??0)+1;
+        }
+        target.hp=target.mhp*(kaizel||1);target.protect=at+1000;
         target.life++;
         record("revive",{to:target.id});
       }else{
         target.deaths++;
         target.respawnMs=1000*Math.min(rules.respawnMax,rules.respawn+rules.respawnStep*(target.deaths-1));
         target.respawn=at+target.respawnMs;
-        if(receipt.guild){
-          const row=round.rows.find(r=>r.id===receipt.guild);
+        if(from.guild){
+          const row=round.rows.find(r=>r.id===from.guild);
           row.kills++;
           queueProgress(row);
-          record("kill",{by:receipt.name,victim:target.name});
+          record("kill",{by:from.name,victim:target.name});
         }
       }
       persist();
-    }
+    }else if(!reflected)combat.reflect(target,from,amount,at);
     dirty=true;
-  }
-  function hurt(from,target,damage,at){
-    if(!target?.ready || !living(target) || target.protect>at || target.guild===from.guild || target.guild===from.guardianGuild)return;
-    const amount=from.id>0?damage*(rules.pvp/100):damage;
-    if(amount<=0)return;
-    const hit={id:++nextReceipt,from:from.id,to:target.id,life:target.life,amount,until:at+900,
-      guild:from.guild,name:from.name};
-    pending.set(hit.id,hit);
-    record("hurt",{id:hit.id,from:from.id,to:hit.to,amount,life:hit.life});
-  }
-  // Clients resolve evasion, armor, immunity, shields and card reactions via
-  // hurtPlayer. Missing receipts spend the original hit, never skip it.
-  function settle(at){
-    for(const hit of pending.values())if(at>=hit.until)resolveHit(hit,hit.amount,at);
+    return amount;
   }
   function restartBattle(){
     round.restartAt=0;
@@ -944,30 +979,30 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
     for(const [key,{id,life,deaths,respawn,respawnMs,name,guild,look,build,stats,mhp}] of seats){
       seats.set(key,{id,life,deaths,respawn,respawnMs,name,guild,look,build,stats,mhp,hp:mhp,waiting:true});
     }
-    players.clear();monsters.clear();pending.clear();budgets.clear();
+    players.clear();monsters.clear();budgets.clear();
     host=null;nextSpawn=0;events=[];revision++;
   }
-  function damage(p,hit,at){
-    if(!Array.isArray(hit))return;
-    const [id,amount,epoch,stun,slow]=hit;
+  function strike(p,id,amount,at,reflected=false){
     const guard=round.guardian;
     const target=id===0?CENTER:id>0?players.get(id):id===guard?.id?guard:monsters.get(id);
     if(guard && target===guard && guard.guardianGuild===p.guild)return;
-    if(!target || !Number.isSafeInteger(id) || !Number.isFinite(amount)||amount<=0||amount>1000000 ||
-       distance(p,target)>1450 || id===0&&(at<round.metalProtectedUntil||p.guild===round.holder||epoch!==round.sequence) ||
-       id>0&&(target.guild===p.guild||target.life!==epoch||!living(target)))return;
-    // Limit repeated reports across reconnects, separately per target so
+    if(!target||!living(p)||!Number.isFinite(amount)||amount<=0||
+       id===0&&(!round.hp||at<round.metalProtectedUntil||p.guild===round.holder)||
+       id>0&&(target.guild===p.guild||!living(target)))return 0;
+    // Limit burst damage across reconnects, separately per target so
     // real area hits on a crowd don't consume another target's allowance.
     const key=p.id+":"+id;
     const budget=budgets.get(key)??{at,credit:MAX_HIT};
     budget.credit=Math.min(MAX_HIT,budget.credit+Math.max(0,at-budget.at)*1.5);
     const dealt=Math.min(amount,budget.credit);
     budgets.set(key,{at,credit:budget.credit-dealt});
-    if(!dealt)return;
+    if(!dealt)return 0;
     p.protect=0;dirty=true;
+    if(id>0)return hurt(p,target,dealt,at,reflected);
+    if(id===0)regenerateMetal(at);
+    const loss=Math.min(id===0?round.hp:target.hp,dealt);
+    record("impact",{from:p.id,to:id,amount:loss});
     if(id===0){
-      // An accepted hit may arrive before the next server frame.
-      regenerateMetal(at);
       round.hp=Math.max(0,round.hp-dealt);
       if(round.hp>0){
         round.metalRegenAt=rules.regenPercent?at+(rules.regenDelay+rules.regenInterval)*1000:0;
@@ -981,8 +1016,6 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
         persist();
         announce("capture",round,row);
       }
-    }else if(id>0){
-      hurt(p,target,dealt,at);
     }else{
       target.hp=Math.max(0,target.hp-dealt);
       if(target===guard){
@@ -992,56 +1025,47 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
           record("defeated",{monster:target.kind});
           persist();
         }
-        return;
+        return loss;
       }
       if(!target.hp){
         monsters.delete(id);revision++;
         p.gems[id]=WAR_MONSTERS[target.kind].exp*(target.elite?5:1);
         const chest=target.elite||random()<.0025;
         if(chest)p.boxes[id]=true;
-        record("slain",{id,by:p.id,...chest?{chest:true}:{}});
-        p.hp=Math.min(p.mhp,p.hp+35*(1+(p.stats.potionMult||0)));
+        const food=target.elite||random()<.015||p.hp<p.mhp*.4&&at-(p.lastMeatAt??round.start)>45000;
+        if(food){p.food[id]=true;p.lastMeatAt=at;}
+        if(combat.extraGem(p,target))p.extraGems[id]=WAR_MONSTERS[target.kind].exp;
+        record("slain",{id,by:p.id,...chest?{chest:true}:{},...food?{food:true}:{}});
+        combat.monsterKill(p);
       }
     }
-    if(id && (stun>0||slow>0)&&Number.isFinite(stun)&&Number.isFinite(slow))
-      record("control",{to:id,stun:clamp(stun,0,1),slow:clamp(slow,0,2)});
+    return loss;
   }
   function hostReport(list,at){
     if(!Array.isArray(list)||list.length>45)return;
     for(const row of list){
       if(!Array.isArray(row))continue;
-      const [id,x,y,face,victim]=row, mob=monsters.get(id);
-      if(!mob || !moved(mob,x,y,120))continue;
+      const [id,x,y,face]=row,mob=monsters.get(id);
+      if(!mob||mob.stunnedUntil>at||!moved(mob,x,y,120))continue;
       if(Number.isInteger(face))mob.face=face&7;
-      const target=players.get(victim), def=WAR_MONSTERS[mob.kind];
-      if(!target || !target.ready || mob.next>at || distance(mob,target)>def.radius+90)continue;
+    }
+  }
+  // The elected host animates pursuit but cannot choose victims or suppress
+  // contact damage by withholding a collision report.
+  function melee(at){
+    for(const mob of monsters.values()){
+      if(mob.next>at||mob.stunnedUntil>at)continue;
+      const def=WAR_MONSTERS[mob.kind];
+      let target,range=def.radius+40;
+      for(const q of players.values()){
+        if(!q.ready||!living(q)||q.protect>at)continue;
+        const d=distance(q,mob);
+        if(d<=range){range=d;target=q;}
+      }
+      if(!target)continue;
       mob.next=at+1250;mob.attack=at;
       hurt(mob,target,def.damage*(mob.elite?1.5:1),at);
     }
-  }
-  function support(p,raw){
-    const src=raw?.src;
-    if(!p.skills.includes(src))return;
-    const effect={src};
-    if(src==="blessing" && Array.isArray(raw.buffs)){
-      effect.buffs=raw.buffs.slice(0,4).filter(row=>Array.isArray(row)&&row.length===3&&
-        ["blessing","castHaste","haste","regen"].includes(row[0])&&
-        Number.isFinite(row[1])&&row[1]>=0&&row[1]<=1&&Number.isFinite(row[2])&&row[2]>0&&row[2]<=60);
-    }else if(src==="potion_pitcher"){
-      const potion=raw.potion;
-      if(!potion||typeof potion.id!=="string"||potion.id.length!==36||
-          players.get(potion.to)?.guild!==p.guild||!Number.isFinite(potion.amount)||!Number.isFinite(potion.regen))return;
-      effect.potion={id:potion.id,to:potion.to,amount:clamp(potion.amount,0,500),regen:clamp(potion.regen,0,50)};
-    }else if(["heal","sanctuary","aqua_benedicta","advanced_slim_pitcher"].includes(src)&&Number.isFinite(raw.heal)){
-      effect.heal=clamp(raw.heal,0,500);
-      if(src!=="heal"){
-        if(!Array.isArray(raw.area)||raw.area.length!==3||!raw.area.every(Number.isFinite)||
-            Math.hypot(raw.area[0]-p.x,raw.area[1]-p.y)>900||raw.area[2]<=0||raw.area[2]>520)return;
-        // Slim Pitcher is centered on the caster, unlike a ground-targeted zone.
-        effect.area=src==="advanced_slim_pitcher"?[p.x,p.y,raw.area[2]]:raw.area;
-      }
-    }else return;
-    record("support",{from:p.id,guild:p.guild,effect,x:p.x,y:p.y});
   }
   function control(id,input){
     const at=now();
@@ -1052,44 +1076,38 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
     p.seq=input.seq;
     if(!p.ready){
       p.ready=true;
+      p.regenAt=at;
+      if(p.regen5At<=at)p.regen5At=at+5000;
       if(!p.entered){p.protect=at+2200;p.entered=true;}
       revision++;
     }
     p.lastPacket=at;
-    settle(at);
     if(!living(p))return;
+    combat.sustain(p,at);
     p.moveCredit=Math.min(220,p.moveCredit+clamp(at-p.lastMove,0,500)*.55);p.lastMove=at;
     if(Number.isFinite(input.x)&&Number.isFinite(input.y)){
       const delta=Math.hypot(input.x-p.x,input.y-p.y);
-      if(moved(p,input.x,input.y,p.moveCredit))p.moveCredit-=delta;
+      if(moved(p,input.x,input.y,p.moveCredit)){
+        p.moveCredit-=delta;
+        if(delta)p.movedAt=at;
+      }
     }
     if(Number.isInteger(input.face))p.face=input.face&7;
-    if(Array.isArray(input.receipts))for(const row of input.receipts.slice(0,64)){
-      if(!Array.isArray(row))continue;
-      const [key,value]=row, hit=pending.get(key);
-      if(hit?.to===id&&Number.isFinite(value)&&value>=0&&value<=Math.ceil(hit.amount*1.2))
-        resolveHit(hit,value,at);
-    }
-    if(!living(p))return;
-    if(input.heal>0&&Number.isFinite(input.heal)){
-      if(!p.healAt||at-p.healAt>=1000){p.healAt=at;p.healed=0;}
-      const amount=Math.min(input.heal,Math.max(0,p.mhp*.35-p.healed),p.mhp-p.hp);
-      p.healed+=amount;p.hp+=amount;
-    }
-    if(Array.isArray(input.casts))for(const cast of input.casts.slice(0,8)){
-      if(!validDuelCast(cast))continue;
-      const skill=cast[0].replace(/@bow$/,"");
-      if(!p.skills.includes(skill)&&skill!==WAR_WEAPONS[p.build.gear.weapon].attack)continue;
-      if(skill==="advanced_martyr")p.hp=Math.max(1,p.hp-p.mhp*.05);
-      p.attack=at;
-      record("cast",{from:id,cast});
-    }
-    if(Array.isArray(input.support))for(const effect of input.support.slice(0,8))support(p,effect);
-    if(Array.isArray(input.hits))for(const hit of input.hits.slice(0,64)){
-      damage(p,hit,at);
+    if(Array.isArray(input.actions)){
+      for(const intent of input.actions.slice(0,8)){
+        if(!intent||!living(p)||failed)continue;
+        const {skill,target,life}=intent;
+        if(target!=null){
+          if(!Number.isSafeInteger(target))continue;
+          if(target===0&&life!==round.sequence)continue;
+          if(target>0&&players.get(target)?.life!==life)continue;
+        }
+        combat.cast(p,skill,target,at);
+      }
     }
     if(id===host)hostReport(input.mobs,at);
     dirty=true;
+    if(Array.isArray(input.actions)&&input.actions.length)return {at,cooldowns:{...p.cooldowns}};
   }
   function entities(){
     const all=[...players.values(),...monsters.values()];
@@ -1100,15 +1118,20 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
     const at=now();
     boundary(at);
     if(!failed){
-      settle(at);
       for(const p of players.values()){
         if(p.offline&&p.offline<=at){players.delete(p.id);revision++;continue;}
         // During the five-second disconnect grace period, leave the revival
         // to admit() so a late exit cannot turn it into a fresh corner spawn.
         if(!p.offline&&p.respawn&&at>=p.respawn)beginLife(p,at);
+        if(!p.offline&&living(p)&&p.ready){
+          const hp=p.hp;
+          combat.step(p,at);
+          if(hp!==p.hp)dirty=true;
+        }
       }
       if(!eligible(players.get(host)))host=[...players.values()].find(eligible)?.id??null;
       if(host)spawn(at);
+      melee(at);
       defend(at);
       if(at-last>=5000){
         for(const [key,budget] of budgets)if(at-budget.at>5000)budgets.delete(key);
@@ -1124,7 +1147,7 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
     return entities().map(p=>p.id>0?
       {id:p.id,name:p.name,guild:p.guild,look:p.look,mhp:p.mhp}:{id:p.id,kind:p.kind,mhp:p.mhp,elite:p.elite,...(p.guardianGuild?{guardianGuild:p.guardianGuild}:{})});
   }
-  return {join,joinParty,castSkill,skillInfo,reinforce,refreshEmblem,manage,setEmblemRemovals,leave,control,collect,pickChest,status,tick,save,roster,rank,subscribe,history,flushProgress,
+  return {join,joinParty,castSkill,skillInfo,reinforce,refreshEmblem,manage,setEmblemRemovals,leave,control,collect,pickChest,progression,upgrade,status,tick,save,roster,rank,subscribe,history,flushProgress,
     close(){try{save();}finally{history.close();commands.close();}},
     get start(){return round.start;},get epoch(){return round.sequence;},
     // Existing sockets retain the ending battle until its five seconds elapse.

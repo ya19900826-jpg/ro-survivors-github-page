@@ -1,6 +1,7 @@
+import {createGuildWar} from "../server/guild-war.mjs";
+import {createLedger} from "./fixtures/guild-war-ledger.mjs";
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {createGuildWar} from "../server/guild-war.mjs";
 import {createPartyServer} from "../server/party-server.mjs";
 import {defaults,nextSlot,currentSlot,validRules} from "../server/guild-war-settings.mjs";
 import {HOUR,WAR_PROTOCOL,freshBuild} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-rules.js";
@@ -42,9 +43,9 @@ test("Taipei schedule supports daily, weekend, midnight crossings and anchored r
 });
 test("live edits keep health ratio, build, seat and capture sequence and update future healing",t=>{
   let now=HOUR+5000;
-  const arena=createGuildWar({owner,now:()=>now});t.after(()=>arena.close());
+  const arena=createLedger({owner,now:()=>now});t.after(()=>arena.close());
   const seat=arena.join(visitor,hero,build,HOUR);
-  arena.control(seat.id,{t:"native",seq:1,life:1,hits:[[0,2500,0]]});
+  arena.resolve(seat.id,{t:"native",seq:1,life:1,hits:[[0,2500,0]]});
   const before=arena.status();
   assert.equal(before.metal,defaults.hp-2500);
   change(arena,{hp:defaults.hp*2,opening:4,regenDelay:1,regenInterval:1,regenPercent:1,pvp:0});
@@ -121,7 +122,7 @@ test("castle merit is independent of configurable opening and defense ranking po
 test("a manually scheduled battle pays XP only for real breaks regardless of live opening credits",async t=>{
   let now=HOUR+12345;
   const reports=[];
-  const arena=createGuildWar({owner,now:()=>now,reportProgress:r=>reports.push(r)});
+  const arena=createLedger({owner,now:()=>now,reportProgress:r=>reports.push(r)});
   t.after(()=>arena.close());
   change(arena,{enabled:false});
   const start=++now;
@@ -129,7 +130,7 @@ test("a manually scheduled battle pays XP only for real breaks regardless of liv
   assert.deepEqual(arena.join(visitor,hero,build,start),{error:"defender_priority",retryAfterMs:5000});
   now+=5000;
   const away=arena.join(visitor,hero,build,start);
-  arena.control(away.id,{t:"native",seq:1,life:1,hits:[[0,100,0]]});
+  arena.resolve(away.id,{t:"native",seq:1,life:1,hits:[[0,100,0]]});
   await arena.flushProgress();
   assert.deepEqual(reports,[{guild:"away",start,captures:1,kills:0}]);
   now+=5000;
@@ -137,7 +138,7 @@ test("a manually scheduled battle pays XP only for real breaks regardless of liv
   assert.equal(arena.status().attackersEnterAt,now+5000);
   now+=5000;
   const home=arena.join({...owner,seat:"member",guild:owner.id},hero,build,start);
-  arena.control(home.id,{t:"native",seq:1,life:1,hits:[[0,100,1]]});
+  arena.resolve(home.id,{t:"native",seq:1,life:1,hits:[[0,100,1]]});
   await arena.flushProgress();
   assert.equal(arena.rank().find(r=>r.id===owner.id).captures,10);
   assert.equal(arena.rank().find(r=>r.id===owner.id).merit,5);
@@ -149,13 +150,13 @@ test("a manually scheduled battle pays XP only for real breaks regardless of liv
 test("cancel a live siege without awarding the holder, dropping the previous result or archiving the void round",t=>{
   const file=journal(t,()=>arena);
   let now=HOUR+200;
-  let arena=createGuildWar({owner,now:()=>now,file});
+  let arena=createLedger({owner,now:()=>now,file});
   now=HOUR*2+5000;
   const previous=arena.status().previous;
   const events=[];arena.subscribe(e=>events.push(e));
   change(arena,{hp:100});
   const seat=arena.join(visitor,hero,build,HOUR*2);
-  arena.control(seat.id,{t:"native",seq:1,life:1,hits:[[0,100,0]]});
+  arena.resolve(seat.id,{t:"native",seq:1,life:1,hits:[[0,100,0]]});
   const status=arena.status();
   assert.equal(status.holder,"away");
   assert.equal(arena.manage("operator",{mode:"now",version:read(arena).version,rules:{...defaults,enabled:false}}).error,"confirm_cancel");
@@ -171,7 +172,7 @@ test("cancel a live siege without awarding the holder, dropping the previous res
   now+=4*HOUR;
   assert.equal(arena.status().open,false);
   arena.close();
-  arena=createGuildWar({file,now:()=>now});
+  arena=createLedger({file,now:()=>now});
   assert.equal(arena.status().open,false);
   assert.equal(arena.history.list().total,1);
   assert.equal(change(arena,{enabled:true,schedule:"manual",duration:12}).end,now+720000);

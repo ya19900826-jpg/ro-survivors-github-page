@@ -377,6 +377,7 @@ export function openGuildWar({profile,guild,member,native,current,emblem,ticket,
           ? `👑 本場排名　原城主開場已有 ${opening} 次攻佔。每次攻佔得 1 分，${endLabel}時的守方另得 ${round.holdPoints} 分。最高分獲勝，同分依序看原城主、擊殺數、先達成者。`
           : `👑 原城主開場已有 ${opening} 次攻佔。攻佔最多者獲勝，並列時原城主優先，其餘先比擊殺數，再比達成順序。`));
       content.append(text("p",`開戰或戰場重開時，守方公會可先進場，其他公會等 ${DEFENDER_PRIORITY_MS/1000} 秒。無城主時全員可立即進場。進場與復活同時倒數，兩者都結束就能進場。`));
+      content.append(text("p","傷害、減傷、閃避、回血和技能冷卻由伺服器判定。多段攻擊與持續傷害會在施放時合併結算。換裝、復活或重連都會保留剩餘冷卻時間。"));
       if(rule)content.append(text("p",`復活等待 ${rule.respawn} 秒，每次陣亡再增加 ${rule.respawnStep} 秒，最多 ${rule.respawnMax} 秒。`));
       if(round?.castles){
         if(rule.enabled && rule.schedule==="dual" && round.scheduleChanges?.length)

@@ -1,18 +1,39 @@
-import {MAX_PERSONAL_LEVELS,warXpNext,guaranteedChests,chestLimit} from "./standalone-guild-war-rules.js";
+import {warXpNext,guaranteedChests,chestLimit} from "./standalone-guild-war-rules.js";
+import {chestHand,addChest,levelHand,addLevel} from "./standalone-guild-war-rolls.js";
 
-// Shared XP is an absolute server snapshot. Only personal XP is calculated in
-// the native game. A new visit starts at the current floor, without a bonus.
+// Personal and shared XP are awarded on the server. Only the owner receives
+// seed, picks and progress, including on a resumed connection.
 export function warProgress(game,session,native,send){
-  let base=session.level,bonus=0,personalXP=0;
+  const {kit,training,deity}=session.progress;
+  let base=session.level,bonus=session.progress.bonus,personalXP=session.progress.personalXP;
+  const owned={},levels={};
+  let trained=0;
+  const choose=game.choose.bind(game),setDeity=game.setSkillDeity.bind(game);
+  // Elemental infusion can rename the local basic weapon. Its server identity
+  // remains the attack on the issued weapon, including in the upgrade log.
+  const issued=id=>id===game.basicAttack?kit[0]:id;
+  const local=id=>id===kit[0]?game.basicAttack??id:id;
+  const hand=()=>levelHand(session.rollSeed,trained,kit,levels);
+  const display=card=>({...card,id:local(card.id)});
+  game.rollChoices=()=>hand().map(display);
+  game.choose=card=>{
+    const options=hand(),choice=options.findIndex(c=>c.id===issued(card.id));
+    if(choice<0)return;
+    const index=trained++;
+    addLevel(levels,options[choice]);
+    training.push(choice);
+    send({t:"upgrade",index,choice});
+    choose(display(options[choice]));
+  };
+  game.setSkillDeity=id=>{send({t:"upgrade",deity:issued(id)});setDeity(id);};
   let history=session.picks,offer=null,pending=null;
-  const gems=new Set();
+  const gems=new Set(),food=new Set();
   let gemRetryAt=0,nextBatch=0,pickRetryAt=0;
   const chestCost=game.chestCost.bind(game);
   const open=game.tryOpenChest.bind(game);
   const select=game.chooseChest.bind(game);
   const show=game.events.onChest;
   const collect=game.collect.bind(game);
-  const chestOptions=native.chestOptions(game,session.rollKit);
   const drop=game.dropPickup.bind(game);
 
   // Associate the base gem with its confirmed kill. Extra gems and XP
@@ -20,6 +41,7 @@ export function warProgress(game,session,native,send){
   let source=null;
   game.dropGem=(x,y,value)=>{
     const id=source;
+    if(!id)return;
     source=null;
     // Keep the pickup list bounded without losing the IDs of merged gems.
     if(game.pickups.length>500){
@@ -40,12 +62,20 @@ export function warProgress(game,session,native,send){
   };
   game.collect=(pickup,...rest)=>{
     for(const id of pickup.warGems??[])gems.add(id);
+    if(pickup.warFood){
+      food.add(pickup.warFood);pickup.dead=true;
+      return;
+    }
     return collect(pickup,...rest);
   };
   function reward(enemy,event){
     source=event.id;
     try{
       native.rewardMonster(game,enemy,()=>{
+        if(event.food){
+          drop("meat",enemy.x-14,enemy.y+4,0);
+          game.pickups.at(-1).warFood=event.id;
+        }
         if(!event.chest)return;
         drop("chest",enemy.x,enemy.y+6,0);
         game.pickups.at(-1).warBox=event.id;
@@ -61,16 +91,11 @@ export function warProgress(game,session,native,send){
     if(initial)game.recomputeStats();
     else game.leveledUp(delta);
   }
-  game.gainExp=amount=>{
-    if(bonus>=MAX_PERSONAL_LEVELS||!Number.isFinite(amount)||amount<=0)return;
-    personalXP+=amount*game.stats.expMult;
-    while(bonus<MAX_PERSONAL_LEVELS&&personalXP>=warXpNext(base+bonus)){
-      personalXP-=warXpNext(base+bonus);
-      bonus++;
-    }
-    if(bonus===MAX_PERSONAL_LEVELS)personalXP=0;
+  game.gainExp=()=>{};
+  function personal(progress){
+    bonus=progress.bonus;personalXP=progress.personalXP;
     levelUp();
-  };
+  }
   function sync(state,initial=false){
     if(state.level<base)return;
     base=state.level;
@@ -79,11 +104,19 @@ export function warProgress(game,session,native,send){
     levelUp(initial);
   }
   sync(session,true);
+  for(const pick of training){
+    const card=hand()[pick];
+    if(!card)break;
+    addLevel(levels,card);trained++;
+    game.weapons.find(w=>w.id===local(card.id))?.applyUpgrade(card.upgrade);
+    game.pendingLevelUps--;
+  }
+  if(deity)setDeity(local(deity));
 
   // Roll n always uses the same seat seed, starting kit and previous choices.
   // Replay accepted indices in order. Neither leaving an open hand nor
   // re-entering with a different combat RNG state can generate new cards.
-  game.rollChest=()=>native.rollChest(game,session.rollSeed,game.chestsOpened,chestOptions);
+  game.rollChest=()=>chestHand(session.rollSeed,game.chestsOpened,session.rollKit,owned);
   game.chestCost=()=>game.chestsOpened<guaranteedChests(base)?0:chestCost();
   game.tryOpenChest=chest=>{
     if(game.chestsOpened<guaranteedChests(base)||game.chestsOpened>=chestLimit(base)||
@@ -95,6 +128,7 @@ export function warProgress(game,session,native,send){
     const card=offer.cards[choice];
     history[index]=choice;
     pending=offer=null;
+    addChest(owned,card);
     select(card);
   }
   function submit(){
@@ -120,7 +154,9 @@ export function warProgress(game,session,native,send){
       return true;
     }
     if(packet.t==="gems"){
+      personal(packet);
       for(const id of packet.ids)gems.delete(id);
+      for(const id of packet.food??[])food.delete(id);
       gemRetryAt=0;
       return true;
     }
@@ -128,6 +164,11 @@ export function warProgress(game,session,native,send){
   }
   function reconnect(next){
     history=next.picks;
+    personal(next.progress);
+    for(let index=next.progress.training.length;index<training.length;index++)
+      send({t:"upgrade",index,choice:training[index]});
+    const god=game.runItems?.slots.get("skill")?.item;
+    if(god&&!next.progress.deity)send({t:"upgrade",deity:issued(god)});
     gemRetryAt=nextBatch=0;
     if(pending){
       if(history[pending.index]!==undefined)settle(pending.index,history[pending.index]);
@@ -138,10 +179,10 @@ export function warProgress(game,session,native,send){
     if(game.guildWar.waiting)return;
     const now=performance.now();
     if(pending&&now>=pickRetryAt)submit();
-    if(gems.size&&now>=nextBatch&&now>=gemRetryAt){
+    if((gems.size||food.size)&&now>=nextBatch&&now>=gemRetryAt){
       nextBatch=now+100;
       gemRetryAt=now+1500;
-      send({t:"gems",ids:[...gems].slice(0,64)});
+      send({t:"gems",ids:[...gems].slice(0,64),...food.size?{food:[...food].slice(0,64)}:{}});
     }
     if(game.player.dead||game.state!=="playing"||offer)return;
     if(game.pendingLevelUps>0)game.openLevelUp();

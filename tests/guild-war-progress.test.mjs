@@ -1,9 +1,9 @@
+import {createLedger} from "./fixtures/guild-war-ledger.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {mkdtempSync,rmSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
-import {createGuildWar} from "../server/guild-war.mjs";
 import {freshBuild,warXpNext,guaranteedChests,chestLimit,HOUR,CELL,METAL_HP} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-rules.js";
 import {warProgress} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-progress.js";
 
@@ -12,7 +12,7 @@ const kit={...freshBuild("swordsman"),skills:["bash","magnum","endure","shield_b
 const user=seat=>({seat,guild:seat,name:seat,emblem:1});
 function room(file){
   let now=1,seq=0;
-  const make=()=>createGuildWar({now:()=>now,random:()=>0,file});
+  const make=()=>createLedger({now:()=>now,random:()=>0,file});
   let arena=make();
   const enter=name=>arena.join(user(name),hero,kit,arena.start);
   const killer=enter("a");
@@ -25,7 +25,7 @@ function room(file){
     for(let i=0;i<6;i++){
       now+=2000;
       const monster=arena.roster().find(row=>row.id<0);
-      arena.control(killer.id,{t:"native",seq:++seq,life:1,hits:monster?[[monster.id,3000,0]]:[]});
+      arena.resolve(killer.id,{t:"native",seq:++seq,life:1,hits:monster?[[monster.id,3000,0]]:[]});
       const slain=arena.tick().events.find(e=>e.kind==="slain");
       if(slain)return slain.id;
     }
@@ -70,7 +70,7 @@ test("capture resets shared growth and loot, allowing a new build for the same g
   arena.leave(absent.id);
   for(let seq=1;seq<=Math.ceil(METAL_HP/3000);seq++){
     sim.advance(2000);
-    arena.control(b.id,{t:"native",life:b.spawn[6],seq,hits:[[0,3000,0]]});
+    arena.resolve(b.id,{t:"native",life:b.spawn[6],seq,hits:[[0,3000,0]]});
   }
   assert.equal(arena.status().epoch,1);
   assert.equal(arena.status().level,5);
@@ -178,7 +178,7 @@ function client(level=1,picks=[]){
   const sent=[],items=[],paid=[];
   const g={level:1,stats:{expMult:1},state:"playing",player:{dead:false},guildWar:{},pickups:[],
     pendingLevelUps:0,chestsOpened:0,zeny:200,events:{onChest(cards){g.hand=cards;}},
-    recomputeStats(){},leveledUp(){},openLevelUp(){},chestOpts(){return {};},
+    choose(){},setSkillDeity(){},recomputeStats(){},leveledUp(){},openLevelUp(){},chestOpts(){return {};},
     dropPickup(kind,x,y,value){g.pickups.push({kind,x,y,value});},
     collect(p){g.gainExp(p.value);},
     chestCost(){return 30;},
@@ -191,11 +191,10 @@ function client(level=1,picks=[]){
     },
     chooseChest(choice){items.push(choice);g.openingChest.dead=true;g.hand=null;g.state="playing";},
   };
-  const native={chestOptions:game=>game.chestOpts(),
-    rollChest:(_,seed,n)=>[0,1,2].map(i=>({item:seed+n*10+i})),rewardMonster(game,m,chest){
+  const native={rewardMonster(game,m,chest){
     game.dropGem(1,1,20);game.dropGem(2,1,20);chest();
   }};
-  const session={level,exp:0,picks:[...picks],rollSeed:99};
+  const session={level,exp:0,picks:[...picks],rollSeed:99,rollKit:["atk_sword"],progress:{kit:["atk_sword"],training:[],bonus:0,personalXP:0}};
   const growth=warProgress(g,session,native,msg=>sent.push(msg));
   return {g,growth,sent,items,paid};
 }
@@ -204,6 +203,8 @@ test("a late player gets all upgrade choices, private XP caps at +5, no duplicat
   const {g,growth}=client(30);
   assert.deepEqual([g.level,g.pendingLevelUps,g.zeny],[30,29,200]);
   g.gainExp(100000);
+  assert.equal(g.level,30);
+  growth.receive({t:"gems",ids:[],bonus:5,personalXP:0});
   assert.deepEqual([g.level,g.pendingLevelUps,growth.personalXP],[35,34,0]);
   growth.sync({level:35,exp:3});
   growth.sync({level:35,exp:3});
@@ -247,8 +248,8 @@ test("a reconnect recovers an accepted choice without a second spend and a new v
   g.pendingLevelUps=0;
   growth.update();
   g.chooseChest(g.hand[2]);
-  growth.reconnect({picks:[2]});
-  assert.deepEqual(items,[{item:101}]);
+  growth.reconnect({progress:{bonus:0,personalXP:0,training:[]},picks:[2]});
+  assert.equal(items.length,1);
   const fresh=client(5,[2,1]);
   fresh.g.pendingLevelUps=0;
   fresh.growth.update();fresh.growth.update();
@@ -256,21 +257,33 @@ test("a reconnect recovers an accepted choice without a second spend and a new v
   assert.equal(fresh.g.zeny,200);
   fresh.g.tryOpenChest({warBox:-30});
   assert.equal(fresh.g.zeny,170);
-  assert.deepEqual(fresh.items,[{item:101},{item:110}]);
+  assert.equal(fresh.items.length,2);
   assert.equal(fresh.sent.length,0);
 });
 
 test("only the base gem contributes to shared XP and unacknowledged pickups survive reconnect",()=>{
   const {g,growth,sent}=client();
-  growth.reward({x:1,y:2},{id:-1,chest:true});
+  growth.reward({x:1,y:2},{id:-1,chest:true,food:true});
+  assert.deepEqual(g.pickups.map(p=>p.kind),["gem_red","meat","chest"]);
   assert.equal(g.pickups[2].warBox,-1);
   g.collect(g.pickups[0]);g.collect(g.pickups[1]);
   growth.update();growth.update();
-  assert.deepEqual(sent,[{t:"gems",ids:[-1]}]);
-  growth.reconnect({picks:[]});
+  assert.deepEqual(sent,[{t:"gems",ids:[-1],food:[-1]}]);
+  growth.reconnect({progress:{bonus:0,personalXP:0,training:[]},picks:[]});
   growth.update();
   assert.equal(sent.length,2);
-  growth.receive({t:"gems",ids:[-1]});
+  growth.receive({t:"gems",ids:[-1],food:[-1],bonus:1,personalXP:7});
+  assert.equal(growth.personalXP,7);
   growth.update();
   assert.equal(sent.length,2);
+});
+
+test("a renamed basic keeps the issued identity for both upgrades and deity selection",()=>{
+  const {g,sent}=client(20);
+  g.basicAttack="infused";
+  const [card]=g.rollChoices();
+  assert.equal(card.id,g.basicAttack);
+  g.choose(card);
+  g.setSkillDeity(g.basicAttack);
+  assert.deepEqual(sent,[{t:"upgrade",index:0,choice:0},{t:"upgrade",deity:"atk_sword"}]);
 });
