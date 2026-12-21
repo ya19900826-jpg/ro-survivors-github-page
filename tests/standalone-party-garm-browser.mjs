@@ -13,7 +13,8 @@ import {townRealtimeFixture} from "./fixtures/town-realtime.mjs";
 // to 0 and a hung wish stocking in their stash. The party must still always get
 // Garm, nobody's stocking is used, every member has him in its boss list with
 // his sprite loaded, non-hosts see the host's Garm, and the member who takes
-// over keeps him. Stormy Knight's and Garm's personal gifts reach every client.
+// over keeps him. Stormy Knight's and Garm's personal gifts and jewels survive
+// the handoff and reach every remaining player's stash.
 const root=new URL("../",import.meta.url),results=new URL("../test-results/party-garm/",import.meta.url);
 await mkdir(results,{recursive:true});
 const battle=createPartyServer(),battleURL=await battle.listen();
@@ -29,6 +30,7 @@ const townBus=await townRealtimeFixture();
 const hook=`
 Be.fpsCap=true;Be.fpsLimit=15;
 window.__qpTest={world:()=>W,lobby:()=>ce,materials:()=>Pt().materials,stageIndex:id=>We.findIndex(stage=>stage.id===id),sheet:id=>{try{return!!re.sheetInfo(id)}catch{return false}},stockings:()=>Pt().materials[XMAS_STOCKING.item]??0,giveStockings(n){const s=Pt();Yo({...s,materials:{...s.materials,[XMAS_STOCKING.item]:n}});xmasFestivalControls.light(true);},
+ jewels:()=>Pt().jewels??{},
  gs:0,
  make(name,job){const c={...OI(job),id:crypto.randomUUID(),name,slot:0,job,look:{gender:'m',hair:1,hairColor:0,cloth:0},record:II(),createdAt:Date.now(),level:1,jobLevel:1};
    const originalScore=hl;
@@ -119,6 +121,9 @@ try{
     for(const value of people)await value.page.waitForFunction(()=>window.__qpTest.world().runBalls.filter(b=>b===4).length===1,null,{timeout:30000});
     report.stormyBalls=await Promise.all(people.map(value=>value.page.evaluate(()=>[...window.__qpTest.world().runBalls])));
     assert.deepEqual(report.stormyBalls,[[4],[4],[4]]);
+    report.stormyJewels=await Promise.all(people.map(value=>value.page.evaluate(()=>window.__qpTest.world().runJewels)));
+    assert.equal(report.stormyJewels[0].length,1);
+    for(const jewels of report.stormyJewels)assert.deepEqual(jewels,report.stormyJewels[0]);
     console.log("all three players received Stormy Knight's gift");
     await host.page.evaluate(()=>{const w=window.__qpTest.world();if(!w.enemies.some(e=>!e.dead&&e.def.id==="garm"))w.spawnBoss("garm",w.player.x+220,w.player.y);});
     for(const value of rest)await value.page.waitForFunction(()=>window.__qpTest.world().enemies.some(e=>!e.dead&&e.def.id==="garm"&&e.sprite),null,{timeout:30000});
@@ -129,12 +134,23 @@ try{
     const next=after.find(s=>s.host);assert.ok(next&&next.rare==="garm"&&next.inScript&&next.garm,"the new host keeps Garm");
     report.handoffKeepsGarm=true;
     const successor=rest[after.findIndex(s=>s.host)];
-    await successor.page.evaluate(()=>{const w=window.__qpTest.world(),boss=w.enemies.find(e=>!e.dead&&e.def.id==="garm");boss.hp=0;w.killEnemy(boss);});
-    for(const value of rest)await value.page.waitForFunction(()=>window.__qpTest.world().runBalls.includes(5),null,{timeout:30000});
-    await successor.page.evaluate(()=>window.__qpTest.world().events.onGameOver(true));
+    // Settle on the killing tick, before another mobs packet or pickup.
+    const earned=await successor.page.evaluate(()=>{
+      const w=window.__qpTest.world(),boss=w.enemies.find(e=>!e.dead&&e.def.id==="garm");
+      boss.hp=0;w.killEnemy(boss);
+      const jewels=[...w.runJewels];
+      w.events.onGameOver(true);
+      return jewels;
+    });
+    assert.equal(earned.length,2);
+    assert.equal(earned[0],report.stormyJewels[0][0]);
     for(const value of rest)await value.page.locator("#gameover:not(.hidden)").waitFor({timeout:30000});
     report.settledGifts=await Promise.all(rest.map(value=>value.page.evaluate(()=>{const m=window.__qpTest.materials();return[m[22685]??0,m[7036]??0];})));
     assert.deepEqual(report.settledGifts,[[1,1],[1,1]]);
+    const expected={};
+    for(const key of earned)expected[key]=(expected[key]??0)+1;
+    report.settledJewels=await Promise.all(rest.map(value=>value.page.evaluate(()=>window.__qpTest.jewels())));
+    assert.deepEqual(report.settledJewels,[expected,expected]);
   }
   assert.deepEqual(report.errors,[]);report.ok=true;
 }catch(error){report.ok=false;report.error=String(error.stack??error);}

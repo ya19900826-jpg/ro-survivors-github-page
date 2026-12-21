@@ -261,8 +261,9 @@ export function createStandaloneWikiSection(adapters) {
   };
   const jobNames = (definition) => {
     const jobs = adapters.jobs();
-    const names = jobs.filter((job) => adapters.canEquip(
-      { job: job.key, look: { gender: definition.gender ?? "m" } }, definition,
+    // Bard and Dancer are separate wiki entries for the same game job.
+    const names = jobs.filter(({ key, job }) => adapters.canEquip(
+      { job: job?.id ?? key, look: { gender: key === "dancer" ? "f" : "m" } }, definition,
     )).map((job) => job.name);
     return names.length === jobs.length
       ? tr("Todos los jobs", "All jobs", "所有職業", "Todas as classes", "全職業")

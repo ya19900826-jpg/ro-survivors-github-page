@@ -131,7 +131,7 @@ export async function verifySaveSlots({base, startDevice, authKey, character, st
   await dialog.getByRole("button", {name:"取消",exact:true}).click();
   assert.equal(nameOf(bob.row), "BobHero");
   await transfer.click();
-  await page.evaluate(key => localStorage.setItem(key,JSON.stringify({kafra:101,inventory:[]})),stash);
+  await page.evaluate(async key => (await import("./save-storage.js")).progressStorage.setItem(key,JSON.stringify({kafra:101,inventory:[]})),stash);
   await confirm.click();
   await dialog.getByText(/本機進度已變更/).waitFor();
   assert.equal(nameOf(bob.row), "BobHero");
@@ -160,8 +160,10 @@ export async function verifySaveSlots({base, startDevice, authKey, character, st
   assert.doesNotMatch(await page.locator("#npc-text").innerText(), /BobHero|GuestHero/);
   await page.locator("#npc-options button").first().click();
   const prefixes = ["", ...[alice, bob].map(p => accountSlot(authKey(base), p.id))];
-  assert.deepEqual(await page.evaluate(({prefixes,stash}) => prefixes.map(prefix =>
-    JSON.parse(localStorage.getItem(prefix + stash)).kafra), {prefixes, stash}), [101,430,222]);
+  assert.deepEqual(await page.evaluate(async ({prefixes,stash}) => {
+    const {progressStorage} = await import("./save-storage.js");
+    return prefixes.map(prefix => JSON.parse(progressStorage.getItem(prefix + stash)).kafra);
+  }, {prefixes, stash}), [101,430,222]);
   assert.ok(await page.evaluate(prefix => !!localStorage.getItem(prefix + "progress:import"), prefixes[2]));
   await open();
   await transfer.click();

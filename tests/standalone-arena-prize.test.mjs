@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
+import { isProgressKey } from "../ro-survivors-frontend-2026-12-02/save-storage.js";
+import { writeSaveJSON } from "../ro-survivors-frontend-2026-12-02/save-slots.js";
 
 const root = new URL("../ro-survivors-frontend-2026-12-02/", import.meta.url);
 const bundle = readFileSync(new URL("build/main-B5fPZH1M.js", root), "utf8");
@@ -38,6 +40,7 @@ function memoryStorage(entries = {}) {
 function game(storage = memoryStorage(), { standalone = true, prefix = "" } = {}) {
   const context = {
     savePrefix: () => prefix,
+    writeSaveJSON, isProgressKey,
     isStandaloneGame: () => standalone,
     Pt: () => {
       const account = JSON.parse(storage.getItem(prefix + accountKey) ?? "{}");

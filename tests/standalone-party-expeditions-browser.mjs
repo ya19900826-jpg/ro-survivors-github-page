@@ -204,6 +204,10 @@ async function expedition(players,stage,map,mvp){
   await host.evaluate(()=>window.expedition.strike());
   for(const p of players)await p.waitForFunction(id=>window.expedition.world().mvpsKilled.includes(id),mvp);
   for(const p of players)await p.waitForFunction(()=>window.expedition.world().lootUntil>=0);
+  // Both of these MVPs roll two jewels, even when the host is standing on the drop.
+  const jewels=await host.evaluate(()=>window.expedition.world().runJewels);
+  assert.equal(jewels.length,2);
+  assert.deepEqual(await mate.evaluate(()=>window.expedition.world().runJewels),jewels);
   for(const p of players){
     await p.locator("#gameover:not(.hidden)").waitFor();
     assert.equal(await p.locator("#picker").isVisible(),false,"a pending choice cannot cover the results");

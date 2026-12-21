@@ -1,8 +1,58 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {mayaReplicaHp,capturePendingPartyDamage,takePendingPartyDamage,createSharedPartyLoot,partyExtraGemChance,partySpawnExtras,partyBossTimers} from "../ro-survivors-frontend-2026-12-02/standalone-party-combat.js";
+import {mayaReplicaHp,capturePendingPartyDamage,takePendingPartyDamage,createSharedPartyLoot,partyExtraGemChance,partySpawnExtras,partyBossTimers,
+  createPartyEggs,partyBossRewards,recordPartyJewel,syncPartyBossRewards} from "../ro-survivors-frontend-2026-12-02/standalone-party-combat.js";
 import {restoreBossFury,bossAttackRate} from "../ro-survivors-frontend-2026-12-02/standalone-boss-fury.js";
 import {validateBattleData} from "../ro-survivors-frontend-2026-12-02/standalone-party-protocol.js";
+
+function jewelParty(patch={}) {
+  return {
+    standaloneParty:{},localStageLoot:true,script:{},itemTier:()=>3,runJewels:[],pickups:[],
+    spawnJewelPickup(x,y,jewel){
+      const drop={x,y,jewel};
+      this.pickups.push(drop);
+      recordPartyJewel(this,drop);
+    },
+    ...patch,
+  };
+}
+
+test("reconnecting to a tier 3 expedition restores even identical rolls exactly once",()=>{
+  const host=jewelParty(),mate=jewelParty();
+  host.spawnJewelPickup(100,200,"g.str.2");
+  const early=partyBossRewards(host);
+  host.spawnJewelPickup(100,200,"g.str.2");
+  host.pickups.length=0;
+  const latest=partyBossRewards(host);
+  syncPartyBossRewards(mate,latest);
+  syncPartyBossRewards(mate,early);
+  syncPartyBossRewards(mate,latest);
+  assert.deepEqual(mate.runJewels,["g.str.2","g.str.2"]);
+  assert.equal(mate.pickups.length,2);
+  assert.ok(mate.pickups.every(drop=>drop.partyJewel));
+  assert.deepEqual(partyBossRewards(mate),latest);
+  assert.equal(early.jewels.length,1);
+});
+
+test("party jewel snapshots only accept green drops with bounded coordinates and counts",()=>{
+  const row=["g.luk.4",120,200];
+  for(const packet of [{k:"mobs",n:[],u:[],d:[],g:[]},{k:"win",secs:10},{k:"over",win:true}]){
+    assert.ok(validateBattleData(packet));
+    assert.ok(validateBattleData({...packet,jewels:[row]}));
+    for(const jewels of [null,{},[null],[["r.bash.1",0,0]],[["g.str.5",0,0]],[["g.luk.4",1e8,0]],[row,[]],Array(33).fill(row)]){
+      assert.equal(validateBattleData({...packet,jewels}),false);
+      const game=jewelParty();
+      syncPartyBossRewards(game,{...packet,jewels});
+      assert.deepEqual(game.runJewels,[]);
+    }
+  }
+  for(const patch of [{standaloneParty:null},{localStageLoot:false},{pvp:{}},{serverDrops:true},{itemTier:()=>2}]){
+    const game=jewelParty(patch);
+    syncPartyBossRewards(game,{jewels:[row]});
+    assert.deepEqual(game.runJewels,[]);
+    assert.deepEqual(partyBossRewards(game),{});
+  }
+});
 
 test("a reconnect preserves Geffen boss HP, phase and remaining timers on the local clock",()=>{
   const host={time:600},guest={time:2,script:{},itemTier:()=>4};
@@ -18,6 +68,49 @@ test("a reconnect preserves Geffen boss HP, phase and remaining timers on the lo
   }
   assert.deepEqual(partySpawnExtras(host,{def:{id:"baphomet_jr"},summonPower:3}),[3]);
   assert.deepEqual(partySpawnExtras(host,{def:{id:"dark_lord",boss:"mvp"}}),[]);
+});
+
+test("any member missing the pet enables the roll, and only those members hatch the shared egg",()=>{
+  const pets={poring:{egg:9001},garm:{egg:9150},dark_snake_lord:{egg:9148}};
+  for(const owned of [[true,false,false],[false,true,false],[false,false,false],[true,true,true]]){
+    const players=owned.map(hasPet=>{
+      const game={
+        script:{waves:[{pool:["cookie_xmas","garm_baby"]}],bosses:[],rare:{id:"garm"}},
+        noEgg:new Set(hasPet?["garm"]:[]),runEggs:[],
+        netGot(kind,value,ref){assert.equal(kind,"egg");this.runEggs.push(ref);},
+      };
+      game.partyEggs=createPartyEggs(game,pets);
+      assert.deepEqual(game.partyEggs.needed,hasPet?[]:[9150],"only request pets from this stage");
+      return {game,loot:createSharedPartyLoot(game)};
+    });
+    for(const p of players){
+      p.game.coop={mates:new Map(players.filter(m=>m!==p).map((m,i)=>[i,{needEggs:m.game.partyEggs.needed}]))};
+      assert.equal(p.game.partyEggs.canDrop(9150),!owned.every(Boolean),"host choice does not affect eligibility");
+    }
+    if(owned.every(Boolean))continue;
+    const receipt={id:"first",kind:"egg",ref:9150};
+    const host=players[0];
+    host.game.partyEggs.dropped.add(9150);
+    assert.equal(host.game.partyEggs.canDrop(9150),false,"uncollected egg locks further rolls");
+    let saves=0;
+    host.loot.send({shareLoot:()=>true},receipt);
+    assert.equal(host.loot.deferSettlement(()=>saves++),true);
+    for(const [i,p] of players.entries()){
+      p.loot.receive(receipt);
+      p.loot.receive({...receipt,id:"second"});
+      assert.deepEqual(p.game.runEggs,owned[i]?[]:[9150]);
+      assert.equal(p.game.partyEggs.canDrop(9150),false,"a new host remembers a replayed receipt");
+    }
+    assert.equal(saves,1,"a host who already owns the pet can still finish");
+  }
+});
+
+test("a party member only advertises a bounded list of egg item IDs",()=>{
+  const me={k:"me",x:1,y:2,f:0,hp:10,mhp:10};
+  assert.ok(validateBattleData(me),"older clients omit the list");
+  for(const needEggs of [[],[9001,9148,9150]])assert.ok(validateBattleData({...me,needEggs}));
+  for(const needEggs of [null,{},["9150"],[0],[1.5],[1e7],Array(33).fill(9001)])
+    assert.equal(validateBattleData({...me,needEggs}),false);
 });
 
 test("each participant receives one full copy and reconnect receipts cannot duplicate it",()=>{

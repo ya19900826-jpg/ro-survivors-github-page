@@ -1,7 +1,7 @@
 import {saveKey} from "./save-slots.js";
 
-// Use a separate quota from the active localStorage save. Update the full list
-// in one transaction so a failed write cannot drop the oldest backup.
+// Keep the existing history database independent of active progress. Update
+// the list atomically so a failed write cannot drop the oldest backup.
 const database = "ro-survivors.save-history.v1";
 const storeName = "snapshots";
 

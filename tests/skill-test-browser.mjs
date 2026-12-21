@@ -73,18 +73,21 @@ try {
     }
   };
   await town();
-  const snapshot = () => page.evaluate(()=>Object.fromEntries(Object.entries(localStorage).filter(([key]) =>
-    /ro-survivors\.(?:characters|account|pets|cosmetics|achievements|stages-seen|run)\.v1/.test(key))));
-  await page.evaluate(()=>{
+  const snapshot = () => page.evaluate(async () => {
+    const {progressStorage} = await import("./save-storage.js");
+    return Object.fromEntries([...progressStorage.keys()].map(key => [key, progressStorage.getItem(key)]));
+  });
+  await page.evaluate(async () => {
+    const {progressStorage} = await import("./save-storage.js");
+    const {accountSlot} = await import("./save-slots.js");
     // A suspended expedition and another slot must survive byte for byte.
-    localStorage.setItem("ro-survivors.run.v1.practice-test",JSON.stringify({v:1,stage:"prontera",level:5,time:83}));
-    localStorage.setItem("other.ro-survivors.run.v1.2",JSON.stringify({stage:"skill_test",time:75}));
+    progressStorage.setItem("ro-survivors.run.v1.practice-test",JSON.stringify({v:1,stage:"prontera",level:5,time:83}));
+    progressStorage.setItem(accountSlot("other","player")+"ro-survivors.run.v1.2",JSON.stringify({stage:"skill_test",time:75}));
     window.saveMutations = [];
     for(const method of ["setItem","removeItem"]) {
-      const original = Storage.prototype[method];
-      Storage.prototype[method] = function(key,...args) {
-        if(this===localStorage && /ro-survivors\.(?:characters|account|pets|cosmetics|achievements|stages-seen|run)\.v1/.test(key))
-          window.saveMutations.push([method,key]);
+      const original = progressStorage[method];
+      progressStorage[method] = function(key,...args) {
+        window.saveMutations.push([method,key]);
         return original.call(this,key,...args);
       };
     }

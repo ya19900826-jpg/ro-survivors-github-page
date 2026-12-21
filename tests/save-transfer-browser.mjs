@@ -36,6 +36,8 @@ try {
   // so save verification exercises the same paths as a new player.
   const main = await readFile(new URL("ro-survivors-frontend-2026-12-02/build/main-B5fPZH1M.js", root), "utf8");
   await page.route("**/build/main-B5fPZH1M.js", route => route.fulfill({contentType: "text/javascript", body: main + `
+    import {progressStorage as fixtureStorage} from "../save-storage.js";
+    window.testProgress = fixtureStorage;
     window.makeSaveFixture = () => {
       io({...OI('swordsman'),id:'history-1',name:'劍士菲爾',job:'swordsman',slot:0,
         look:{gender:'m',hair:1,hairColor:0,cloth:0},record:II(),createdAt:Date.now(),level:12,jobLevel:8});
@@ -50,11 +52,11 @@ try {
     await click("#sp-play");
     await page.locator("#charselect:not(.hidden)").waitFor();
   };
-  const current = () => page.evaluate(key => JSON.parse(localStorage.getItem(key))[0].level, chars);
+  const current = () => page.evaluate(key => JSON.parse(window.testProgress.getItem(key))[0].level, chars);
   const setLevel = level => page.evaluate(([key, level]) => {
-    const list = JSON.parse(localStorage.getItem(key));
+    const list = JSON.parse(window.testProgress.getItem(key));
     list[0].level = level;
-    localStorage.setItem(key, JSON.stringify(list));
+    window.testProgress.setItem(key, JSON.stringify(list));
   }, [chars,level]);
   const history = async () => {
     await click("#save-history");
@@ -163,6 +165,12 @@ try {
   await loadFile({...original, data:{...original.data, invalid:1}});
   await page.locator("#npc-text").filter({hasText:"相容"}).waitFor();
   await close();
+  const otherJob = structuredClone(original);
+  otherJob.data[chars][0].job = "fork-only-job";
+  await loadFile(otherJob);
+  await page.locator("#npc-text").filter({hasText:"相容"}).waitFor();
+  assert.equal(await page.locator("#npc-text a").count(), 0, "unsupported jobs fail before backup");
+  await close();
   assert.equal((await history()).length, 2);
   await close();
   await loadFile(original);
@@ -217,7 +225,7 @@ try {
   assert.deepEqual(await history(), before);
   await close();
   // A corrupt active save should still allow recovery.
-  await page.evaluate(key => localStorage.setItem(key, "{"), account);
+  await page.evaluate(key => window.testProgress.setItem(key, "{"), account);
   await history();
   await preview(0);
   await restored();
@@ -231,9 +239,9 @@ try {
   await close();
   // Exercise the live split controls, including a denied clipboard write.
   await page.evaluate(key => {
-    const stash = JSON.parse(localStorage.getItem(key));
+    const stash = JSON.parse(window.testProgress.getItem(key));
     stash.unlocks = Array.from({length:250}, () => crypto.randomUUID());
-    localStorage.setItem(key, JSON.stringify(stash));
+    window.testProgress.setItem(key, JSON.stringify(stash));
     navigator.clipboard.writeText = async () => { throw Error("denied"); };
   }, account);
   await click("#save-copy-code");
@@ -252,22 +260,86 @@ try {
   await area.fill(parts.reverse().join("\n"));
   await click(".save-panel button.primary");
   await page.locator("#npc-options .primary").waitFor();
-  await page.evaluate(key => {
-    const originalSet = Storage.prototype.setItem;
-    Storage.prototype.setItem = function(name, value) {
-      if (name === key) {
-        Storage.prototype.setItem = originalSet;
+  await page.evaluate(async key => {
+    // Change the active save after the preview so the import must write it.
+    const storage = window.testProgress;
+    storage.setItem(key, JSON.stringify({...JSON.parse(storage.getItem(key)), kafra: 12345}));
+    await storage.flush();
+    const original = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function(value, name) {
+      if (this.name === "progress" && name === key) {
+        IDBObjectStore.prototype.put = original;
         throw new DOMException("Storage full", "QuotaExceededError");
       }
-      return originalSet.call(this, name, value);
+      return original.call(this, value, name);
     };
-    // Change the active save after the preview so replaceProgress has work to do.
-    originalSet.call(localStorage, key, JSON.stringify({...JSON.parse(localStorage.getItem(key)), kafra: 12345}));
   }, account);
   await confirm();
-  await page.locator("#npc-text").filter({hasText:"未能取代存檔"}).waitFor();
+  await page.locator("#npc-text").filter({hasText:/儲存空間不足.*未能取代存檔.*原進度已保留/}).waitFor();
+  await page.getByRole("link", {name:"下載原有存檔備份"}).waitFor();
   await close();
-  assert.equal(await page.evaluate(key => JSON.parse(localStorage.getItem(key)).kafra, account), 12345);
+  assert.equal(await page.evaluate(key => JSON.parse(window.testProgress.getItem(key)).kafra, account), 12345);
+
+  // A fork may add metadata inside a supported entry. A persistent denial
+  // must leave the blocked key, earlier writes and suspended progress intact.
+  const custom = structuredClone(original);
+  custom.data[account].extra = {label:"測試🌙", data:"x".repeat(32000), literal:"\\u4e2d"};
+  const seen = "ro-survivors.stages-seen.v1.history-1";
+  const readEntries = () => page.evaluate(keys => keys.map(key => window.testProgress.getItem(key)), [chars, account, seen]);
+  await page.evaluate(key => {
+    window.testProgress.setItem(key, '["prontera"]');
+    window.replacements = 0;
+    window.addEventListener("ro-local-save-replaced", () => window.replacements++);
+  }, seen);
+  const beforeFailure = await readEntries();
+  await loadFile(custom);
+  await page.evaluate(key => {
+    const put = IDBObjectStore.prototype.put;
+    window.resetWrites = () => { IDBObjectStore.prototype.put = put; };
+    IDBObjectStore.prototype.put = function(value, name) {
+      if (name === key) throw new DOMException("Blocked", "SecurityError");
+      return put.call(this, value, name);
+    };
+  }, account);
+  await confirm();
+  await page.locator("#npc-text").filter({hasText:/原進度已保留.*儲存權限/}).waitFor();
+  await page.getByRole("link", {name:"下載原有存檔備份"}).waitFor();
+  await page.evaluate(() => window.resetWrites());
+  assert.deepEqual(await readEntries(), beforeFailure);
+  assert.equal(await page.evaluate(() => window.replacements), 0);
+  await close();
+
+  // Model WebKit's two-byte storage for a JSON value with wide characters.
+  await loadFile(custom);
+  await page.evaluate(key => {
+    const set = Storage.prototype.setItem;
+    window.resetWrites = () => { Storage.prototype.setItem = set; };
+    Storage.prototype.setItem = function(name, value) {
+      if (name === key && /[\u0100-\uffff]/.test(value)) throw new DOMException("Full", "QuotaExceededError");
+      return set.call(this, name, value);
+    };
+  }, account);
+  await confirm();
+  await page.locator("#npc-text").filter({hasText:"存檔已匯入"}).waitFor();
+  await page.evaluate(() => window.resetWrites());
+  const [roster, stash, oldSeen] = await readEntries();
+  assert.equal(JSON.parse(roster)[0].level, 12);
+  assert.deepEqual(JSON.parse(stash), custom.data[account]);
+  assert.equal(oldSeen, null);
+  assert.equal(await page.evaluate(() => window.replacements), 1);
+  await close();
+
+  // Exercise the actual JSON import UI beyond the old per-origin quota.
+  const large = structuredClone(original);
+  large.data[account].unlocks = ["x".repeat(6 * 1024 * 1024)];
+  await loadFile(large);
+  await confirm();
+  await page.locator("#npc-text").filter({hasText:"存檔已匯入"}).waitFor();
+  await close();
+  await enter();
+  assert.equal(await page.evaluate(key => JSON.parse(window.testProgress.getItem(key)).unlocks[0].length, account),
+    6 * 1024 * 1024);
+  assert.equal(await page.evaluate(key => localStorage.getItem(key), account), null);
 
   // Show the full roster only in the preview, even with all 15 slots occupied.
   const names = await page.evaluate(async ([key, data]) => {

@@ -3,7 +3,11 @@ import {createGuildWar} from "../server/guild-war.mjs";
 import {defaults} from "../server/guild-war-settings.mjs";
 import {sniperTree} from "./fixtures/guild-war-sniper.mjs";
 import {WAR_CARDS, cardType, SLOTS, PVP_RATIO, METAL_HP, CENTER, CELL, freshBuild} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-rules.js";
-const save=page=>page.evaluate(()=>[localStorage.getItem("ro-survivors.characters.v1"),localStorage.getItem("ro-survivors.account.v1")]);
+const save = page => page.evaluate(async () => {
+  const {progressStorage} = await import("./save-storage.js");
+  const {saveKey} = await import("./save-slots.js");
+  return ["ro-survivors.characters.v1", "ro-survivors.account.v1"].map(key => progressStorage.getItem(saveKey(key)));
+});
 // Interleave equipment types and fill both independent accessory pools.
 const fullSet=[4004,4021,4123,4006,4002,4075,4010,4100,4009,4007,4090,4033,4077,4093,4625,4291,4019,4023];
 const secondWeapon=[4147,4025,4026,4030];

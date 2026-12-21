@@ -1,6 +1,6 @@
 // Two real game clients take the Snow Festival together: the leader picks it in the party stage
 // picker, both land on Lutie Field with snow, a replicated boss cast leaves the same ice for both,
-// and each player gets their own gift ball.
+// and each player gets their own gift ball and green jewel.
 import assert from "node:assert/strict";
 import {spawn} from "node:child_process";
 import {readFile,writeFile,mkdir} from "node:fs/promises";
@@ -44,6 +44,8 @@ const hook=`
 window.__partyTest={
  lobby:()=>ce, stages:()=>We,world:()=>W,launch:()=>standalonePartyLaunch,jobs:()=>[...Wt,...za].map(job=>job.id),mvpDuration:()=>tb,lootCatalog:()=>({card:Number(Object.keys(Zt)[0]),egg:Number(Object.keys(B5)[0])}),
  character:()=>st(window.__partyCharacter),
+ giveGarm(){ww({pets:{garm:{intimacy:910,at:1}}});},
+ savedDrops:()=>({gear:Pt().inventory.filter(item=>item.itemId===2507).length,card:Pt().cards[4235]??0,garm:Bc().pets.garm?.intimacy}),
  make(name,job){const c={...OI(job),id:crypto.randomUUID(),name,slot:0,job,look:{gender:'m',hair:1,hairColor:0,cloth:0},record:II(),createdAt:Date.now(),level:1,jobLevel:1};io(c);window.__partyCharacter=c.id;window.dispatchEvent(new Event('ro-local-save-imported'));},
  auto(){W.autoPick=true;W.autoChest=true;},
  choose(){const choice=W.hand?.level?.[0];if(choice){rf();W.choose(choice);}},
@@ -61,7 +63,8 @@ async function person(name,job,mobile=false,invitation=null){
   page.on("pageerror",error=>{report.errors.push(error.message);console.error(name,error.stack);});
   page.on("websocket",socket=>socket.on("framesent",frame=>{try{const packet=JSON.parse(frame.payload);if(packet.t==="loot")report.sharedReceipts.push(packet.d);if(packet.t==="run"){report.packetKinds[packet.d.k]=(report.packetKinds[packet.d.k]??0)+1;if(!report.battleDestinations.includes(socket.url()))report.battleDestinations.push(socket.url());}}catch{}}).on("framereceived",frame=>{try{const raw=JSON.parse(frame.payload),message=Array.isArray(raw)?raw[4]?.payload:raw.payload;if(personRef?.inBattle&&message?.kind==='motion'&&message.payload?.seq>=9000)personRef.receivedTownMotion++;}catch{}}));
   await page.addInitScript(()=>{window.__partyErrors=[];Object.defineProperty(navigator,"share",{value:undefined});Object.defineProperty(navigator,"clipboard",{value:{writeText:async value=>{window.__copiedPartyInvite=value;}}});});
-  await page.route("**/build/main-B5fPZH1M.js",r=>r.fulfill({contentType:"text/javascript",body:main+hook}));
+  // Force just the egg roll, leaving the stage, ownership and pickup checks intact.
+  await page.route("**/build/main-B5fPZH1M.js",r=>r.fulfill({contentType:"text/javascript",body:main.replace("ge()<un(!!e.def.boss)*c","0<un(!!e.def.boss)*c")+hook}));
   await page.route("**/standalone-party-client.js",r=>r.fulfill({contentType:"text/javascript",body:clientSource.replace('case "error": onError(message.error);break;','case "error": window.__partyErrors.push(message.error);onError(message.error);break;').replace('const ws=new WebSocketImpl(socketURL.href);socket=ws;','const ws=new WebSocketImpl(socketURL.href);socket=ws;window.__partyTestSocket=ws;').replace('function connect(){','function connect(){if(window.__holdPartyReconnect)return;')}));
   await page.route("**/standalone-town-chat-feed.js",r=>r.fulfill({contentType:"text/javascript",body:feedSource.replace("staleMs=30000","staleMs=3000")}));
   await page.route("**/standalone-town-config.json",r=>r.fulfill({json:town}));
@@ -109,6 +112,7 @@ try{
   }
   await a.page.waitForFunction(()=>!document.querySelector('[data-party-action="start"]').disabled,null,{timeout:15000});
   report.tripAccepted=true;
+  await a.page.evaluate(()=>window.__partyTest.giveGarm());
   await a.page.locator('[data-party-action="start"]').click();
   for(const person of people){await person.page.waitForFunction(()=>window.__partyTest.world()?.coop,null,{timeout:60000});await person.page.evaluate(()=>window.__partyTest.auto());}
   for(const person of people)await person.page.waitForFunction(()=>{const w=window.__partyTest.world();return w?.coop?.started&&w.coop.mates.size===1&&[...w.coop.mates.values()].every(m=>m.avatar.player);},null,{timeout:60000});
@@ -118,7 +122,13 @@ try{
     assert.deepEqual({map:state.map,stage:state.stage,season:state.season,snow:state.snow},{map:"xmas_fild01",stage:"xmas",season:true,snow:true},person.name);
   }
   report.lutieFieldForBoth=true;
-  for(const person of people)await person.page.evaluate(()=>{const w=window.__partyTest.world();w.spawn=()=>{};for(const weapon of w.weapons)weapon.timer=99999;});
+  for(const person of people)await person.page.evaluate(()=>{const w=window.__partyTest.world();w.god=true;w.spawn=()=>{};for(const weapon of w.weapons)weapon.timer=99999;});
+  // Either client can finish loading first. Make the pet owner the battle host.
+  if(await hostOf(people)===b){
+    await b.page.evaluate(()=>window.__partyTestSocket.send(JSON.stringify({t:"away",away:true})));
+    await a.page.waitForFunction(()=>window.__partyTest.world().coop.isHost);
+    await b.page.evaluate(()=>window.__partyTestSocket.send(JSON.stringify({t:"away",away:false})));
+  }
   // The host's Ice Titan casts Frozen Stomp: the replicated cast leaves the same ice for everyone.
   const host=await hostOf(people);
   const titan=await host.page.evaluate(()=>{const w=window.__partyTest.world(),e=w.spawnBoss("ice_titan",w.player.x+260,w.player.y);return{nid:null,ok:!!e};});
@@ -135,9 +145,53 @@ try{
   assert.deepEqual(ice[0],ice[1],"both players get the same ice patch");
   report.sharedIce=ice[0];
   // Each player gets their own Christmas Gift, also when another player lands the killing blow.
-  await host.page.evaluate(()=>{const w=window.__partyTest.world(),boss=w.enemies.find(e=>e.def.id==="ice_titan"&&!e.dead);boss.hp=0;w.killEnemy(boss);});
+  await host.page.evaluate(()=>{const w=window.__partyTest.world(),boss=w.enemies.find(e=>e.def.id==="ice_titan"&&!e.dead);boss.x=w.player.x+900;boss.hp=0;w.killEnemy(boss);});
   for(const person of people)await person.page.waitForFunction(()=>window.__partyTest.world().runBalls.includes(3),null,{timeout:15000});
   report.giftEach=true;
+  // Let the teammate pick theirs up first. Both clients must be able to identify
+  // the same drop and picking it up must only credit each player once.
+  const ordered=[people.find(person=>person!==host),host];
+  report.jewels=[];
+  for(const person of ordered){
+    const key=await person.page.evaluate(()=>{
+      const w=window.__partyTest.world(),drop=w.pickups.find(p=>p.kind==="drop"&&p.value===2);
+      if(!drop)throw Error("Missing Ice Titan jewel");
+      drop.vacuum=drop.magnet=true;
+      return drop.jewel??null;
+    });
+    await person.page.waitForFunction(()=>!window.__partyTest.world().pickups.some(p=>p.kind==="drop"&&p.value===2),null,{timeout:10000});
+    report.jewels.push({key,earned:await person.page.evaluate(()=>window.__partyTest.world().runJewels)});
+  }
+  const jewel=report.jewels[1].key;
+  assert.match(jewel,/^g\.(str|agi|vit|int|dex|luk)\.[0-4]$/);
+  assert.deepEqual(report.jewels,[{key:jewel,earned:[jewel]},{key:jewel,earned:[jewel]}]);
+  // Place a Christmas Cookie's gear and card beside the real Garm egg.
+  // Only the non-host walks up to collect the drops.
+  report.ground=await a.page.evaluate(()=>{
+    const w=window.__partyTest.world(),x=w.player.x+600,y=w.player.y;
+    w.dropPickup("loot",x,y,0,2507,3,"cookie_xmas");
+    w.dropPickup("card",x,y,0,4235,3);
+    const boss=w.spawnBoss("garm",x,y);
+    boss.x=x;boss.y=y;boss.hp=0;w.killEnemy(boss);
+    return w.pickups.filter(p=>["loot","card","egg"].includes(p.kind)).map(p=>p.ref);
+  });
+  assert.deepEqual(report.ground,[2507,4235,9150]);
+  await b.page.waitForFunction(()=>window.__partyTest.world().pickups.some(p=>p.kind==="egg"&&p.ref===9150));
+  await b.page.evaluate(()=>{
+    const w=window.__partyTest.world(),egg=w.pickups.find(p=>p.ref===9150);
+    w.player.x=egg.x;w.player.y=egg.y+20;
+  });
+  for(const person of people)await person.page.waitForFunction(()=>{
+    const w=window.__partyTest.world();
+    return w.runCards.includes(4235)&&w.runLoot.some(item=>item.id===2507);
+  });
+  await b.page.waitForFunction(()=>window.__partyTest.world().runEggs.includes(9150));
+  report.eggs=await Promise.all(people.map(p=>p.page.evaluate(()=>window.__partyTest.world().runEggs)));
+  assert.deepEqual(report.eggs,[[],[9150]]);
+  await a.page.evaluate(()=>window.__partyTest.end(true));
+  for(const person of people)await person.page.locator("#gameover:not(.hidden)").waitFor();
+  report.saved=await Promise.all(people.map(p=>p.page.evaluate(()=>window.__partyTest.savedDrops())));
+  assert.deepEqual(report.saved,[{gear:1,card:1,garm:910},{gear:1,card:1,garm:250}]);
   assert.deepEqual(report.errors,[]);report.ok=true;
 }catch(error){
   report.ok=false;report.error=error.stack;console.error(error);

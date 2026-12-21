@@ -4,7 +4,8 @@ export async function verifyPyramidPlayerContinuity(page) {
   const result = await page.evaluate(async () => {
     const t = window.__roTest, originalCharacter = structuredClone(t.st("browser-test"));
     const originalAccount = structuredClone(t.Pt()), originalAchievements = structuredClone(t.achievements());
-    const runKey = "ro-survivors.run.v1.browser-test", originalRun = localStorage.getItem(runKey);
+    const {progressStorage} = await import("./save-storage.js");
+    const runKey = "ro-survivors.run.v1.browser-test", originalRun = progressStorage.getItem(runKey);
     let w;
     const prepare = async (saved, bank = 1) => {
       t.close();
@@ -112,7 +113,7 @@ export async function verifyPyramidPlayerContinuity(page) {
       t.close(); t.hideGameover();
       if (originalCharacter) t.io(originalCharacter);
       t.Yo(originalAccount); t.saveAchievements(originalAchievements);
-      if (originalRun === null) localStorage.removeItem(runKey); else localStorage.setItem(runKey, originalRun);
+      if (originalRun === null) progressStorage.removeItem(runKey); else progressStorage.setItem(runKey, originalRun);
     }
   });
   for (const state of result.resumes) assert.deepEqual(state, result.before);

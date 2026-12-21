@@ -304,6 +304,8 @@ test("wiki section lists collection-only gear, skipping stage drops, with equipp
   const { createStandaloneWikiSection } = await import("../ro-survivors-frontend-2026-12-02/standalone-content.js");
   const gearDefinitions = {
     13301: { id: 13301, slot: "weapon", wtype: "수리검", jobs: ["ninja"] },
+    1950: { id: 1950, slot: "weapon", wtype: "채찍", jobs: ["bard"], gender: "f" },
+    1901: { id: 1901, slot: "weapon", wtype: "악기", jobs: ["bard"], gender: "m" },
     1124: { id: 1124, slot: "head_top" },
     2299: { id: 2299, slot: "armor" },
   };
@@ -312,9 +314,11 @@ test("wiki section lists collection-only gear, skipping stage drops, with equipp
     gearDefinitions,
     itemName: (id) => `Item <${id}>`,
     itemIcon: (id) => `icon-${id}.png`,
-    canEquip: (character, definition) => !definition.jobs || definition.jobs.includes(character.job),
+    canEquip: (character, definition) => (!definition.jobs || definition.jobs.includes(character.job))
+      && (!definition.gender || definition.gender === character.look.gender),
     droppedIds: () => new Set([2299]),
-    jobs: () => [{ key: "ninja", name: "Ninja" }, { key: "thief", name: "Thief" }],
+    jobs: () => [{ key: "ninja", name: "Ninja" }, { key: "thief", name: "Thief" },
+      { key: "bard", job: { id: "bard" }, name: "Bard" }, { key: "dancer", job: { id: "bard" }, name: "Dancer" }],
     weaponTypeName: (wtype) => (wtype === "수리검" ? "Huuma" : null),
     slotName: (slot) => slot,
     image: (src) => `<img src="${src}">`,
@@ -326,6 +330,8 @@ test("wiki section lists collection-only gear, skipping stage drops, with equipp
   assert.match(html, /Huuma/);
   assert.match(html, /Item &lt;13301&gt;/);
   assert.match(html, /<small>Ninja<\/small>/);
+  assert.match(html, /Item &lt;1950&gt;<\/b><small>Dancer<\/small>/);
+  assert.match(html, /Item &lt;1901&gt;<\/b><small>Bard<\/small>/);
   assert.match(html, /All jobs/);
   assert.doesNotMatch(html, /Item &lt;2299&gt;/);
 });

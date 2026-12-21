@@ -1,7 +1,7 @@
 // Select a namespace in this document only. Another tab changing identity
 // must never redirect a running game's writes. Portable saves keep plain keys.
 const authPrefix = "ro-survivors.cloud-auth.v1:";
-const slotPrefix = "ro-survivors.slot.v1:";
+export const slotPrefix = "ro-survivors.slot.v1:";
 const assignmentKey = slotPrefix + "legacy";
 
 export function accountSlot(storageKey, owner) {
@@ -63,6 +63,29 @@ export function selectSaveSlot(storageKey, owner) {
 
 export const savePrefix = () => activePrefix;
 export const saveKey = key => activePrefix + key;
+
+// WebKit may charge two bytes per code unit for an entire JSON value with
+// even one wide character. Retry as plain JSON that older clients can read.
+// Gameplay writes need the same fallback as imports and cloud restores.
+export function writeSaveJSON(storage, key, json) {
+  try {
+    storage.setItem(key, json);
+    return json;
+  } catch (error) {
+    if (error?.name !== "QuotaExceededError" || !/[\u0100-\uffff]/.test(json)) throw error;
+    // Each escape adds five characters. Avoid expanding text-heavy saves.
+    let extra = 0;
+    for (let i = 0; i < json.length; i++) {
+      if (json.charCodeAt(i) > 127 && (extra += 5) >= json.length) throw error;
+    }
+    const escaped = json.replace(/[\u0080-\uffff]/g, c => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
+    // String.replace can retain the input's wide backing buffer in WebKit.
+    const ascii = new TextDecoder().decode(new TextEncoder().encode(escaped));
+    storage.setItem(key, ascii);
+    return ascii;
+  }
+}
+
 export const sessionSave = {
   getItem: key => sessionStorage.getItem(saveKey(key)),
   setItem: (key, value) => sessionStorage.setItem(saveKey(key), value),

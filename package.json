@@ -19,7 +19,7 @@
     "test:wiki": "node --test tests/standalone-wiki.test.mjs && node tests/standalone-wiki-browser.mjs",
     "test:phone": "node tests/phone-ui-browser.mjs",
     "test:presets": "node tests/standalone-presets-browser.mjs",
-    "test:saves": "node --test tests/save-transfer.test.mjs tests/save-slots.test.mjs tests/cloud-save-sync.test.mjs && node tests/save-transfer-browser.mjs && node tests/cloud-save-browser.mjs",
+    "test:saves": "node --test tests/save-transfer.test.mjs tests/save-slots.test.mjs tests/cloud-save-sync.test.mjs && node tests/save-storage-browser.mjs && node tests/save-transfer-browser.mjs && node tests/cloud-save-browser.mjs",
     "test:inventory": "node tests/inventory-browser.mjs && node tests/inventory-skills-browser.mjs",
     "test:gameover-loot": "node tests/gameover-loot-browser.mjs",
     "test:battle-controls": "node --test tests/battle-controls.test.mjs && node tests/battle-controls-browser.mjs",

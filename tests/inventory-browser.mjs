@@ -26,6 +26,7 @@ try {
   await page.route("**/build/main-B5fPZH1M.js", route => route.fulfill({
     contentType: "text/javascript",
     body: main + `
+      import {progressStorage as fixtureProgress} from "../save-storage.js";
       window.stockTest = {
         make() {
           const inventory = Array.from({ length: 6000 }, (_, index) => ({
@@ -34,6 +35,7 @@ try {
           }));
           inventory[1].safe = true;
           inventory[2].cards[0] = 4115;
+          for (const item of inventory.slice(0, 60)) item.isNew = true;
           Yo({ ...Pt(), inventory, cards: { 4115: 5 } });
           io({ ...OI("swordsman"), starterGiven: true, id: "seller", name: "測試商人", slot: 0, job: "swordsman",
             look: { gender: "m", hair: 1, hairColor: 0, cloth: 0 }, record: II(), createdAt: Date.now(),
@@ -41,6 +43,60 @@ try {
           st("seller");
         },
         panel: () => A3("seller"),
+        openDancer() {
+          const archer = { ...OI("archer"), id: "performer", name: "測試舞者", slot: 1, job: "archer",
+            jobLevel: 50, look: { gender: "f", hair: 1, hairColor: 0, cloth: 0 }, record: II(), createdAt: Date.now() };
+          // A suspended expedition defers conversion of older second-job saves.
+          kI(archer.id, { v: 1, stage: "prontera", time: 83 });
+          io({ ...archer, promotion: "bard" });
+          Yo({ ...Pt(), kafra: 50000 });
+          const purchase = createStandaloneCollectionStore(collectionAdapters).buyGear(archer.id, 1954);
+          const stash = Pt();
+          Yo({ ...stash, inventory: stash.inventory.filter(entry => entry.uid !== purchase.item.uid) });
+          if (!Jv().has(1954)) throw Error("A purchased whip must unlock before the wardrobe opens");
+          const dancer = st(archer.id);
+          for (const id of [1950, 1954, 1958, 1964, 1901]) {
+            const item = { ...Lh(id, ig(id, 4)), uid: "gear-" + id, quality: 4, tier: 4, affixes: [], isNew: true };
+            if (id === 1950) item.cards[0] = 4115;
+            dancer.inventory.push(item);
+          }
+          // Simulate inventory already present in a save from before whip skins.
+          jw(xa(Ir), { ...Pt(), inventory: dancer.inventory });
+          A3(dancer.id);
+          const bard = { ...dancer, look: { gender: "m" } };
+          return [archer, { ...archer, promotion: "hunter" }, bard, dancer].map(hero =>
+            [Ao(hero, Ae[1950]), Ao(hero, Ae[1901])]);
+        },
+        dancerState() {
+          const hero = st("performer");
+          return [hero.job, hero.jobLevel, Qs(hero).weapon, Ah(hero.id)];
+        },
+        advanceDancer() {
+          td("performer");
+          const hero = st("performer");
+          hero.advancedJob = "gypsy";
+          io(hero);
+          A3(hero.id);
+        },
+        async whipState() {
+          const hero = st("performer"), gear = Qs(hero), look = characterSpriteLook(hero);
+          const parts = await Ta(Cn(hero), look, gear);
+          const cards = id => hero.inventory.find(item => item.uid === "gear-" + id).cards.filter(Boolean);
+          return {
+            equipped: hero.equipped.weapon, attack: K5(hero).atk, cards: [cards(1950), cards(1958)],
+            display: gear.weapon, shared: Yf(hero).equip.weapon, advanced: !!look.advancedOutfit,
+            directions: Array.from({length: 8}, (_, dir) => RE(parts, "ready", dir, 0, 0).layers)
+              .filter(layers => layers.some(layer => layer.role === "weapon")).length
+          };
+        },
+        blockWrites(store) {
+          const original = fixtureProgress.setItem;
+          this.restoreWrites = () => { fixtureProgress.setItem = original; };
+          fixtureProgress.setItem = function(key, value) {
+            if (key.endsWith("ro-survivors." + store + ".v1")) throw new DOMException("full", "QuotaExceededError");
+            return original.call(this, key, value);
+          };
+        },
         equipShield() {
           const hero = st("seller"), shield = Lh(2103);
           hero.inventory.push(shield);
@@ -114,6 +170,14 @@ try {
   assert.notEqual(await top(), first);
   await click('#charpanel [data-tab="inv"]');
   assert.equal(await count("#cp-inventory .item-cell"), 48);
+  await page.locator("#cp-only-new").check();
+  const firstCell = page.locator("#cp-inventory .item-cell").first();
+  await firstCell.click();
+  await click("#cp-inventory-pages [data-next]");
+  const nextUid = await firstCell.getAttribute("data-uid");
+  await firstCell.click();
+  assert.equal(await page.locator("#cp-inventory .sel").getAttribute("data-uid"), nextUid);
+  await page.locator("#cp-only-new").uncheck();
   await click("#cp-inventory-pages [data-next]");
   await page.locator("#cp-inventory .item-cell").first().click();
   assert.equal(await count("#cp-inventory .sel"), 1);
@@ -210,6 +274,9 @@ try {
   assert.equal(await apply.count(), 0, "the eye needs no apply button");
   await click('#cp-cos-filters [data-s="weapon"]');
   assert.equal(await count("#cp-cos-shield-eye"), 0);
+  await click('#cp-cos [data-cos="1950"].cos-todo');
+  assert.match(await page.locator("#cp-cos-detail").innerText(), /收藏商店/);
+  assert.ok(await apply.isDisabled());
   await click('#cp-cos-filters [data-s="head_top"]');
   assert.equal(await count("#cp-cos-shield-eye"), 0);
   assert.equal(await count('#cp-cos [data-cos="0"]'), 1, "headgear can still be hidden");
@@ -290,8 +357,91 @@ try {
   assert.equal(swapped.shields, 0);
   assert.equal(swapped.hidden, true);
   assert.equal(swapped.shieldSkill, true);
+  await click("#cp-back");
+  const permissions = await page.evaluate(() => window.stockTest.openDancer());
+  assert.match(await page.locator("#cp-title").innerText(), /舞孃/);
+  assert.deepEqual(permissions, [[false, false], [false, false], [false, true], [true, false]]);
+  await click('#charpanel [data-slot="weapon"]');
+  assert.equal(await count('#cp-eq-list [data-uid^="gear-"] .cand-eq'), 4);
+  await click('#cp-eq-list [data-uid="gear-1954"] .cand-eq');
+  const dancerState = () => page.evaluate(() => window.stockTest.dancerState());
+  const pending = { v: 1, stage: "prontera", time: 83 };
+  assert.deepEqual(await dancerState(), ["archer", 50, 1954, pending]);
+  await click('#charpanel [data-tab="inv"]');
+  await click('#cp-inv-filters [data-f="weapon"]');
+  await page.locator("#cp-only-mine").check();
+  assert.equal(await count('#cp-inventory [data-uid="gear-1901"]'), 0);
+  await page.locator("#cp-only-new").check();
+  assert.equal(await count('#cp-inventory [data-uid^="gear-"]'), 3);
+  await click('#cp-inventory [data-uid="gear-1950"]');
+  assert.equal(await count('#cp-inventory .sel[data-uid="gear-1950"]'), 1);
+  assert.equal(await count('#cp-inventory .sel .new-tag'), 0);
+  const detail = await page.locator("#cp-inv-detail").innerText();
+  assert.match(detail, /舞孃/);
+  assert.doesNotMatch(detail, /吟遊詩人/);
+  await click('#cp-inv-detail [data-equip-slot="weapon"]');
+  assert.deepEqual(await dancerState(), ["archer", 50, 1950, pending]);
+  await click('#cp-inventory [data-uid="gear-1964"]');
+  assert.equal(await count('#cp-inventory [data-uid="gear-1950"]'), 0);
+  await click('#cp-inventory [data-uid="gear-1958"]');
+  assert.equal(await count("#cp-inventory .item-cell"), 1, "keep the last selected new item available");
+  const whipState = () => page.evaluate(() => window.stockTest.whipState());
+  const originalWhip = await whipState();
+  assert.equal(originalWhip.equipped, "gear-1950");
+  assert.ok(Number.isFinite(originalWhip.attack));
+  assert.equal(originalWhip.directions, 8);
+  assert.deepEqual(originalWhip.cards, [[4115], []]);
+  const failWrite = async (store, action) => {
+    await page.evaluate(key => window.stockTest.blockWrites(key), store);
+    try {
+      await action();
+      assert.match(await page.locator("#npc-text").innerText(), /無法儲存/);
+      await click("#npc-options button.primary");
+    } finally {
+      await page.evaluate(() => window.stockTest.restoreWrites());
+    }
+  };
+  const transfer = async () => {
+    await click('#cp-inv-detail [data-equip-slot="weapon"]');
+    await click("#npc-options button.primary");
+  };
+  for (const store of ["characters", "account"]) {
+    await failWrite(store, transfer);
+    assert.deepEqual(await whipState(), originalWhip, "failed switch preserves weapon and fitted cards");
+  }
+  await transfer();
+  const equipped = await whipState();
+  assert.equal(equipped.equipped, "gear-1958");
+  assert.deepEqual(equipped.cards, [[], [4115]]);
+  await page.locator("#cp-only-new").uncheck();
+  assert.equal(await count('#cp-inventory [data-uid^="gear-"]'), 4);
+  const openWhips = async () => {
+    await click('#charpanel [data-tab="cos"]');
+    await click('#cp-cos-filters [data-s="weapon"]');
+  };
+  await openWhips();
+  await click('#cp-cos [data-cos="1950"]');
+  await failWrite("cosmetics", () => apply.click());
+  assert.deepEqual(await whipState(), equipped);
+  for (const advanced of [false, true]) {
+    if (advanced) {
+      await click("#cp-back");
+      await page.evaluate(() => window.stockTest.advanceDancer());
+      await openWhips();
+    }
+    const baseline = await whipState();
+    assert.equal(baseline.advanced, advanced);
+    for (const id of [1950, 1954, 1958, 1964]) {
+      await click('#cp-cos [data-cos="' + id + '"]:not(.locked)');
+      await apply.click();
+      assert.deepEqual(await whipState(), { ...baseline, display: id, shared: id, directions: 8 });
+    }
+    await current.click();
+    await apply.click();
+    assert.deepEqual(await whipState(), baseline);
+  }
   assert.deepEqual(errors, []);
-  console.log("Large inventory, paged equipment, shield visibility, mobile shop, protected gear and cross-page sales passed.");
+  console.log("Inventory, equipment, shield visibility, whips, wardrobe, save failures and shop passed.");
 } finally {
   await browser?.close();
   server.kill();
