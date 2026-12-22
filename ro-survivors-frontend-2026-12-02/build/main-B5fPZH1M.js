@@ -33,7 +33,7 @@ import { bossSummonPower, empowerSummon, applyReceivedSummonPower } from "../sta
 import { installPartyInvitationHint } from "../standalone-party-invite.js";
 import { loadStandaloneReleaseNotes, standaloneReleaseNotes, standaloneLatestRelease, renderSplashRelease } from "../standalone-news.js";
 import { capturePyramidPlayer, restorePyramidPlayer, restorePyramidDeityChoice, finishPyramidDeityChoice } from "../standalone-pyramid-player.js";
-import { BOSS_MODES, MAYA_CARD, WORLD_BOSS_BURROW_BONUS, WORLD_BOSS_REPORT_SECS, WORLD_BOSS_RUN_SECS, WORLD_BOSS_PACE, worldBossPoints } from "../standalone-world-boss-protocol.js";
+import { BOSS_MODES, bossStrength, MAYA_CARD, WORLD_BOSS_BURROW_BONUS, WORLD_BOSS_REPORT_SECS, WORLD_BOSS_RUN_SECS, WORLD_BOSS_PACE, worldBossPoints } from "../standalone-world-boss-protocol.js";
 import { partyErrorText } from "../standalone-party-client.js";
 import { worldBossPlayerId, worldBossServer, askWorldBoss, createWorldBossRun, armWorldBossRun, disarmWorldBossRun, claimWorldBossRun, closeWorldBossRun, currentWorldBossRun, worldBossRunArmed, mountWorldBossHud, mountWorldBossResult, worldBossAvailability, worldBossPanelHtml, bossTitle, bossModeName, arenaEndings, mayaPrizesHtml, saveMayaRewards } from "../standalone-world-boss.js";
 import { ANT_NEST_STAGE, ANT_NEST_WORLD_LAYOUT, ANT_HELL_TRAITS, MAYA_ENRAGED_SPRITE, MAYA_PHASES, MAYA_ENRAGE, MAYA_EGGS, MAYA_PET, mayaWorldGear, mayaPhase, mayaEggSpots, mayaBurrowItem, MAYA_WORLD_LOOT_TIER, MAYA_WORLD_LOOT_LEVEL, MAYA_RELIC_QUALITY } from "../standalone-ant-hell.js";
@@ -2055,13 +2055,21 @@ function worldBossQueen(game,boss){
   const run=claimWorldBossRun(game);if(!run)return;
   boss.wbInit=!0;
   game.wbRun=run;
-  const {attack,size}=BOSS_MODES[run.mode];
-  boss.damage=Math.round(boss.damage*attack);
-  if(size!==1){
+  // Attack and size as set in the dashboard; they may change during a hunt.
+  let strength={attack:1,size:1},strengthFrom;
+  const strengthen=()=>{
+    const event=run.ours()?run.state?.event:null;
+    if(strengthFrom!==undefined&&(!event||event===strengthFrom))return;
+    strengthFrom=event;
+    const next=bossStrength(run.mode,event),attack=next.attack/strength.attack,size=next.size/strength.size;
+    strength=next;
+    if(attack!==1)boss.damage=Math.round(boss.damage*attack);
+    if(size===1)return;
     // Picture, shadow and the area that can be hit grow together.
     boss.def=Object.freeze({...boss.def,radius:boss.def.radius*size,scale:(boss.def.scale??1)*size});
     for(const part of boss.view.children)part.scale.set(part.scale.x*size,part.scale.y*size);
-  }
+  };
+  strengthen();
   const party=!!game.coop,host=()=>!game.coop?.replica,mates=()=>game.coop?game.coop.players():1;
   const endAt=game.time+WORLD_BOSS_RUN_SECS;
   run.left=()=>run.ended?null:Math.max(0,endAt-game.time);
@@ -2130,6 +2138,7 @@ function worldBossQueen(game,boss){
   };
   game.addFx({view:new be,update(ms){
     if(leaving||run.closed)return true;
+    strengthen();
     const out=run.over();
     if(!party&&game.player.dead)return false;
     // Resolve a confirmed victory before a burrow or the local time limit.

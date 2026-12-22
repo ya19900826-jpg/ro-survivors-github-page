@@ -111,6 +111,11 @@ try {
   const fps = await Promise.all([a, b].map(p => p.page.evaluate(() => new Promise(done => { let n = 0; const t0 = performance.now(); const f = () => { n++; performance.now() - t0 < 3000 ? requestAnimationFrame(f) : done(n / 3); }; requestAnimationFrame(f); }))));
   console.log("Frames per second:", fps.map(n => n.toFixed(0)).join(" / "));
 
+  // A change in the dashboard reaches a running battle with the next report.
+  const { rules, version } = boss.manage("tester", { mode: "read" });
+  assert.equal(boss.manage("tester", { mode: "now", version, rules: { ...rules, attack: 600, size: 200 } }).error, undefined);
+  await Promise.all([a, b].map(p => p.page.waitForFunction(() => { const s = window.__arena.state(); return [6, 7.8].some(times => Math.abs(s.attack - times) < .04) && s.body.join() === "144,4,4"; }, undefined, { timeout: 15000 })));
+
   // With only the two browsers left they must draw each other.
   crowd.close(); crowd = null;
   await a.page.waitForFunction(() => window.__arena.state().names.join() === "法師乙", undefined, { timeout: 10000 });

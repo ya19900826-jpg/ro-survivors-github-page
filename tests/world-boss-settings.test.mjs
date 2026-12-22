@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {mkdtempSync,rmSync,readFileSync} from "node:fs";
+import {mkdtempSync,rmSync,readFileSync,writeFileSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {randomUUID} from "node:crypto";
@@ -287,4 +287,75 @@ test("public list, player status and south gate stream agree on a pending reopen
     assert.doesNotMatch(body,/operator|queue|prior|888777|history|cursor/);
     assert.match(worldBossTickerText(state,now,zh),/恢復開放.*12:50/);
   }finally{await reader.cancel();}
+});
+
+test("strength starts at each event's own values and only valid changes are taken",()=>{
+  const now=()=>noon+31*minute;
+  const world=createWorldBoss({mode:"world",now}),dungeon=createWorldBoss({now});
+  assert.deepEqual(world.strength,{attack:3,size:1.5,casting:1,spread:15,spreadMax:6,bar:1});
+  assert.deepEqual(dungeon.strength,{attack:1,size:1,casting:1,spread:15,spreadMax:6,bar:1});
+  assert.deepEqual(world.view().event.strength,{attack:3,size:1.5});
+  set(world,{attack:650,size:200,casting:150,spread:5,spreadMax:10,bar:400});
+  assert.deepEqual(world.strength,{attack:6.5,size:2,casting:1.5,spread:5,spreadMax:10,bar:4});
+  assert.deepEqual(world.view().event.strength,{attack:6.5,size:2});
+  for(const bad of [{attack:9},{attack:5001},{attack:100.5},{size:251},{casting:0},{spread:0},{spreadMax:21},{bar:"400"},{crowd:1},{extra:1}]){
+    const s=read(world);
+    assert.equal(world.manage("operator",{mode:"now",rules:{...s.rules,...bad},version:s.version}).error,"invalid",JSON.stringify(bad));
+  }
+});
+
+test("rules from an older dashboard or snapshot keep the strength in force",t=>{
+  let now=noon+minute;
+  const file=fileFor(t),strong=["attack","size","casting","spread","spreadMax","bar","crowd"];
+  const old=rules=>Object.fromEntries(Object.entries(rules).filter(([k])=>!strong.includes(k)));
+  let boss=createWorldBoss({file,now:()=>now});
+  set(boss,{attack:200});
+  let s=read(boss);
+  assert.equal(boss.manage("operator",{mode:"now",rules:{...old(s.rules),duration:20},version:s.version}).rules.attack,200);
+  set(boss,{duration:25},"next");
+  const saved=JSON.parse(readFileSync(file,"utf8")),c=saved.bossControl;
+  delete c.adaptivePart;
+  c.rules=old(c.rules);
+  for(const job of [...c.queue,...c.history])for(const k of ["rules","prior"])if(job[k])job[k]=old(job[k]);
+  writeFileSync(file,JSON.stringify(saved));
+  boss=createWorldBoss({file,now:()=>now});
+  s=read(boss);
+  assert.deepEqual([s.rules.attack,s.rules.duration,s.adaptivePart],[100,20,50000]);
+  now+=30*minute;
+  assert.deepEqual([read(boss).rules.duration,boss.strength.attack],[25,1]);
+});
+
+test("a pool that grows with the hunters keeps its share, and calibrates one hunter's part",()=>{
+  let now=noon+minute;
+  const boss=createWorldBoss({now:()=>now,firstPool:90000});
+  set(boss,{crowd:true});
+  assert.equal(boss.view().event.max,90000,"the open hunt keeps its own pool");
+  now=noon+60*minute;
+  assert.equal(boss.view().event.max,50000);
+  const run=i=>({key:"anon:player-000000000000"+i,name:"獵人"+i,job:"knight",run:"test-hero-"+i});
+  let seq=0;
+  const hit=(i,times=1)=>{for(let n=0;n<times;n++){now+=3000;boss.report({...run(i),seq:++seq,points:600});}};
+  hit(1,3);
+  assert.equal(boss.view().event.max,50000,"the first hunter is already in it");
+  hit(2,2);
+  assert.equal(boss.view().event.max,50000,"not yet a hunter");
+  const before=boss.view().event;
+  hit(2);
+  const after=boss.view().event;
+  assert.equal(after.max,100000);
+  assert.ok(Math.abs(after.share-before.share)<.007&&after.share<before.share);
+  hit(2,3);
+  assert.equal(boss.view().event.max,100000,"counted once");
+  // A new fixed part applies to everyone who is in.
+  set(boss,{auto:false,hp:20000});
+  const fixed=boss.view().event;
+  assert.equal(fixed.max,40000);
+  assert.ok(Math.abs(fixed.share-after.share)<.02);
+  set(boss,{auto:true});
+  while(boss.view().event.result===null)hit(1);
+  assert.equal(boss.view().event.result,"defeated");
+  const s=read(boss);
+  assert.deepEqual([s.adaptivePart,s.pool,s.adaptive],[25000,25000,90000]);
+  now=noon+120*minute;
+  assert.equal(boss.view().event.max,25000);
 });

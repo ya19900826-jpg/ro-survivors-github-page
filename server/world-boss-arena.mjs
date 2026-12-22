@@ -8,11 +8,11 @@ import { readFileSync } from "node:fs";
 import { WebSocket, WebSocketServer } from "ws";
 import {
   ARENA_PROTOCOL, ARENA_CAP, ARENA_TICK_MS, ARENA_NEAR, ARENA_NEAR_RANGE, ARENA_REFRESH_TICKS, ARENA_MAX_ACTS,
-  ARENA_CELL, ARENA_MAP, ARENA_HOME, ARENA_CHAMBER, ARENA_SKILLS, ARENA_PLAYERS_PER_TREMOR, ARENA_MAX_TREMORS,
+  ARENA_CELL, ARENA_MAP, ARENA_HOME, ARENA_CHAMBER, ARENA_SKILLS,
   ARENA_BONUS_SHARE, ARENA_ALIVE, ARENA_NO_TARGET, encodeArenaFrame, decodeArenaInput, validArenaAct,
   ARENA_MAX_HELP, ARENA_HELP_RANGE, validArenaHelp,
 } from "../ro-survivors-frontend-2026-12-02/standalone-world-boss-arena-protocol.js";
-import { BOSS_MODES, WORLD_BOSS_PACE, WORLD_BOSS_POINTS_PER_BAR, WORLD_BOSS_MAX_POINTS_PER_SEC, validWorldBossRequest }
+import { WORLD_BOSS_PACE, WORLD_BOSS_POINTS_PER_BAR, WORLD_BOSS_MAX_POINTS_PER_SEC, validWorldBossRequest }
   from "../ro-survivors-frontend-2026-12-02/standalone-world-boss-protocol.js";
 import { validatePartyProfile } from "../ro-survivors-frontend-2026-12-02/standalone-party-protocol.js";
 
@@ -27,7 +27,7 @@ const inChamber = (x, y) => { const cx = cell(x), cy = cell(y); return cx >= x0 
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
 // Speed 100 at the game's movement scale, on the hunt's fixed pace.
-const SPEED = 100 * 1.3 * WORLD_BOSS_PACE, REACH = 72 * BOSS_MODES.world.size + 40;
+const SPEED = 100 * 1.3 * WORLD_BOSS_PACE;
 // A player sends about 13 messages a second. After a network stall they all
 // arrive at once, so half a minute of them may; a steady flood may not.
 const MESSAGE_RATE = 30, MESSAGE_BURST = 400;
@@ -72,6 +72,10 @@ function lineClear(a, b) {
 
 function createMap(id, { now, random, cap }) {
   const players = new Map(), left = [];
+  // How hard she is, from the dashboard (strengthOf in world-boss-settings.mjs).
+  let strength = null;
+  // She stops with her body next to the target, within reach of her jaws.
+  const reach = () => 72 * strength.size + 40;
   let joined = [], tickCount = 0, eventId = null, lastAt = now(), closed = false;
   const maya = { x: HOME.x, y: HOME.y, bar: 1, share: 1, phase: 1, active: false, hiddenUntil: 0, busyUntil: 0, gcd: 2.5,
     ready: ARENA_SKILLS.map(() => random() * 3), target: null, retargetAt: 0, burst: null, field: null, fieldAt: 0, fieldFor: null };
@@ -126,7 +130,7 @@ function createMap(id, { now, random, cap }) {
     const points = Math.min(dealt, player.allowance);
     player.allowance -= points; player.hitAt = at; player.barPoints += points;
     const hitters = Math.max(1, [...players.values()].reduce((n, p) => n + (at - p.hitAt < HIT_MS), 0));
-    maya.bar -= points / (WORLD_BOSS_POINTS_PER_BAR * hitters);
+    maya.bar -= points / (WORLD_BOSS_POINTS_PER_BAR * hitters * (strength?.bar ?? 1));
     if (maya.bar <= 1e-6) burrow(at);
   }
   function acts(player, list) {
@@ -172,7 +176,7 @@ function createMap(id, { now, random, cap }) {
     const skill = ARENA_SKILLS[index], target = maya.target;
     let targets = [target];
     if (skill?.spread) {
-      const count = Math.min(ARENA_MAX_TREMORS, 1 + Math.floor(crowd.length / ARENA_PLAYERS_PER_TREMOR));
+      const count = Math.min(strength.spreadMax, 1 + Math.floor(crowd.length / strength.spread));
       const others = crowd.filter(p => p !== target && distance(p, maya) <= skill.range);
       while (targets.length < count && others.length) targets.push(others.splice(Math.floor(random() * others.length), 1)[0]);
     }
@@ -180,8 +184,8 @@ function createMap(id, { now, random, cap }) {
     maya.busyUntil = at + skill.secs * 1000 / WORLD_BOSS_PACE;
     if (skill.burst) maya.burst = { aimAt: at + skill.burst.aimAt * 1000 / WORLD_BOSS_PACE, landAt: at + skill.burst.landAt * 1000 / WORLD_BOSS_PACE, target, spot: null };
     if (skill.charge) maya.burst = { aimAt: 0, landAt: at + 1200 / WORLD_BOSS_PACE, target, spot: chargeEnd(maya, target, skill.charge) };
-    maya.ready[index] = skill.cd;
-    maya.gcd = 2.2 * (maya.phase === 3 ? .7 : 1);
+    maya.ready[index] = skill.cd / strength.casting;
+    maya.gcd = 2.2 * (maya.phase === 3 ? .7 : 1) / strength.casting;
   }
 
   function moveMaya(at, ms) {
@@ -200,7 +204,7 @@ function createMap(id, { now, random, cap }) {
       const usable = ARENA_SKILLS.flatMap((skill, i) => maya.phase >= skill.phase && maya.ready[i] <= 0 && far <= skill.range ? [i] : []);
       if (usable.length) return cast(usable[Math.floor(random() * usable.length)], at, crowd);
     }
-    if (far <= (maya.target ? REACH : 8)) return;
+    if (far <= (maya.target ? reach() : 8)) return;
     let step = SPEED * (maya.phase === 3 ? 1.3 : 1) * ms / 1000, to = goal;
     if (!lineClear(maya, goal)) {
       if (!maya.field || maya.fieldFor !== maya.target || at - maya.fieldAt > 500) { maya.field = flowField(goal); maya.fieldAt = at; maya.fieldFor = maya.target; }
@@ -213,18 +217,19 @@ function createMap(id, { now, random, cap }) {
       if (best === here) return;
     }
     const d = distance(maya, to);
-    step = Math.min(step, to === goal ? d - (maya.target ? REACH : 0) : d);
+    step = Math.min(step, to === goal ? d - (maya.target ? reach() : 0) : d);
     if (step <= 0) return;
     const nx = maya.x + (to.x - maya.x) / d * step, ny = maya.y + (to.y - maya.y) / d * step;
     if (inChamber(nx, ny)) { maya.x = nx; maya.y = ny; }
     else if (to !== goal) { maya.x = to.x; maya.y = to.y; }
   }
 
-  // status: {id, active, share, phase, result} of the event.
+  // status: {id, active, share, phase, result, strength} of the event.
   function tick(status) {
     if (closed) return;
     const at = now(), ms = Math.min(500, Math.max(0, at - lastAt));
     lastAt = at; tickCount++;
+    strength = status.strength;
     if (status.id !== eventId) {
       eventId = status.id;
       Object.assign(maya, { x: HOME.x, y: HOME.y, bar: 1, hiddenUntil: 0, busyUntil: 0, gcd: 2.5, target: null, burst: null });
@@ -284,7 +289,7 @@ export function createWorldBossArena({ worldBoss, now = Date.now, random = Math.
     const at = now();
     if (fresh || !cached || at - cachedAt >= 500) {
       const { active, event: current } = worldBoss.view();
-      cached = { id: current?.id ?? null, active, share: current?.share ?? 1, phase: current?.phase ?? 1, result: current?.result ?? null };
+      cached = { id: current?.id ?? null, active, share: current?.share ?? 1, phase: current?.phase ?? 1, result: current?.result ?? null, strength: worldBoss.strength };
       cachedAt = at;
     }
     return cached;

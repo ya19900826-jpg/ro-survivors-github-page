@@ -10,13 +10,22 @@
 //   settings and game pages cached before the split go on working.
 // The rewards are separate so that one event can be tuned without the other.
 // attack and size multiply the queen's own damage and body (worldBossQueen in
-// build/main); the soldiers she calls are the same in both.
+// build/main); the soldiers she calls are the same in both. They are defaults:
+// the dashboard can change them (server/world-boss-settings.mjs), and the event
+// then carries the values in force (bossStrength).
 // boss names the queen in every title (bossTitle in standalone-world-boss.js).
 // Hints in the wiki (mayaLastHitHint in build/main) state the numbers they share.
 export const BOSS_MODES = Object.freeze({
   world: Object.freeze({ boss: "maya", path: "shared-boss", startMinute: 30, attack: 3, size: 1.5, rewards: Object.freeze({ lastHitCard: .1, rankLimit: 5, burrowLoot: .1 }) }),
   dungeon: Object.freeze({ boss: "maya", path: "world-boss", startMinute: 0, attack: 1, size: 1, rewards: Object.freeze({ lastHitCard: .1, rankLimit: 5, burrowLoot: .1 }) }),
 });
+
+// The multipliers of the current hunt. An older service does not send them.
+export function bossStrength(mode, event) {
+  const { attack, size } = BOSS_MODES[mode], sent = event?.strength;
+  const pick = (value, fallback) => Number.isFinite(value) && value > 0 && value <= 50 ? value : fallback;
+  return { attack: pick(sent?.attack, attack), size: pick(sent?.size, size) };
+}
 
 // Taking a whole bar off your own queen is 1000 points, whatever her HP.
 export const WORLD_BOSS_POINTS_PER_BAR = 1000;
@@ -84,6 +93,12 @@ export const WORLD_BOSS_FIRST_POOL = 90000;
 // old floor lasted about 30 s against twenty players; a saved pool from before is
 // multiplied by WORLD_BOSS_POOL_SCALE once when the service loads it.
 export const WORLD_BOSS_MIN_POOL = 50000;
+// With a pool that grows with the crowd, every hunter who has earned this many
+// points (one solo bar) brings their own part of HP. The part is calibrated
+// like a whole pool, from this first value.
+export const WORLD_BOSS_CROWD_POINTS = 1000;
+export const WORLD_BOSS_FIRST_PART = 50000;
+export const WORLD_BOSS_MIN_PART = 5000;
 export const WORLD_BOSS_POOL_SCALE = 50;
 // An hourly start and the length of the hunt are independent.
 export const WORLD_BOSS_DEFAULT_TIMES = "always";
@@ -165,19 +180,19 @@ export function validWorldBossRequest(value) {
 }
 
 // Measure real minutes from the event opening, independent of the hunt window.
-export function nextWorldBossPool(pool, { result, minutes, share, players = 1 }) {
+export function nextWorldBossPool(pool, { result, minutes, share, players = 1, min = WORLD_BOSS_MIN_POOL }) {
   let next = pool;
   if (result === "defeated") {
     if (minutes < 4.5) next = pool * 1.25;
     else if (minutes <= 5) {
       // Keep the exact pool from 4:30 through 5:00, even for non-round starting HP.
-      return Math.max(WORLD_BOSS_MIN_POOL, pool);
+      return Math.max(min, pool);
     } else {
       // Round up to a hundred so the reduction never exceeds 20%.
       next = Math.ceil(pool * .8 / 100) * 100;
     }
   } else if (result === "escaped" && players > 0) next = pool * Math.max(.8, 1 - share);
-  return Math.max(WORLD_BOSS_MIN_POOL, Math.round(next / 100) * 100);
+  return Math.max(min, Math.round(next / 100) * 100);
 }
 
 // "always" starts a hunt every hour at startMinute. Explicit HH:MM lists use the given

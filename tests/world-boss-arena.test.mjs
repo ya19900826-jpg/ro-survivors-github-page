@@ -124,6 +124,28 @@ test("a crowd draws several tremors at once", () => {
   assert.ok(tremors.length && tremors.every(c => c.to.length === 5 && new Set(c.to).size === 5));
 });
 
+test("the dashboard sets how often she casts, how many she aims at, and her bar", () => {
+  const casts = {};
+  for (const casting of [50, 200]) {
+    let seed = 7;
+    const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+    const { worldBoss, enter, run } = setup({ random });
+    const { rules, version } = worldBoss.manage("operator", { mode: "read" });
+    assert.equal(worldBoss.manage("operator", { mode: "now", version, rules: { ...rules, casting, spread: 5, spreadMax: 8, bar: 400 } }).error, undefined);
+    const crowd = Array.from({ length: 60 }, (_, i) => enter("anon:" + i));
+    run(300, () => crowd.forEach((c, i) => c.at(HOME.x - 200 + i * 4, HOME.y + 40)));
+    const all = crowd[0].of("cast"), tremors = all.filter(c => c.i === 1);
+    casts[casting] = all.length;
+    assert.ok(tremors.length && tremors.every(c => c.to.length === 8 && new Set(c.to).size === 8));
+    // One fighter needs four solo bars. Two seconds of points count at once.
+    const one = crowd[0], before = one.frames.at(-1).bar;
+    one.at(HOME.x, HOME.y, { points: 400 });
+    run(1);
+    assert.ok(Math.abs(before - one.frames.at(-1).bar - .1) < .001, `${before} ${one.frames.at(-1).bar}`);
+  }
+  assert.ok(casts[200] > casts[50] * 2, JSON.stringify(casts));
+});
+
 test("her bar scales with the fighters and pays each one a fifth of their part", () => {
   const { clock, arena, enter, run } = setup();
   const a = enter("anon:a"), b = enter("anon:b"), idle = enter("anon:idle");

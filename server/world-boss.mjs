@@ -1,11 +1,11 @@
-import {bossWindow,initialBossRules,manualBoss,validBossRules} from "./world-boss-settings.mjs";
+import {bossWindow,completeBossRules,initialBossRules,manualBoss,strengthOf,validBossRules} from "./world-boss-settings.mjs";
 import { logContributions, mergeContributions, recordContribution } from "./world-boss-contributions.mjs";
 import { readFileSync, writeFileSync, renameSync } from "node:fs";
 import { createWorldBossHistory } from "./world-boss-history.mjs";
 import {
   WORLD_BOSS_FIRST_POOL, WORLD_BOSS_POOL_SCALE, WORLD_BOSS_REPORT_SECS, WORLD_BOSS_DEFAULT_TIMES,
   WORLD_BOSS_DEFAULT_MINUTES, WORLD_BOSS_NOTICE_MINUTES, WORLD_BOSS_NOTICES, WORLD_BOSS_FEED_KEEP, WORLD_BOSS_FEED_SHOWN, WORLD_BOSS_LOW_SHARE, WORLD_BOSS_BURROW_BONUS,
-  worldBossShare, worldBossPhase, worldBossPointLimit, worldBossWholePoints, worldBossWindow, nextWorldBossPool, worldBossLastHitItem, mayaWorldGear, BOSS_MODES,
+  worldBossShare, worldBossPhase, worldBossPointLimit, worldBossWholePoints, worldBossWindow, nextWorldBossPool, WORLD_BOSS_CROWD_POINTS, WORLD_BOSS_FIRST_PART, WORLD_BOSS_MIN_PART, worldBossLastHitItem, mayaWorldGear, BOSS_MODES,
 } from "../ro-survivors-frontend-2026-12-02/standalone-world-boss-protocol.js";
 
 // A boss event: one shared pool of hunt points per scheduled hunt. The service
@@ -33,7 +33,9 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
   const { rewards } = BOSS_MODES[mode], label = mode === "world" ? "shared boss" : "world boss";
   if (!Number.isInteger(startMinute) || startMinute < 0 || startMinute > 59) throw new RangeError("The start minute must be 0–59");
   if (!Number.isFinite(minutes) || minutes < 1 || minutes > 24 * 60) throw new RangeError("WORLD_BOSS_MINUTES must be 1–1440");
-  let ctl={cursor:0,activeId:0,queue:[],history:[],rules:initialBossRules(times,minutes,firstPool,startMinute),adaptive:firstPool};
+  let ctl={cursor:0,activeId:0,queue:[],history:[],rules:initialBossRules(times,minutes,firstPool,startMinute,mode),adaptive:firstPool,adaptivePart:WORLD_BOSS_FIRST_PART};
+  // HP of the next hunt: the whole pool, or one hunter's part when it grows with them.
+  const nextPool=()=>!ctl.rules.auto?ctl.rules.hp:ctl.rules.crowd?ctl.adaptivePart:ctl.adaptive;
   const windowAt = at => ctl.activeId ? bossWindow(at,ctl.rules) : worldBossWindow(at,{times,minutes,startMinute});
   // aliases: an anonymous key linked to an account key; requests under the old key count for the account.
   let pool = firstPool, event = null, dirty = false, noticed = null;
@@ -53,10 +55,14 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
       const saved = JSON.parse(readFileSync(file, "utf8"));
       if (Number.isFinite(saved.pool) && saved.pool > 0) pool = (saved.v ?? 1) < 3 ? saved.pool * WORLD_BOSS_POOL_SCALE : saved.pool;
       if (saved.bossControl) {
-        const c=saved.bossControl;
+        const c={adaptivePart:WORLD_BOSS_FIRST_PART,...saved.bossControl};
+        const complete=(entry,...keys)=>({...entry,...Object.fromEntries(keys.filter(k=>entry[k]).map(k=>[k,completeBossRules(entry[k],mode)]))});
+        Object.assign(c,complete(c,"rules"));
+        if(Array.isArray(c.queue))c.queue=c.queue.map(job=>complete(job,"rules","prior"));
+        if(Array.isArray(c.history))c.history=c.history.map(job=>complete(job,"rules","prior"));
         if((c.activeId && !validBossRules(c.rules))||!Array.isArray(c.queue)||!Array.isArray(c.history)||
            !c.queue.every(q=>validBossRules(q.rules)&&Number.isSafeInteger(q.due))||
-           !Number.isFinite(c.adaptive)||c.adaptive<=0)throw Error("Invalid boss settings");
+           ![c.adaptive,c.adaptivePart].every(hp=>Number.isFinite(hp)&&hp>0))throw Error("Invalid boss settings");
         ctl=c.activeId?c:{...c,rules:ctl.rules};
       }else{
         ctl.adaptive=pool;
@@ -142,10 +148,10 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
     if (result === "defeated") event.rankWinners = ranked.slice(0, rewards.rankLimit)
       .map(({ key, active }, index) => ({ key, run: active, rank: index + 1 }));
     say(result, at, player, event.lastHit ? { reward: event.lastHit.reward } : {});
-    ctl.adaptive = nextWorldBossPool(event.max, {
-      result, minutes: (at - event.startsAt) / 6e4, share: worldBossShare(event.left, event.max), players: ranked.length,
-    });
-    pool=ctl.rules.auto?ctl.adaptive:ctl.rules.hp;
+    const outcome = { result, minutes: (at - event.startsAt) / 6e4, share: worldBossShare(event.left, event.max), players: ranked.length };
+    if (event.part) ctl.adaptivePart = nextWorldBossPool(event.part, { ...outcome, min: WORLD_BOSS_MIN_PART });
+    else ctl.adaptive = nextWorldBossPool(event.max, outcome);
+    pool=nextPool();
     dirty = true;
     // Persist before tick can replace a timed-out event with the next one.
     saveResult(ranked);
@@ -160,7 +166,7 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
   const effective = job => job.mode==="next" && active() && job.after===event.id ? event.endsAt : job.due;
   const sortQueue = () => ctl.queue.sort((a,b)=>effective(a)-effective(b)||a.id-b.id);
   function openHunt(slot){
-    event={...slot,max:pool,left:pool,result:null,endedAt:null,lastHit:null,
+    event={...slot,max:pool,left:pool,...ctl.rules.crowd?{part:pool,parts:0}:{},result:null,endedAt:null,lastHit:null,
       players:new Map(),feed:[],feedSeq:0,low:false};
     dirty=true;
     log(`${label} ${event.id} opened pool=${pool}`);
@@ -173,8 +179,7 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
     // Changing a timetable cannot open a partial hunt in a past time slot.
     ctl.since=at;
     dirty=true;
-    if(!rules.auto)pool=rules.hp;
-    else if(!previous.auto)pool=ctl.adaptive;
+    pool=nextPool();
     if(!rules.enabled){
       if(active()){
         // The escaped wire result safely exits older solo and party clients.
@@ -186,9 +191,14 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
       return;
     }
     if(active()){
-      if(!rules.auto && event.max!==rules.hp){
-        event.left=Math.min(rules.hp,Math.max(1,Math.round(event.left/event.max*rules.hp)));
-        event.max=rules.hp;
+      // A switch between a whole pool and one per hunter waits for the next hunt.
+      if(!rules.auto && !!event.part===rules.crowd){
+        const max=rules.hp*(event.part?Math.max(1,event.parts):1);
+        if(event.max!==max){
+          event.left=Math.min(max,Math.max(1,Math.round(event.left/event.max*max)));
+          event.max=max;
+        }
+        if(event.part)event.part=rules.hp;
       }
       if(rules.duration!==previous.duration)event.endsAt=Math.max(at,event.startsAt+rules.duration*60000);
     } else if(rules.schedule==="manual"){
@@ -282,7 +292,7 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
     const at=now();
     tick(at);
     if(request.mode!=="read"){
-      const {mode,target,due,rules}=request;
+      const {mode,target,due}=request,rules=completeBossRules(request.rules,null,ctl.rules);
       if(request.version!==version())return {error:"changed"};
       const before=ctl;
       const id=ctl.cursor+1;
@@ -316,7 +326,7 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
       tick(at);
     }
     return {version:version(),now:at,open:active(),activeId:ctl.activeId,rules:ctl.rules,
-      nextStart:forecast(at)?.startsAt??null,canQueueNext:active()||!!nextSlot(at),pool,adaptive:ctl.adaptive,
+      nextStart:forecast(at)?.startsAt??null,canQueueNext:active()||!!nextSlot(at),pool,adaptive:ctl.adaptive,adaptivePart:ctl.adaptivePart,
       event:event && {id:event.id,start:event.startsAt,end:event.endsAt,max:event.max,left:Math.round(event.left),
         players:ranking().length,result:event.cancelled?"cancelled":event.result},
       queue:ctl.queue.map(q=>({...q,effectiveAt:effective(q)})),history:ctl.history};
@@ -339,7 +349,7 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
     const own = key ? event.players.get(resolve(key)) : null;
     return { ...base,
       event: { id: event.id, ...(event.cancelled?{cancelled:true}:{}), startsAt: event.startsAt, endsAt: event.endsAt, max: event.max, left: Math.round(event.left),
-        share, phase: worldBossPhase(share), result: event.result, endedAt: event.endedAt, lastHit: event.lastHit,
+        share, phase: worldBossPhase(share), strength: { attack: ctl.rules.attack / 100, size: ctl.rules.size / 100 }, result: event.result, endedAt: event.endedAt, lastHit: event.lastHit,
         players: ranked.length, top: ranked.slice(0, 10).map(({ name, job, points }) => ({ name, job, points: worldBossWholePoints(points) })),
         feed: (event.feed ?? []).slice(-WORLD_BOSS_FEED_SHOWN).map(({ key: who, ...entry }) =>
           key && who !== undefined ? { ...entry, mine: who === resolve(key) } : entry) },
@@ -394,6 +404,12 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
     const accepted = Math.max(0, Math.min(points, limit));
     run.lastAccepted = accepted;
     // Every accepted point deals one damage. Only overkill counts toward rank alone.
+    // A hunter's own part joins once they have proved to be one. The share left
+    // stays the same, so a late arrival adds less and no phase turns back.
+    if (event.part && !player.counted && player.points + accepted >= WORLD_BOSS_CROWD_POINTS) {
+      player.counted = true;
+      if (++event.parts > 1) { event.left += event.part * worldBossShare(event.left, event.max); event.max += event.part; }
+    }
     const pooled = Math.min(accepted, event.left);
     const phase = worldBossPhase(worldBossShare(event.left, event.max));
     run.points += accepted; player.points += accepted; player.pooled += pooled; event.left -= pooled;
@@ -464,5 +480,5 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
     return true;
   }
 
-  return { mode, manage, view, report, claimRankReward, link, tick, save, subscribe, history, registerRun, get pool() { return pool; } };
+  return { mode, manage, view, report, claimRankReward, link, tick, save, subscribe, history, registerRun, get pool() { return pool; }, get strength() { return strengthOf(ctl.rules); } };
 }

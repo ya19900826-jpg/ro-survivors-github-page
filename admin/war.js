@@ -11,8 +11,17 @@ const siegeLabels={
 };
 const bossLabels={
   enabled:"開放活動",schedule:"排程",days:"開放日",times:"開放時刻",startMinute:"開戰時間",
-  interval:"間隔（分）",duration:"每場（分）",auto:"血量模式",hp:"固定血量",
+  interval:"間隔（分）",duration:"每場（分）",auto:"血量模式",hp:"固定血量",crowd:"總血量",
+  attack:"攻擊力（%）",size:"體型（%）",
+  casting:"出招頻率（%）",spread:"每幾人多震一個目標",spreadMax:"地震目標上限",bar:"鑽地血條厚度（%）",
 };
+// The boss's strength. An older battle service does not know these rules, so
+// they are neither shown nor sent there. The second group needs the shared map.
+const strengthFields={
+  "boss-body":{attack:[10,5000],size:[50,250]},
+  "boss-casts":{casting:[50,200],spread:[1,100],spreadMax:[1,20],bar:[50,2000]},
+};
+const strengthRules=["crowd",...Object.values(strengthFields).flatMap(Object.keys)];
 const modes={now:"立即",next:"下一場",at:"指定時間",cancel:"取消排程"};
 const pad=n=>String(n).padStart(2,"0");
 const time=m=>pad(Math.floor(m/60))+":"+pad(m%60);
@@ -24,6 +33,7 @@ function format(key,value){
   if(key==="enabled")return value?"開放":"關閉";
   if(key==="schedule")return {repeat:"固定間隔",weekly:"指定星期",manual:"手動一場",dual:"雙場"}[value];
   if(key==="auto")return value?"自動":"固定";
+  if(key==="crowd")return value?"隨人數增加":"不隨人數變動";
   if(key==="times")return value.join("、");
   if(key==="days")return dayNames(value);
   if(key==="startMinute"||key==="rightMinute")return time(value);
@@ -96,6 +106,16 @@ export function warDashboard({rpc,denied}){
       el(group).append(label);
     }
   }
+  for(const [group,limits] of Object.entries(strengthFields)){
+    for(const [name,[min,max]] of Object.entries(limits)){
+      const label=make("label",bossLabels[name]),input=document.createElement("input");
+      Object.assign(input,{name,type:"number",min,max,step:1,required:true});
+      label.append(input);
+      document.getElementById(group).append(label);
+    }
+  }
+  const usedLabels=()=>Object.keys(labels).filter(k=>!boss||k in state.rules);
+  const estimate=()=>fields.crowd.checked?state.adaptivePart:state.adaptive;
   let endpoint,state,version,timer,intent,dirty=false,serial=0,posting=false;
   function say(text="",error=false){
     el("status").textContent=text;
@@ -104,9 +124,10 @@ export function warDashboard({rpc,denied}){
   function readForm(){
     const r={};
     const dual=fields.schedule.value==="dual"&&!boss;
-    for(const k of Object.keys(labels)){
+    for(const k of usedLabels()){
       if(k==="rightMinute"||k==="rightDuration")continue;
-      if(k==="auto")r.auto=fields.hpMode.value==="auto";
+      if(k==="crowd")r.crowd=fields.crowd.checked;
+      else if(k==="auto")r.auto=fields.hpMode.value==="auto";
       else if(boss&&k==="hp")r.hp=fields.hpMode.value==="auto"?state.rules.hp:Number(fields.fixedHp.value);
       else if(k==="times")r.times=[...slots.querySelectorAll("input")].map(n=>n.value).filter(Boolean).sort();
       else if(k==="enabled")r[k]=fields.enabled.checked;
@@ -131,13 +152,22 @@ export function warDashboard({rpc,denied}){
     fields.leftDuration.value=dual?r.duration:30;
     fields.rightTime.value=time(dual?r.rightMinute:1380);
     fields.rightDuration.value=dual?r.rightDuration:30;
-    for(const k of Object.keys(labels)){
-      if(k==="rightMinute"||k==="rightDuration")continue;
+    const strong=!!boss&&strengthRules.every(k=>k in state.rules);
+    for(const [id,shown] of [["boss-crowd",strong],["boss-strength",strong],["boss-map",strong&&boss==="world"]]){
+      const part=document.getElementById(id);
+      part.hidden=!shown;
+      for(const input of part.querySelectorAll("input"))input.disabled=!shown;
+    }
+    // Drafts from the history may be older than the strength rules.
+    if(boss)r={...state.rules,...r};
+    fields.crowd.checked=!!r.crowd;
+    for(const k of usedLabels()){
+      if(k==="rightMinute"||k==="rightDuration"||k==="crowd")continue;
       if(k==="times"){
         slots.replaceChildren();
         r.times.forEach(t=>addSlot(t));
       }else if(k==="auto")fields.hpMode.value=r.auto?"auto":"fixed";
-      else if(boss&&k==="hp")fields.fixedHp.value=r.auto?state.adaptive:r.hp;
+      else if(boss&&k==="hp")fields.fixedHp.value=r.auto?estimate():r.hp;
       else if(k==="enabled")fields.enabled.checked=r[k];
       else if(k==="days")days.forEach(box=>{box.checked=!!(r.days&Number(box.value));});
       else if(k==="startMinute")fields.startTime.value=time(r[k]);
@@ -183,10 +213,15 @@ export function warDashboard({rpc,denied}){
     for(const b of slots.querySelectorAll("button"))b.disabled=slots.children.length<=1;
     if(boss){
       fields.fixedHp.disabled=r.auto;
-      document.getElementById("boss-hp-label").textContent=r.auto?"自動預估血量":"全服固定血量";
-      document.getElementById("boss-health-hint").textContent=r.auto?
-        "依討伐結果自動調整下一場的全服血量。切回自動時，本場血量維持不變。":
-        "固定值套用於每一場。進行中改血量會保留剩餘百分比和已累積的貢獻。";
+      document.getElementById("boss-hp-label").textContent=(r.crowd?"每人":r.auto?"":"全服")+(r.auto?"自動預估血量":"固定血量");
+      document.getElementById("boss-health-hint").textContent=(r.auto?
+        "依討伐結果自動調整下一場的"+(r.crowd?"每人":"全服")+"血量。切回自動時，本場血量維持不變。":
+        "固定值套用於每一場。進行中改血量會保留剩餘百分比和已累積的貢獻。")+
+        (r.crowd?"總血量是每人血量乘以參加人數。打滿 1,000 點才算一人，加入時依剩餘比例增加。":"")+
+        (!!r.crowd!==!!state.rules.crowd&&state.open?"切換計算方式從下一場開始，本場維持原本的算法。":"");
+      if(boss==="world"&&"bar" in r)document.getElementById("boss-map-hint").textContent=
+        "地震目標："+[1,20,50,100].map(n=>n+" 人時 "+Math.min(r.spreadMax,1+Math.floor(n/(r.spread||1)))+" 個").join("、")+
+        "。血條厚度以每位正在攻擊的玩家一條為 100，越厚越久才鑽地一次，不影響總血量。";
     }
     el("repeat").hidden=!repeat;
     el("schedule-explanation").textContent=manual?"只開一場。結束後可再次套用，手動開戰。":
@@ -229,7 +264,7 @@ export function warDashboard({rpc,denied}){
     if(boss){
       el("owner").textContent="蟻后　"+(data.rules.auto?"自動血量":"固定血量");
       el("hp").textContent=data.open?"全服血量　"+live.left.toLocaleString("zh-TW")+" / "+live.max.toLocaleString("zh-TW"):
-        "預計血量　"+data.pool.toLocaleString("zh-TW");
+        (data.rules.crowd?"預計每人血量　":"預計血量　")+data.pool.toLocaleString("zh-TW");
     }else{
       const side=data.open?data.castle:data.nextCastle;
       if(side)el("round").textContent=(side==="left"?"左旗　":"右旗　")+el("round").textContent;
@@ -255,7 +290,7 @@ export function warDashboard({rpc,denied}){
       if(job.due)item.append(make("p","指定生效 "+display(job.due)));
       if(job.rules){
         const details=make("details","");
-        const changed=Object.keys(labels).filter(k=>String(job.rules[k])!==String(job.prior[k]));
+        const changed=usedLabels().filter(k=>String(job.rules[k])!==String(job.prior[k]));
         details.append(make("summary",summary(job.rules)));
         for(const k of changed)details.append(make("p",labels[k]+"　"+format(k,job.prior[k])+" → "+format(k,job.rules[k])));
         item.append(details,button("還原變更前設定",()=>loadDraft(job.prior)));
@@ -307,11 +342,13 @@ export function warDashboard({rpc,denied}){
     if(mode==="at"&&(!due||due<=state.now))return say(errors.invalid_time,true);
     const cmd={mode,version,rules,due};
     if(!rules.enabled&&mode==="now"&&state.open)cmd.confirmCancel=boss?state.event.id:state.start;
-    const changed=Object.keys(labels).filter(k=>String(rules[k])!==String(state.rules[k])).map(k=>
+    const changed=usedLabels().filter(k=>String(rules[k])!==String(state.rules[k])).map(k=>
       labels[k]+"　"+format(k,state.rules[k])+" → "+format(k,rules[k]));
     ask(cmd,(mode==="at"?display(due)+"（台灣時間）":modes[mode])+"套用？",impact(rules,mode),
       [summary(rules),...changed,"將套用整份設定，其他已排定的變更仍會執行。"]);
   };
+  // A pool for everyone and a part for each hunter are far apart: start from the right one.
+  fields.crowd.onchange=()=>{fields.fixedHp.value=estimate();hints();};
   el("confirm-form").onsubmit=e=>{e.preventDefault();dialog.close();void run(intent);};
   el("back").onclick=()=>dialog.close();
   el("reset").onclick=()=>{fill(state.rules);dirty=false;say();};
@@ -333,6 +370,12 @@ export function warDashboard({rpc,denied}){
       for(const input of section.querySelectorAll("input"))input.disabled=isBoss;
     }
     document.getElementById("boss-health").hidden=!boss;
+    for(const id of ["boss-strength","boss-map"]){
+      const part=document.getElementById(id);
+      part.hidden=true;
+      for(const input of part.querySelectorAll("input"))input.disabled=true;
+    }
+    fields.crowd.disabled=!boss;
     fields.fixedHp.disabled=!boss;
     el("title").textContent=boss==="world"?"世界王管理":boss?"副本王管理":"公會戰管理";
     el("enabled").textContent=labels.enabled;
