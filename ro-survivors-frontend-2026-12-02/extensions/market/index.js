@@ -31,21 +31,41 @@ async function openPanel(button) {
 // 改法：把標籤當已知 3D 點 (x, y, top+6)，最小二乘擬合 3x4 投影矩陣
 // （高度共同比例因子被矩陣吸收），再投影目標地面點，zoom 全程精確。
 const PLAZA_NPCS = [
-  { names: ["寵物管理員", "Cuidadora de pets"], x: -250, y: 352, top: 88 },
-  { names: ["事蹟記錄者", "Cronista de hazañas"], x: -153, y: 384, top: 79 },
-  { names: ["遠征隊長", "Capitán de expediciones"], x: 141, y: 378, top: 87 },
-  { names: ["圖書館員", "Bibliotecario"], x: -211, y: 910, top: 80 },
-  { names: ["郵差", "Cartero"], x: 211, y: 910, top: 86 },
-  { names: ["礦石商人", "Vendedor de minerales"], x: 475, y: 584, top: 72 },
-  { names: ["鐵匠忽克連", "Herrero Hollgrehenn"], x: 652, y: 408, top: 98 },
-  { names: ["節慶主持人", "Anfitriona del Festival"], x: 377, y: 135, top: 83 },
-  { names: ["武器商人", "Armero"], x: 362, y: 720, top: 95 },
-  { names: ["珠寶商", "Joyero"], x: 560, y: 496, top: 86 },
-  { names: ["預設組合卡普拉", "Kafra de presets"], x: -362, y: 720, top: 82 },
-  { names: ["造型師", "Estilista"], x: -475, y: 584, top: 102 },
-  { names: ["塔之守護者", "Guardián de la Torre"], x: -652, y: 408, top: 92 },
+  { names: ["寵物管理員", "Pet Keeper", "Cuidadora de pets"], x: -250, y: 352, top: 88 },
+  { names: ["事蹟記錄者", "Chronicler of Deeds", "Cronista de hazañas"], x: -153, y: 384, top: 79 },
+  { names: ["遠征隊長", "Expedition Captain", "Capitán de expediciones"], x: 141, y: 378, top: 87 },
+  { names: ["圖書館員", "Librarian", "Bibliotecario"], x: -211, y: 910, top: 80 },
+  { names: ["郵差", "Mail Carrier", "Cartero"], x: 211, y: 910, top: 86 },
+  { names: ["礦石商人", "Ore Merchant", "Vendedor de minerales"], x: 475, y: 584, top: 72 },
+  { names: ["鐵匠忽克連", "Hollgrehenn", "Herrero Hollgrehenn"], x: 652, y: 408, top: 98 },
+  { names: ["節慶主持人", "Festival Host", "Anfitriona del Festival"], x: 377, y: 135, top: 83 },
+  { names: ["武器商人", "Weaponsmith", "Armero"], x: 362, y: 720, top: 95 },
+  { names: ["珠寶商", "Jeweler", "Joyero"], x: 560, y: 496, top: 86 },
+  { names: ["預設組合卡普拉", "Preset Kafra", "Kafra de presets"], x: -362, y: 720, top: 82 },
+  { names: ["造型師", "Stylist", "Estilista"], x: -475, y: 584, top: 102 },
+  { names: ["塔之守護者", "Tower Guardian", "Guardián de la Torre"], x: -652, y: 408, top: 92 },
 ];
 const NPC_TARGET = { x: 0, y: 560, top: 88 };
+// 南門廣場（prt_fild08）NPC 站位是 standalone-town-services 的格座標佈局
+// （x = 距城門中心線格數、y = 距出生列格數）。世界座標 = 出生點 +
+// 格大小*(格座標+常數)，是仿射變換，平移/縮放會被投影矩陣吸收，
+// 所以直接用格座標擬合即可。2.5.0 起郵差遷到南門、服務 NPC 都在南門，
+// 舊版南門只有浮動按鈕，現在也在南門錨定交易所 NPC（城門通道中央）。
+const SOUTH_GATE_NPCS = [
+  { names: ["節慶主持人", "Festival Host", "Anfitriona del Festival"], x: 7, y: -18, top: 83 },
+  { names: ["事蹟記錄者", "Chronicler of Deeds", "Cronista de hazañas"], x: -4, y: -15, top: 79 },
+  { names: ["遠征隊長", "Expedition Captain", "Capitán de expediciones"], x: 4, y: -15, top: 87 },
+  { names: ["寵物管理員", "Pet Keeper", "Cuidadora de pets"], x: -9, y: -14, top: 88 },
+  { names: ["鐵匠忽克連", "Hollgrehenn", "Herrero Hollgrehenn"], x: 9, y: -14, top: 98 },
+  { names: ["造型師", "Stylist", "Estilista"], x: -11, y: -9, top: 102 },
+  { names: ["珠寶商", "Jeweler", "Joyero"], x: 11, y: -9, top: 86 },
+  { names: ["預設組合卡普拉", "Preset Kafra", "Kafra de presets"], x: -9, y: -4, top: 82 },
+  { names: ["礦石商人", "Ore Merchant", "Vendedor de minerales"], x: 9, y: -4, top: 72 },
+  { names: ["圖書館員", "Librarian", "Bibliotecario"], x: -4, y: -1, top: 80 },
+  { names: ["武器商人", "Weaponsmith", "Armero"], x: 4, y: -1, top: 95 },
+  { names: ["郵差", "Mail Carrier", "Cartero"], x: 10, y: 1.5, top: 86 },
+];
+const SOUTH_TARGET = { x: 0, y: -4.5, top: 88 };
 // npc_kafra 精靈圖 idle 第 0 方向影格（assets/sprites/npc_kafra.json）
 const NPC_FRAMES = [
   [0, 0, 35, 93], [36, 0, 38, 91], [288, 0, 42, 83],
@@ -78,11 +98,11 @@ function solveLinear(matrix, rhs) {
 // 擬合 3x4 投影矩陣：points = [{x, y, h, u, v}]（h = top+6）。
 // 座標正規化保數值穩定。模型精確，不加距離權重（加權反而放大標籤取整誤差）。
 // 回傳 project(x, y, h) -> {u, v}，點不足/退化回 null。
-function fitCamera(points) {
+function fitCamera(points, target = NPC_TARGET, scale = 500) {
   if (points.length < 7) return null;
   const W = innerWidth || 1024, H = innerHeight || 768;
   const norm = p => ({
-    x: p.x / 500, y: (p.y - NPC_TARGET.y) / 500, h: p.h / 100,
+    x: p.x / scale, y: (p.y - target.y) / scale, h: p.h / 100,
     u: (p.u - W / 2) / W, v: (p.v - H / 2) / H, w: 1,
   });
   const pts = points.map(norm);
@@ -104,7 +124,7 @@ function fitCamera(points) {
   const q = solveLinear(ata, atb);
   if (!q || !q.every(Number.isFinite)) return null;
   return (x, y, h = 0) => {
-    const nx = x / 500, ny = (y - NPC_TARGET.y) / 500, nh = h / 100;
+    const nx = x / scale, ny = (y - target.y) / scale, nh = h / 100;
     const den = q[8] * nx + q[9] * ny + q[10] * nh + 1;
     if (!Number.isFinite(den) || Math.abs(den) < 1e-9) return null;
     return {
@@ -117,10 +137,10 @@ function fitCamera(points) {
 // 讀既有 NPC 標籤的螢幕位置（transform translate），配上世界座標與高度。
 // project() 對鏡頭後方/超出遠平面的點回 (-100000, -100000)，必須剔除，
 // 否則 zoom in 時這類點會把擬合整個拉走（舊版飄走的主因之一）。
-function collectLabelPoints(root) {
+function collectLabelPoints(root, npcs = PLAZA_NPCS) {
   const labels = root.querySelectorAll(".lobby-name.npc");
   const points = [];
-  for (const npc of PLAZA_NPCS) {
+  for (const npc of npcs) {
     for (const label of labels) {
       const text = label.textContent.trim();
       if (!npc.names.some(name => text.startsWith(name))) continue;
@@ -139,9 +159,9 @@ function collectLabelPoints(root) {
 
 // 擬合並剔除離群標籤（防重疊被上推、nearestWalkable 微調位置）：
 // 殘差明顯大於其他點者逐一剔除，保留至少 8 點。
-function plazaTransform(root) {
-  let points = collectLabelPoints(root);
-  let project = fitCamera(points);
+function plazaTransform(root, npcs = PLAZA_NPCS, target = NPC_TARGET, scale = 500) {
+  let points = collectLabelPoints(root, npcs);
+  let project = fitCamera(points, target, scale);
   for (let round = 0; round < 4 && project && points.length > 8; round++) {
     const errors = points.map(p => {
       const got = project(p.x, p.y, p.h);
@@ -152,7 +172,7 @@ function plazaTransform(root) {
     const worst = Math.max(...errors);
     if (!(worst > Math.max(10, median * 4))) break;
     points = points.filter((_, i) => errors[i] !== worst);
-    project = fitCamera(points);
+    project = fitCamera(points, target, scale);
   }
   if (!project) return null;
   // 品質門檻：極端視角下可用標籤太少/太擠，擬合病態時寧可不錨定
@@ -182,7 +202,7 @@ function floatingButton() {
   return button;
 }
 
-function plazaNpc() {
+function plazaNpc(npcs = PLAZA_NPCS, target = NPC_TARGET, scale = 500) {
   const labelsRoot = document.getElementById("lobby-labels");
   if (!labelsRoot) return null;
   document.getElementById("market-npc")?.remove();
@@ -230,12 +250,12 @@ function plazaNpc() {
 
   const place = () => {
     if (destroyed) return;
-    const project = plazaTransform(labelsRoot);
-    const feet = project?.(NPC_TARGET.x, NPC_TARGET.y, 0);
-    const head = project?.(NPC_TARGET.x, NPC_TARGET.y, NPC_TARGET.top + 6);
+    const project = plazaTransform(labelsRoot, npcs, target, scale);
+    const feet = project?.(target.x, target.y, 0);
+    const head = project?.(target.x, target.y, target.top + 6);
     if (feet && head && Number.isFinite(feet.u) && Number.isFinite(feet.v)) {
       // 精靈縮放 = 目標處每單位高度的螢幕像素（跟其他 NPC 同步 zoom）
-      const scale = Math.min(4.5, Math.max(0.35, (feet.v - head.v) / (NPC_TARGET.top + 6)));
+      const scale = Math.min(4.5, Math.max(0.35, (feet.v - head.v) / (target.top + 6)));
       const [fx, fy, fw, fh] = NPC_FRAMES[frame % NPC_FRAMES.length];
       sprite.style.width = `${fw * scale}px`;
       sprite.style.height = `${fh * scale}px`;
@@ -283,8 +303,10 @@ export const market = {
       return () => { panel?.destroy(); panel = null; entry.remove(); };
     },
     town({ map }) {
-      if (map === "prontera_plaza") {
-        const cleanup = plazaNpc();
+      if (map === "prontera_plaza" || map === "prt_fild08") {
+        const cleanup = map === "prt_fild08"
+          ? plazaNpc(SOUTH_GATE_NPCS, SOUTH_TARGET, 10)
+          : plazaNpc();
         if (cleanup) return cleanup;
       }
       if (map !== "prt_fild08" && map !== "prontera_plaza") return;
@@ -296,4 +318,4 @@ export const market = {
 };
 
 // 測試用（不影響遊戲）
-export const __npcTest = { fitCamera, plazaTransform, collectLabelPoints, PLAZA_NPCS, NPC_TARGET };
+export const __npcTest = { fitCamera, plazaTransform, collectLabelPoints, PLAZA_NPCS, NPC_TARGET, SOUTH_GATE_NPCS, SOUTH_TARGET };
