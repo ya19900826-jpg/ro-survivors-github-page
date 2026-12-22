@@ -5,9 +5,9 @@ import {createTownArea} from '../ro-survivors-frontend-2026-12-02/standalone-tow
 import {townCaptainPosition} from '../ro-survivors-frontend-2026-12-02/standalone-town-captain.js';
 import {TOWN_GATE_DX,TOWN_PLAZA_LAYOUT,TOWN_SERVICE_LAYOUT,TOWN_ARRIVAL,TOWN_TALK_RANGE,townArrivalPoint,townServicePosition,mountTownServices,requestSoloLaunch,soloLaunchBlock} from '../ro-survivors-frontend-2026-12-02/standalone-town-services.js';
 
-const SERVICES=['vendor','armory','smith','jeweler','chronicle','petkeeper','presets','stylist','librarian','festival','xmas','event'];
+const SERVICES=['vendor','armory','smith','jeweler','chronicle','petkeeper','presets','stylist','librarian','postman','festival','xmas','event'];
 
-test('every central-plaza service has a south-gate slot on reachable ground, apart from the captain and each other',()=>{
+test('every south-gate service has a slot on reachable ground, apart from the captain and each other',()=>{
   assert.deepEqual(Object.keys(TOWN_SERVICE_LAYOUT).sort(),[...SERVICES].sort());
   const mask=new Uint8Array(readFileSync(new URL('../ro-survivors-frontend-2026-12-02/assets/maps/prt_fild08/walk.bin',import.meta.url)));
   const area=createTownArea({w:400,h:400,mask},1);
@@ -18,7 +18,7 @@ test('every central-plaza service has a south-gate slot on reachable ground, apa
     const slot=TOWN_PLAZA_LAYOUT[index?SERVICES[index-1]:'captain'];assert.ok(Math.hypot(point.x-area.spawn.x-TOWN_GATE_DX-slot.x,point.y-area.spawn.y-slot.y)<1.5,index?SERVICES[index-1]:'captain');
     for(const other of points.slice(index+1))assert.ok(Math.hypot(point.x-other.x,point.y-other.y)>=4,'NPCs keep their name labels apart');
   }
-  assert.equal(townServicePosition(area,'postman'),null);
+  assert.ok(area.lineClear(townArrivalPoint(area,()=>0.5),townServicePosition(area,'postman')));
   assert.equal(townServicePosition(area,'captain'),null,'the captain module owns its NPC');
   // The gate passage is a four-cell gap in the wall row north of the plaza;
   // the layout's centre line runs through its middle.
@@ -33,7 +33,9 @@ test('every central-plaza service has a south-gate slot on reachable ground, apa
 test('the plaza mirrors the fountain plaza: two arcs around the gate path, each side with its Prontera company',()=>{
   const east=['captain','smith','jeweler','vendor','armory'],west=['chronicle','petkeeper','stylist','presets','librarian'];
   // The battle NPCs stand east of the gate path; Santa to the festival host's right.
-  assert.deepEqual(Object.keys(TOWN_PLAZA_LAYOUT).sort(),[...east,...west,'event','festival','xmas'].sort());
+  assert.deepEqual(Object.keys(TOWN_PLAZA_LAYOUT).sort(),[...east,...west,'event','festival','xmas','postman'].sort());
+  const {postman,armory}=TOWN_PLAZA_LAYOUT;
+  assert.ok(postman.x>armory.x && postman.y>=armory.y,'the postman stands southeast of the weapon merchant');
   assert.ok(TOWN_PLAZA_LAYOUT.event.x>0 && TOWN_PLAZA_LAYOUT.festival.x>0);
   assert.ok(TOWN_PLAZA_LAYOUT.xmas.x>TOWN_PLAZA_LAYOUT.festival.x && TOWN_PLAZA_LAYOUT.xmas.y===TOWN_PLAZA_LAYOUT.festival.y);
   const arcTop=Math.min(...[...east,...west].map(id=>TOWN_PLAZA_LAYOUT[id].y));
@@ -76,7 +78,7 @@ test('services open their own panel, skip missing sprites and duplicates, and go
     {id:'postman',sheet:'npc_postman',name:'郵差',action:'看信',open:()=>opened.push('postman')},
   ];
   const controller=mountTownServices({lobby,area,services});
-  assert.deepEqual(controller.ids,['smith','chronicle']);
+  assert.deepEqual(controller.ids,['smith','chronicle','postman']);
   const smith=lobby.npcs.find(npc=>npc.id==='smith');
   const slot=TOWN_SERVICE_LAYOUT.smith;
   assert.deepEqual([smith.x,smith.y,smith.dir],[100+(TOWN_GATE_DX+slot.x)*10,100+slot.y*10,slot.dir]);
@@ -85,7 +87,9 @@ test('services open their own panel, skip missing sprites and duplicates, and go
   smith.label.listeners.click({type:'click',preventDefault(){},stopPropagation(){}});assert.equal(moved,1);
   unread=false;controller.refresh();assert.deepEqual(alerts.at(-1),['chronicle',false]);
   assert.equal(mountTownServices({lobby,area,services}).ids.length,0,'a second mount never stacks NPCs');
-  controller.destroy();smith.onTalk();assert.deepEqual(opened,['smith']);assert.equal(smith.label.listeners.click,undefined);
+  lobby.npcs.find(npc=>npc.id==='postman').onTalk();
+  assert.deepEqual(opened,['smith','postman']);
+  controller.destroy();smith.onTalk();assert.deepEqual(opened,['smith','postman']);assert.equal(smith.label.listeners.click,undefined);
   const count=alerts.length;controller.refresh();assert.equal(alerts.length,count);
 });
 

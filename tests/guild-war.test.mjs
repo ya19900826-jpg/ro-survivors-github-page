@@ -214,9 +214,17 @@ test("guild war uses the current Tower pools and all distinct monster cards, inc
     assert.ok(warBuild("swordsman",next),id);
     assert.ok(Object.values(warStats("swordsman",next)).every(Number.isFinite));
   }
-  for(const id of [4146,4147,4168,4128,4625,4318,4324])assert.ok(WAR_CARDS[id].mvp);
-  // 147 before the 14 Snow Festival cards.
-  assert.equal(Object.keys(WAR_CARDS).length,161);
+  for(const id of [4146,4147,4168,4169,4128,4625,4318,4324])assert.ok(WAR_CARDS[id].mvp);
+  // Five new Chivalry cards. Rideword and Khalitzburg keep their shared IDs.
+  assert.deepEqual([4133,4187,4253,4303,4169].map(id=>WAR_CARDS[id].slot),
+    ["garment","accessory","shield","garment","headgear"]);
+  assert.deepEqual(WAR_CARDS[4187].stats, {dex:2,basicAttackSpeed:.05});
+  assert.equal(WAR_CARDS[4169].stats.darkIllusion, .20);
+  // Six new Underprison cards.
+  assert.deepEqual([4277,4268,4194,4222,4275,4329].map(id=>WAR_CARDS[id].slot),
+    ["shield","weapon","armor","armor","shoes","weapon"]);
+  assert.deepEqual(WAR_CARDS[4277], {slot:"shield",mvp:true,stats:{luk:2,performerDamage:.1}});
+  assert.equal(Object.keys(WAR_CARDS).length,172);
 });
 
 test("Tower starts empty and each class can choose its innate skill in any slot",()=>{

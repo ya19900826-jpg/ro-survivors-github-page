@@ -3,7 +3,7 @@ const attack=(base,count=1,interval=0,extra={})=>({base,count,interval,...extra}
 const buff=(duration,effects,extra={})=>({duration,effects,...extra});
 export const ADVANCED_SKILL_EFFECT_EXPECTATIONS={
  advanced_spiral:attack(18,5,.12,{single:true,stun:.7,cast:.35,cd:6}),
- advanced_martyr:attack(78,1,0,{splash:.7,paidHp:true,minHp:.35,cd:8}),
+ advanced_martyr:attack(78,1,0,{splash:.7,damagePerHp:2,minHp:.35,cd:8}),
  advanced_gravity:attack(27,4,.55,{slow:.8,cast:.75,cd:9,field:true}),
  advanced_fog:attack(15,4,.65,{blind:.75,slow:.95,self:true,field:true,cd:10}),
  advanced_sharpshot:attack(74,1,0,{line:true,critChance:.15,cd:7.5}),

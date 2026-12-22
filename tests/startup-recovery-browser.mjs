@@ -72,6 +72,18 @@ async function verifyModFailure(browser, url) {
       return { rejected, loaded: sheet.loaded, signature: [...new Uint8Array(data, 0, 4)] };
     });
     assert.deepEqual(repair, { rejected: true, loaded: true, signature: [137, 80, 78, 71] });
+    // Damaged character files must not lock the player out of the plaza.
+    const character = await page.evaluate(async () => {
+      const { cL: scene, d4: compose } = await import("./build/soul_linker-JI7_ZzFw.js");
+      const part = "assets/" + scene.manifest.characters.bodies.knight.f.json;
+      const image = part.slice(0, part.lastIndexOf("/") + 1) + (await (await fetch(part)).json()).image;
+      const store = await caches.open((await caches.keys()).find(k => k.startsWith("ro-assets-")));
+      for (const url of [part, image]) await store.put(url, new Response("damaged"));
+      const { body } = await compose("knight", { gender: "f", hair: 1, hairColor: 0, cloth: 0 });
+      const repaired = await (await store.match(image, { ignoreVary: true })).arrayBuffer();
+      return { frames: body.frames.length > 0, signature: [...new Uint8Array(repaired, 0, 4)] };
+    });
+    assert.deepEqual(character, { frames: true, signature: [137, 80, 78, 71] });
     assert.deepEqual(errors, []);
   } finally { await context.close(); }
 }
@@ -122,7 +134,8 @@ async function verifyBattleRecovery(browser, url, index) {
     });
     assert.ok(samples > 0, "real native fetch and AudioContext must decode the file");
     const dialog = page.locator("#npc-dialog:not(.hidden)");
-    await page.route("**/assets/maps/prontera_plaza/map.json", route => route.abort("timedout"), {times:2});
+    // Two entries, each with one request and two automatic retries.
+    await page.route("**/assets/maps/prontera_plaza/map.json", route => route.abort("timedout"), {times:6});
     await page.evaluate(() => { void launchTest.create(); });
     await dialog.waitFor();
     assert.match(await dialog.innerText(), /廣場素材/);

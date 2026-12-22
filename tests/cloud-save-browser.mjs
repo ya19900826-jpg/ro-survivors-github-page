@@ -246,13 +246,18 @@ async function verifyWarningBackup(base) {
   const source = await startDevice(base,{width:1280,height:900},oldCharacter,true,protection);
   const stash = {kafra:90000000,dust:-2.5,inventory:[],jewels:{"o.critDmg.2":3,"r.basic-mage.4":1}};
   await source.evaluate(async ([key,value])=>(await import("./save-storage.js")).progressStorage.setItem(key,JSON.stringify(value)),[accountKey(base,key),stash]);
+  const mail = "ro-survivors.mail.v1", status = {welcome:"read",festival:"deleted"};
+  await source.evaluate(async ([key,value])=>(await import("./save-storage.js")).progressStorage.setItem(key,JSON.stringify(value)),[accountKey(base,mail),status]);
   await passwordLogin(source,resetPassword);
+  assert.deepEqual(row.save.data[mail],status);
   assert.equal(row.save.data[key].dust,stash.dust);
   assert.equal(row.save.data[key].kafra,stash.kafra);
   await source.context().close();
   const destination = await startDevice(base,{width:390,height:740},null,true,protection);
   await passwordLogin(destination,resetPassword);
   const restored = await destination.evaluate(async key=>JSON.parse((await import("./save-storage.js")).progressStorage.getItem(key)),accountKey(base,key));
+  const inbox = await destination.evaluate(async () => (await import("./standalone-mail.js")).mailStore().list([{id:"welcome"},{id:"festival"},{id:"new"}]));
+  assert.deepEqual(inbox,[{id:"welcome",read:true},{id:"new",read:false}]);
   assert.equal(restored.kafra,stash.kafra);
   assert.equal(restored.dust,stash.dust);
   assert.deepEqual(restored.jewels,stash.jewels);
@@ -718,6 +723,98 @@ async function verifyImportantActions(base) {
     window.dispatchEvent(new Event("ro-save-important"));
   }, accountKey(base, stashKey)));
   assert.equal(await page.evaluate(() => window.saveRequests.at(-1)), false, "large UTF-8 saves still upload normally");
+  await page.context().close();
+}
+
+async function verifyPlayerMail(base) {
+  row = null;
+  const lease = randomUUID(), key = "ro-survivors.account.v1";
+  let message, claims = 0;
+  const head = () => ({revision:randomUUID(), updated_at:new Date().toISOString()});
+  const page = await startDevice(base, {width:390,height:740}, oldCharacter, true, {
+    rpc(name, args) {
+      if (name === "ro_cloud_claim") return {lease_id:lease, head:row && {revision:row.revision, updated_at:row.updated_at}};
+      if (name === "ro_cloud_commit") {
+        assert.equal(args.p_revision, row?.revision ?? null);
+        const next = head();
+        row = {...next,save:args.p_save};
+        return next;
+      }
+      if (name === "ro_mail_list") return {total:message?1:0,waiting:message?.reply&&!message.claimed_at?1:0,
+        items:args.p_page && message?[message]:[]};
+      if (name === "ro_mail_send") {
+        assert.deepEqual(Object.keys(args).sort(), ["p_body","p_request","p_subject"]);
+        message = {subject:args.p_subject,body:args.p_body,id:randomUUID(),sent_at:new Date().toISOString(),reward:{}};
+        return message.id;
+      }
+      assert.equal(args.p_id,message.id);
+      if (name === "ro_mail_read") { message.read_at = new Date().toISOString(); return true; }
+      assert.equal(name,"ro_mail_claim");
+      assert.deepEqual(args,{p_id:message.id,p_lease:lease,p_revision:row.revision});
+      claims++;
+      const next = head();
+      Object.assign(row,next);
+      const stash = row.save.data[key];
+      if (message.from_admin) stash.cards = {"4168":1};
+      else {
+        stash.kafra += 42;
+        stash.materials = {"985":3};
+      }
+      message.claimed_at = new Date().toISOString();
+      return {...next,stash};
+    },
+  });
+  const dialog = await passwordLogin(page,resetPassword);
+  await dialog.getByText(synced).waitFor();
+  await dialog.locator("#cloud-save-close").click();
+  await page.evaluate(async () => {
+    const {createPostman} = await import("./standalone-mail.js");
+    window.postman = createPostman({language:"zh-TW",translate:(es,en,zh)=>zh,message:s=>s,
+      checkpoint:()=>{},lobby:{setNpcAlert(){}}});
+    window.postman.open();
+  });
+  const box = page.locator(".support-mail");
+  await page.locator("#mb-support").click();
+  await box.getByText("寫信給管理員").click();
+  await box.locator("input").fill("任務獎勵");
+  await box.locator("textarea").fill("剛完成任務，請幫我確認。");
+  await box.getByText("寄出",{exact:true}).click();
+  await box.getByText("等待回覆").waitFor();
+  Object.assign(message,{reply:"<b>已補發</b>",replied_at:new Date().toISOString(),reward:{kafra:42,985:3}});
+  await box.getByText("重新整理").click();
+  await box.getByText("未讀",{exact:true}).waitFor();
+  await box.getByText("未領取",{exact:true}).click();
+  await box.getByText("<b>已補發</b>").waitFor();
+  assert.ok(await box.evaluate(el=>el.scrollWidth<=el.clientWidth));
+  await box.getByRole("button",{name:"領取獎勵",exact:true}).click();
+  await box.getByText("已領取",{exact:true}).waitFor({timeout:8000});
+  const stash = await page.evaluate(async key => JSON.parse((await import("./save-storage.js")).progressStorage.getItem(key)),accountKey(base,key));
+  assert.equal(stash.kafra,167);
+  assert.equal(stash.materials["985"],3);
+  assert.deepEqual(row.save.data[key],stash);
+  assert.ok(!JSON.stringify(row.save).includes(message.body));
+  await box.getByText("返回信件列表").click();
+  await box.getByText("已讀",{exact:true}).waitFor();
+  await box.getByText("已領取",{exact:true}).waitFor();
+  await box.getByText("任務獎勵").click();
+  assert.ok(await box.getByText("已領取").isDisabled());
+  assert.equal(claims,1);
+  message = {from_admin:true,id:randomUUID(),subject:"謝謝你陪我們冒險！",body:"遊戲管理員來信",
+    sent_at:new Date().toISOString(),replied_at:new Date().toISOString(),reward:{"4168":1},
+    reply:"謝謝你的支持！\nhttps://discord.gg/XMHsHVp2Vf\nhttps://example.org/untrusted"};
+  await box.getByText("返回信件列表").click();
+  await box.getByText("未領取",{exact:true}).click();
+  await box.getByText("黑暗之王卡片 × 1").waitFor();
+  assert.equal(await box.locator("a").count(),1);
+  assert.equal(await box.locator("a").getAttribute("href"),"https://discord.gg/XMHsHVp2Vf");
+  await box.getByRole("button",{name:"領取獎勵",exact:true}).click();
+  await box.getByText("已領取",{exact:true}).waitFor();
+  const updated = await page.evaluate(async k => JSON.parse((await import("./save-storage.js")).progressStorage.getItem(k)),accountKey(base,key));
+  assert.equal(updated.cards["4168"],1);
+  assert.equal(updated.materials["4168"],undefined);
+  assert.equal(claims,2);
+  await page.locator("#mb-close").click();
+  assert.equal(await box.textContent(),"");
   await page.context().close();
 }
 
@@ -1573,6 +1670,8 @@ try {
   await verifyImportantActions(base);
   console.log("Checking auto-refinement, guest isolation, disconnection and loss of play rights");
   await verifyCloudRefining(base);
+  console.log("Checking private player mail and account-bound attachments");
+  await verifyPlayerMail(base);
   console.log("Checking lost save responses and a subsequent cross-device conflict during play");
   await verifyProtectedSync(base);
   console.log("Preserving unsynced changes from a linked legacy save at upgrade");

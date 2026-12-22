@@ -11,6 +11,7 @@ server/.secrets/
 !ro-survivors-frontend-2026-12-02/standalone-duel-protocol.js
 !ro-survivors-frontend-2026-12-02/standalone-pvp-protocol.js
 !ro-survivors-frontend-2026-12-02/standalone-world-boss-protocol.js
+!ro-survivors-frontend-2026-12-02/standalone-world-boss-arena-protocol.js
 !ro-survivors-frontend-2026-12-02/standalone-town-config.json
 !ro-survivors-frontend-2026-12-02/standalone-town-chat-protocol.js
 !ro-survivors-frontend-2026-12-02/standalone-town-protocol.js
@@ -19,5 +20,8 @@ server/.secrets/
 !ro-survivors-frontend-2026-12-02/standalone-falcon.js
 !ro-survivors-frontend-2026-12-02/standalone-guild-war-*.js
 !ro-survivors-frontend-2026-12-02/standalone-tower-skills.js
+!ro-survivors-frontend-2026-12-02/standalone-glast-heim.js
+!ro-survivors-frontend-2026-12-02/standalone-card-triggers.js
 !ro-survivors-frontend-2026-12-02/standalone-guild-war-history.css
 !ro-survivors-frontend-2026-12-02/assets/maps/prt_throne/walk.bin
+!ro-survivors-frontend-2026-12-02/assets/maps/anthell02/walk.bin

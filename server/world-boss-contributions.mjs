@@ -37,7 +37,7 @@ const percent = (part, total) => total ? Number((100 * part / total).toFixed(4))
 // One private JSON line per player at settlement. Never include the keys used
 // for submitting reports or claiming rewards. Rank can be null for a player
 // whose entire contribution was clipped.
-export function logContributions(event, ranked, file, log) {
+export function logContributions(event, ranked, file, log, mode = "dungeon") {
   const ranks = new Map(ranked.map((player, i) => [player, i + 1]));
   const lines = [];
   for (const player of event.players.values()) {
@@ -45,7 +45,7 @@ export function logContributions(event, ranked, file, log) {
     if (!stats) continue;
     const clippedPoints = stats.rawPoints - stats.acceptedPoints;
     const line = JSON.stringify({
-      type: "world_boss_contribution", eventId: event.id, startsAt: event.startsAt,
+      type: "world_boss_contribution", mode, eventId: event.id, startsAt: event.startsAt,
       endedAt: event.endedAt, result: event.result, rank: ranks.get(player) ?? null,
       playerRef: createHash("sha256").update(player.key).digest("hex").slice(0, 16),
       name: player.name, job: player.job,

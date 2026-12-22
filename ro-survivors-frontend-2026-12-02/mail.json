@@ -1,0 +1,74 @@
+[
+  {
+    "id": "update-2-6-0",
+    "date": "2026-12-22",
+    "title": {
+      "zh-TW": "2.6.0 更新｜古城監獄 2 樓與多人世界王",
+      "en": "2.6.0 · Glast Heim Underprison 2F and a shared world boss",
+      "es": "2.6.0 · Prisión subterránea de Glast Heim 2F y jefe mundial compartido",
+      "pt-BR": "2.6.0 · Prisão Subterrânea de Glast Heim 2F e chefe mundial compartilhado",
+      "ja": "2.6.0 更新｜グラストヘイム地下監獄 2F とみんなで戦うワールドボス"
+    },
+    "body": {
+      "zh-TW": "冒險者，古城監獄 2 樓開放了！\n\n用出戰角色在古城騎士團 1 樓擊敗迷幻之王，裝備分數達 610，就能獨自出發或組隊挑戰艾斯恩魔女。她揮鞭前，記得先離開扇形警示區！\n\n世界王也換了新玩法。每小時 30 分到南門找「特殊副本」，和最多 100 名玩家在同一張地圖討伐蟻后。原本的世界王改名為副本王，每小時整點開放，兩邊的獎勵分開計算。\n\n其他改動請見首頁「最新消息」。",
+      "en": "Glast Heim Underprison 2F is open!\n\nDefeat Dark Illusion in Glast Heim Chivalry 1F and reach GS 610 on the same character. Face Zealotus solo or with a party, and leave the marked wedge before her whip lands!\n\nThe world boss has changed too. At half past every hour, visit Special Dungeon at the South Gate and fight Maya on one map with up to 100 players. The previous world boss is now the dungeon boss and opens on the hour. Each event has its own rewards.\n\nCheck the news for the other changes.",
+      "es": "¡Ya puedes explorar la Prisión subterránea de Glast Heim 2F!\n\nDerrota a Dark Illusion en la Caballería de Glast Heim 1F y alcanza 610 GS con el mismo personaje. Enfréntate a Zealotus a solas o en grupo, ¡y sal del cono marcado antes de su latigazo!\n\nEl jefe mundial también cambia. A y media de cada hora, visita Mazmorra especial en la Puerta Sur y lucha contra Maya en un mismo mapa con hasta 100 jugadores. El jefe mundial anterior ahora se llama jefe de mazmorra y aparece a cada hora en punto. Cada evento tiene sus propias recompensas.\n\nConsulta las noticias para ver los demás cambios.",
+      "pt-BR": "A Prisão Subterrânea de Glast Heim 2F está aberta!\n\nDerrote a Ilusão das Trevas na Cavalaria de Glast Heim 1F e alcance 610 de GS com o mesmo personagem. Enfrente Zealotus a sós ou em grupo e saia do cone marcado antes da chicotada!\n\nO chefe mundial também mudou. Aos 30 minutos de cada hora, visite Masmorra especial no Portão Sul e enfrente Maya no mesmo mapa com até 100 jogadores. O antigo chefe mundial agora se chama chefe de masmorra e aparece a cada hora cheia. Cada evento tem suas próprias recompensas.\n\nConfira as outras mudanças nas notícias.",
+      "ja": "グラストヘイム地下監獄 2F が開放されました！\n\nグラストヘイム騎士団 1F でダークイリュージョンを倒し、同じキャラクターで GS 610 に到達すると、ソロでもパーティーでもジェルツシュに挑戦できます。鞭が届く前に扇形の警告範囲から出ましょう！\n\nワールドボスも新しくなりました。毎時 30 分に南門の「特殊ダンジョン」から参加すると、最大 100 人が同じマップでマヤーと戦えます。これまでのワールドボスは「ダンジョンボス」に名前が変わり、毎時 0 分に開放されます。報酬はそれぞれ別に受け取れます。\n\nその他の変更点はお知らせをご覧ください。"
+    }
+  },
+  {
+    "id": "update-2-5-0",
+    "date": "2026-12-21",
+    "title": {
+      "zh-TW": "2.5.0 更新｜前進古城騎士團 1 樓",
+      "en": "2.5.0 · Explore Glast Heim Chivalry 1F",
+      "es": "2.5.0 · Explora la Caballería de Glast Heim 1F",
+      "pt-BR": "2.5.0 · Explore a Cavalaria de Glast Heim 1F",
+      "ja": "2.5.0 更新｜グラストヘイム騎士団 1F へ"
+    },
+    "body": {
+      "zh-TW": "冒險者，古城騎士團 1 樓開放了！\n\n用出戰角色在研究所的一般遠征擊敗闇●獵人，裝備分數達 580，就能獨自出發或組隊挑戰迷幻之王。記得留意 4 分 30 秒，愛麗絲女僕有機會現身！\n\n打開首頁「Wiki」→「關卡圖鑑」，找到「古城騎士團 1 樓」。點魔物可查掉落卡片與頭目打法，點「愛麗絲進化」可查進化條件。技能與公會改動請見首頁「最新消息」。",
+      "en": "Glast Heim Chivalry 1F is open!\n\nDefeat the Dark Hunter on a normal Biolab expedition and reach GS 580 on the same character. Face Dark Illusion solo or with a party. Watch for Alice at 4:30!\n\nFind Glast Heim Chivalry 1F under Wiki → Stage atlas. Select a monster for card drops and boss tactics, or Evolving Alice for the steps to get Aliza. Check the news for skill and guild changes.",
+      "es": "¡Ya puedes explorar la Caballería de Glast Heim 1F!\n\nDerrota a Dark Hunter en una expedición normal al laboratorio y alcanza 580 GS con el mismo personaje. Enfréntate a Dark Illusion a solas o en grupo. ¡Alice puede aparecer en el minuto 4:30!\n\nBusca la Caballería de Glast Heim 1F en el atlas de la Wiki. Elige un monstruo para ver sus cartas y las tácticas de los jefes, o consulta cómo evolucionar a Alice a Aliza. Consulta las noticias para ver los cambios en las habilidades y los gremios.",
+      "pt-BR": "A Cavalaria de Glast Heim 1F está aberta!\n\nDerrote Dark Hunter em uma expedição normal ao laboratório e alcance 580 de GS com o mesmo personagem. Enfrente a Ilusão das Trevas a sós ou em grupo. Fique de olho no relógio, pois Alice pode aparecer aos 4:30!\n\nProcure a Cavalaria de Glast Heim 1F no atlas da Wiki. Selecione um monstro para ver as cartas e as estratégias contra os chefes ou consulte como evoluir Alice para Aliza. Confira as mudanças nas habilidades e nos clãs nas notícias.",
+      "ja": "グラストヘイム騎士団 1F が開放されました！\n\n研究所の通常遠征で Dark Hunter を倒し、同じキャラクターで GS 580 に到達すると、ソロでもパーティーでもダークイリュージョンに挑戦できます。開始から 4 分 30 秒後にはアリスが現れることも！\n\n「Wiki」のステージ一覧で「グラストヘイム騎士団 1F」を探しましょう。モンスターを選ぶとドロップカードやボスの攻略法を確認できます。アリスからエリザへの進化条件もここから確認できます。スキルとギルドの変更点はお知らせをご覧ください。"
+    }
+  },
+  {
+    "id": "south-gate-post-office",
+    "date": "2026-12-21",
+    "title": {
+      "zh-TW": "郵差搬到南門了",
+      "en": "The Mail Carrier has moved to the South Gate",
+      "es": "El Cartero se ha mudado a la Puerta Sur",
+      "pt-BR": "O Carteiro se mudou para o Portão Sul",
+      "ja": "郵便屋が南門に引っ越しました"
+    },
+    "body": {
+      "zh-TW": "冒險者，你好！\n\n以後有活動消息和遊戲公告，我會在南門等你。從城門前的道路往右下走，經過武器商人就能找到我。\n\n看到我頭上的驚嘆號，就表示還有信沒讀。換角色也能接著看，同一份存檔的角色共用這個信箱。\n\n南門郵差",
+      "en": "Hello, adventurer!\n\nFind me southeast of the Weapon Merchant at the South Gate for game announcements and event news.\n\nAn exclamation mark above my head means you have unread mail. All characters on this save share one mailbox.\n\nThe South Gate Mail Carrier",
+      "es": "¡Hola, aventurero!\n\nTe espero al sureste del armero en la Puerta Sur con avisos y noticias de eventos.\n\nSi ves una exclamación sobre mi cabeza, tienes correo sin leer. Los personajes de la misma partida comparten buzón.\n\nEl Cartero de la Puerta Sur",
+      "pt-BR": "Olá, aventureiro!\n\nEstou a sudeste do armeiro no Portão Sul, com avisos e novidades dos eventos.\n\nUma exclamação sobre a minha cabeça indica que há cartas não lidas. Os personagens do mesmo arquivo compartilham a caixa de correio.\n\nO Carteiro do Portão Sul",
+      "ja": "冒険者さん、こんにちは！\n\nゲームのお知らせやイベント情報をお届けします。南門の武器商人の右下でお待ちしています。\n\n頭の上の「！」は未読の手紙がある印です。同じセーブデータのキャラクターは郵便箱を共有します。\n\n南門の郵便屋"
+    }
+  },
+  {
+    "id": "lutie-snow-festival",
+    "date": "2026-12-19",
+    "title": {
+      "zh-TW": "薑餅城雪夜祭的邀請函",
+      "en": "An invitation to the Snow Festival",
+      "es": "Invitación al Festival de la Nieve",
+      "pt-BR": "Convite para o Festival da Neve",
+      "ja": "雪祭りへの招待状"
+    },
+    "body": {
+      "zh-TW": "冒險者，薑餅城下雪了！\n\n想去雪夜祭，請到南門找節慶主持人右邊的聖誕老人。可以獨自出發，也可以和隊友一起挑戰冰暴騎士。\n\n回來時別忘了把聖誕禮物帶給聖誕老人，看看能開出哪一件造型。重複的造型會變成碎片，可以拿來做許願襪。",
+      "en": "Snow is falling in Lutie!\n\nFind Santa Claus to the right of the Festival Host at the South Gate. Challenge Stormy Knight solo or with a party.\n\nBring your gifts back to Santa to open them. Duplicate outfits turn into fragments you can use to craft a wishing stocking.",
+      "es": "¡Nieva en Lutie!\n\nBusca a Papá Noel a la derecha de la anfitriona del festival en la Puerta Sur. Enfréntate a Stormy Knight en solitario o en grupo.\n\nVuelve con tus regalos para abrirlos. Los atuendos repetidos se convierten en fragmentos para fabricar un calcetín de los deseos.",
+      "pt-BR": "Está nevando em Lutie!\n\nProcure o Papai Noel à direita da anfitriã do festival no Portão Sul. Enfrente o Cavaleiro da Tempestade a sós ou em grupo.\n\nVolte com os presentes para abri-los. Visuais repetidos viram fragmentos para criar uma meia dos desejos.",
+      "ja": "ルティエに雪が降っています！\n\n南門の祭りの案内人の右にいるサンタクロースを訪ねてください。ソロでもパーティーでもストームナイトに挑戦できます。\n\nプレゼントはサンタクロースのところで開けましょう。重複した衣装は願いの靴下を作るための欠片になります。"
+    }
+  }
+]

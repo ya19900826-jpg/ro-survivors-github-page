@@ -2,7 +2,11 @@ import {bindLegacySlot, slotPrefix} from "./save-slots.js";
 
 // Only portable progress moves. Auth, sync markers, preferences and session
 // data belong to other subsystems, even if they share an account prefix.
-export const isProgressKey = key =>
+export const mailKey = "ro-survivors.mail.v1";
+export const validLetterId = id => typeof id === "string" && /^[a-z0-9][a-z0-9-]{0,79}$/.test(id) && id !== "constructor" && id !== "prototype";
+export const validMailState = state => state !== null && typeof state === "object" && !Array.isArray(state)
+  && Object.entries(state).every(([id, status]) => validLetterId(id) && (status === "read" || status === "deleted"));
+export const isProgressKey = key => key === mailKey ||
   /^ro-survivors\.(?:(?:characters|account|pets|achievements|cosmetics)\.v1|(?:run|stages-seen)\.v1\.[\w-]{1,40})$/.test(key);
 
 function prefixOf(key) {
@@ -247,6 +251,8 @@ class ProgressStorage {
 }
 
 async function initialize() {
+  // Every module has arrived. From here this file reports its own delays.
+  globalThis.roBoot?.loaded();
   let db, notice, timer;
   try {
     const storage = localStorage;

@@ -26,10 +26,10 @@ export function registerPyramidGearDrops(table) {
   addGearDrops(table, PYRAMID_GEAR_SOURCES);
 }
 
-// The laboratory story and regular expedition share the same narrow corridors.
+// Check the full movement path on maps with narrow corridors or pillars.
 export function usesSweptMovement(game) {
   const map = game.script?.map;
-  return game.stageId === "pyramid" || map === "lhz_dun01" || map === "lhz_dun01_arena";
+  return game.stageId === "pyramid" || map === "lhz_dun01" || map === "lhz_dun01_arena" || map === "gl_knt01" || map === "gl_prison1";
 }
 
 export function canPyramidMeleeHit(game, enemy, target) {
@@ -155,7 +155,7 @@ export const PYRAMID_WAVES = Object.freeze([
 ].map(wave => Object.freeze({ ...wave, pool: Object.freeze(wave.pool) })));
 
 // Native-map party stages whose monsters use the party flow field below.
-const PARTY_FLOW_STAGES = new Set(["pyramid", "orc_village", "labyrinth", "glast_heim", "geffen_dungeon"]);
+const PARTY_FLOW_STAGES = new Set(["pyramid", "orc_village", "labyrinth", "glast_heim", "geffen_dungeon", "gl_knt01", "gl_prison1"]);
 
 // Party Pyramid: the native flow field starts from the local player only, so a
 // monster chasing a teammate behind a wall would walk toward the host instead.

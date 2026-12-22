@@ -1,10 +1,21 @@
-// World boss client: the player's id, status requests, and a run that batches
-// hunt points to the battle service while the player fights their own Maya.
+// Client of the two boss events (BOSS_MODES in standalone-world-boss-protocol.js):
+// the world boss on a shared map and the dungeon boss, each player's or party's
+// own copy. The player's id, status requests, and a run that batches hunt points
+// to the battle service. Without a mode everything here is the dungeon boss.
 // The service is the party battle service (standalone-party-config.json).
-import { WORLD_BOSS_REPORT_SECS, WORLD_BOSS_RANK_LIMIT, WORLD_BOSS_MAX_BURROWS, WORLD_BOSS_NOTICE_MINUTES, WORLD_BOSS_RESULT_MINUTES, MAYA_CARD, MAYA_LAST_HIT_GEAR, worldBossShare, worldBossPhase, worldBossWholePoints } from "./standalone-world-boss-protocol.js";
-import { MAYA_WORLD_LOOT, WORLD_BOSS_BURROW_LOOT_CHANCE, MAYA_WORLD_LOOT_TIER, MAYA_RELIC_QUALITY } from "./standalone-ant-hell.js";
+import { BOSS_MODES, WORLD_BOSS_REPORT_SECS, WORLD_BOSS_MAX_BURROWS, WORLD_BOSS_NOTICE_MINUTES, WORLD_BOSS_RESULT_MINUTES, MAYA_CARD, MAYA_LAST_HIT_GEAR, worldBossShare, worldBossPhase, worldBossWholePoints } from "./standalone-world-boss-protocol.js";
+import { MAYA_WORLD_LOOT, MAYA_WORLD_LOOT_TIER, MAYA_RELIC_QUALITY } from "./standalone-ant-hell.js";
 
 const PLAYER_KEY = "ro-survivors.world-boss.v1";
+
+const BOSS_NAMES = { maya: text => text("Maya", "Maya", "蟻后", "Maya", "マヤー") };
+export function bossModeName(mode, text) {
+  return mode === "world" ? text("Jefe mundial", "World boss", "世界王", "Chefe mundial", "ワールドボス")
+    : text("Jefe de mazmorra", "Dungeon boss", "副本王", "Chefe de masmorra", "ダンジョンボス");
+}
+export function bossTitle(mode, text) {
+  return bossModeName(mode, text) + text(": ", ": ", "：", ": ", "：") + BOSS_NAMES[BOSS_MODES[mode].boss](text);
+}
 
 // A random id per browser profile; it only ties reports to one ranking entry.
 export function worldBossPlayerId(storage = globalThis.localStorage, random = globalThis.crypto) {
@@ -18,14 +29,14 @@ export function worldBossPlayerId(storage = globalThis.localStorage, random = gl
   return pid;
 }
 
-export async function worldBossServer(configLoader = () => fetch(new URL("./standalone-party-config.json", import.meta.url)).then(r => r.json())) {
+export async function worldBossServer(configLoader = () => fetch(new URL("./standalone-party-config.json", import.meta.url)).then(r => r.json()), mode = "dungeon") {
   try {
     const config = await configLoader();
     if (config?.enabled !== true || typeof config.serverUrl !== "string") return null;
     const url = new URL(config.serverUrl);
     if (!(url.protocol === "https:" || url.protocol === "http:" && ["127.0.0.1", "localhost"].includes(url.hostname))) return null;
     if (!url.pathname.endsWith("/")) url.pathname += "/";
-    return new URL("world-boss", url).href;
+    return new URL(BOSS_MODES[mode].path, url).href;
   } catch { return null; }
 }
 
@@ -59,21 +70,23 @@ function runId(random = globalThis.crypto) {
   return Array.from(random.getRandomValues(new Uint8Array(12)), byte => byte.toString(16).padStart(2, "0")).join("");
 }
 
-// A world boss run. add() collects points and burrow() counts the times the
+// A hunt. add() collects points and burrow() counts the times the
 // queen burrowed; flush() sends them as one numbered report. A report that got no
 // answer is resent with the same number, so the service counts it once. settle()
 // waits for a report in flight and sends what is left, for the end of a run.
 // endpoint may be a promise (a party battle looks it up as it starts); a run
 // made without a view belongs to the first event it hears about.
-export function createWorldBossRun({ endpoint, pid, name, job, view = null, fetchImpl = globalThis.fetch, random = globalThis.crypto }) {
+export function createWorldBossRun({ endpoint, pid, name, job, view = null, mode = "dungeon", fetchImpl = globalThis.fetch, random = globalThis.crypto }) {
   let pending = 0, pendingDamage = 0, burrows = 0, batch = null, seq = 0, busy = null;
   const listeners = new Set();
   const run = {
-    id: runId(random), pid, state: view, receivedAt: Date.now(), replaced: false, earned: 0, sent: 0, failures: 0, game: null, closed: false,
+    id: runId(random), mode, pid, name, state: view, receivedAt: Date.now(), replaced: false, earned: 0, sent: 0, failures: 0, game: null, closed: false,
     // Set by the battle: seconds left in this run, and how it ended ("time",
-    // "escaped", "defeated", "dead"), for the HUD and the result screen.
+    // "escaped", "defeated", "dead", or why the shared map let go), for the HUD and the result screen.
     left: null, ended: null, lastHitReward: null, participation: null, rankReward: null,
     error: null, retryAt: 0,
+    // The shared map (standalone-world-boss-arena.js) and the seat to ask for.
+    arena: null, arenaSeat: null,
     get outstanding() { return pending + (batch?.points ?? 0); },
     joined: !!view?.active && !!view.event && !view.event.result, finished: false,
     // The event this run belongs to; points never go to a later one.
@@ -206,6 +219,8 @@ export function closeWorldBossRun() {
   const run = current;
   current = null;
   run?.hud?.remove();
+  run?.arena?.destroy();
+  run?.partyChat?.destroy();
   return run?.close();
 }
 
@@ -235,7 +250,7 @@ function eligibleMayaRank(run) {
   const rank = me?.rank;
   if (run.closed || run.ended !== "defeated" || !run.joined || run.replaced || !run.eventId ||
       event?.id !== run.eventId || event.result !== "defeated" ||
-      !Number.isInteger(rank) || rank < 1 || rank > WORLD_BOSS_RANK_LIMIT) return null;
+      !Number.isInteger(rank) || rank < 1 || rank > BOSS_MODES[run.mode].rewards.rankLimit) return null;
   return rank;
 }
 
@@ -266,7 +281,7 @@ async function claimMayaRankReward(run, endpoint, fetchImpl) {
 // neither bypass the service nor block saving unrelated loot.
 export async function saveMayaRewards(run, save) {
   if (!eligibleMayaRank(run)) return save(null);
-  const key = `ro-survivors.world-boss.rank.v1.${run.pid}`;
+  const key = `ro-survivors.${BOSS_MODES[run.mode].path}.rank.v1.${run.pid}`;
   const commit = async () => {
     let claimed = false;
     try { claimed = localStorage.getItem(key) === run.eventId; } catch {}
@@ -291,9 +306,11 @@ export async function saveMayaRewards(run, save) {
 
 // The three gear options are shared by burrows, participation, rank and last hit.
 // List each item once and distinguish ground pickups from settlement rewards.
-export function mayaPrizesHtml(text, thumbnail = url => url) {
+export function mayaPrizesHtml(text, thumbnail = url => url, mode = "dungeon") {
+  const { rankLimit, burrowLoot, lastHitCard } = BOSS_MODES[mode].rewards;
+  const card = Math.round(lastHitCard * 100) + "%", relic = Math.round((1 - lastHitCard) / 3 * 100) + "%";
   const gear = 'T' + MAYA_WORLD_LOOT_TIER;
-  const rate = Math.round(WORLD_BOSS_BURROW_LOOT_CHANCE * 100) + '%';
+  const rate = Math.round(burrowLoot * 100) + '%';
   const items = [9149, ...MAYA_WORLD_LOOT.map(item => item.id), MAYA_CARD];
   const icons = items.map(id => {
     const card = id === MAYA_CARD;
@@ -314,17 +331,17 @@ export function mayaPrizesHtml(text, thumbnail = url => url) {
         `Se estiver na luta quando Maya cair, receba o ovo dela ou um equipamento ${gear} se já a tiver.`,
         `全体HPがゼロになった時に参戦中ならマヤーの卵を獲得。所持済みなら${gear}装備を1個獲得。`)],
     [text("Contribución", "Contribution", "貢獻獎", "Contribuição", "貢献報酬"),
-      text(`Si estás entre los 5 primeros por puntos y sigues en combate al ganar, recibes una pieza de equipo ${gear} de calidad Reliquia adicional.`,
-        `Finish in the top 5 by hunt points and stay until victory to earn one extra piece of ${gear} Relic gear.`,
-        `全服擊敗蟻后時仍在場的累積討伐點前 5 名，各加發一件 ${gear} 聖物裝備。可與參與獎、最後一擊獎勵疊加。`,
-        `Se ficar entre os 5 primeiros em pontos e lutar até a vitória, você ganha mais um equipamento ${gear} de qualidade Relíquia.`,
-        `討伐時に参戦中で累積ポイント上位5位以内なら、${gear}のレリック装備を追加で1個獲得します。`)],
+      text(`Si estás entre los ${rankLimit} primeros por puntos y sigues en combate al ganar, recibes una pieza de equipo ${gear} de calidad Reliquia adicional.`,
+        `Finish in the top ${rankLimit} by hunt points and stay until victory to earn one extra piece of ${gear} Relic gear.`,
+        `全服擊敗蟻后時仍在場的累積討伐點前 ${rankLimit} 名，各加發一件 ${gear} 聖物裝備。可與參與獎、最後一擊獎勵疊加。`,
+        `Se ficar entre os ${rankLimit} primeiros em pontos e lutar até a vitória, você ganha mais um equipamento ${gear} de qualidade Relíquia.`,
+        `討伐時に参戦中で累積ポイント上位${rankLimit}位以内なら、${gear}のレリック装備を追加で1個獲得します。`)],
     [text("Último golpe", "Last hit", "最後一擊", "Último golpe", "とどめ"),
-      text(`Un premio extra: carta de Maya (10%) o una de las tres piezas ${gear} de calidad Reliquia (30% cada una).`,
-        `One extra reward. Maya Card has a 10% chance and each of the three ${gear} Relic items has a 30% chance.`,
-        `額外抽一份獎品，蟻后卡片 10%，三種 ${gear} 聖物裝備各 30%。`,
-        `Um prêmio extra: Carta Maya (10%) ou um dos três equipamentos ${gear} de qualidade Relíquia (30% cada).`,
-        `追加報酬はマヤーカードが10%、レリック品質の${gear}装備3種が各30%です。`)],
+      text(`Un premio extra: carta de Maya (${card}) o una de las tres piezas ${gear} de calidad Reliquia (${relic} cada una).`,
+        `One extra reward. Maya Card has a ${card} chance and each of the three ${gear} Relic items has a ${relic} chance.`,
+        `額外抽一份獎品，蟻后卡片 ${card}，三種 ${gear} 聖物裝備各 ${relic}。`,
+        `Um prêmio extra: Carta Maya (${card}) ou um dos três equipamentos ${gear} de qualidade Relíquia (${relic} cada).`,
+        `追加報酬はマヤーカードが${card}、レリック品質の${gear}装備3種が各${relic}です。`)],
   ];
   return `<div class="wb-prizes"><ul>${icons}</ul><dl>${rows.map(([name, detail]) =>
     `<dt>${name}</dt><dd>${detail}</dd>`).join("")}</dl></div>`;
@@ -376,7 +393,7 @@ function reportProblem(error, text) {
     case "timeout": return text("Tiempo de espera agotado", "Request timed out", "請求逾時", "Tempo esgotado", "タイムアウト");
     case "network": return text("Sin conexión", "Connection lost", "連線中斷", "Sem conexão", "接続が切れました");
     case "rejected": return text("Informe rechazado", "Report rejected", "伺服器拒絕回報", "Envio rejeitado", "報告が拒否されました");
-    default: return text("Servicio no disponible", "Service unavailable", "世界王服務暫時無法使用", "Serviço indisponível", "サービスを利用できません");
+    default: return text("Servicio no disponible", "Service unavailable", "討伐服務暫時無法使用", "Serviço indisponível", "サービスを利用できません");
   }
 }
 
@@ -392,6 +409,12 @@ function reportStatus(run, text) {
 
 // Battle HUD: the shared pool under the boss bar, this run's time and the event
 // feed. text(es, en, zh, pt, ja).
+function arenaText(arena, text) {
+  const state = arena?.status();
+  if (state === "live") return `<span class="wb-room">${text("{n} jugadores en este mapa", "{n} players on this map", "同場 {n} 人", "{n} jogadores neste mapa", "このマップに{n}人").replace("{n}", arena.count)}</span>`;
+  return "";
+}
+
 export function mountWorldBossHud(run, text, doc = globalThis.document) {
   const hud = doc.createElement("div");
   hud.id = "wb-hud";
@@ -416,15 +439,16 @@ export function mountWorldBossHud(run, text, doc = globalThis.document) {
   };
   const render = () => {
     const event = run.state?.event, share = run.share(), over = run.over();
-    const pool = event?.cancelled ? cancelText(text) : over === "defeated" ? text("¡Maya derrotada por todos!", "Maya defeated by everyone!", "全服已擊敗蟻后！", "Maya derrotada por todos!", "全員でマヤーを撃破！")
+    const pool = event?.cancelled ? cancelText(text, run.mode) : over === "defeated" ? text("¡Maya derrotada por todos!", "Maya defeated by everyone!", "全服已擊敗蟻后！", "Maya derrotada por todos!", "全員でマヤーを撃破！")
       : over === "escaped" ? text("Maya volvió al fondo del nido", "Maya retreated into the nest", "蟻后退回巢穴深處", "Maya voltou ao fundo do ninho", "マヤーは巣の奥へ退いた")
       : `${text("Maya mundial", "World Maya", "全服蟻后", "Maya mundial", "ワールドマヤー")} ${Math.ceil(share * 100)}%`;
     const serverNow = (run.state?.now ?? Date.now()) + (Date.now() - run.receivedAt);
     const left = event && !over ? ` · ${clock(event.endsAt - serverNow)}` : "";
     const mine = run.left?.(), runLeft = mine != null && !run.ended ? `<span class="wb-run">${text("Esta partida termina en", "This run ends in", "本場剩餘", "Esta partida termina em", "今回の残り")} ${clock(mine * 1000)}</span>` : "";
     const issue = reportStatus(run, text);
+    const room = over || run.ended ? "" : arenaText(run.arena, text);
     status.innerHTML = `<div class="wb-bar"><i style="width:${(share * 100).toFixed(1)}%"></i></div>`
-      + `<span class="wb-pool">${pool}${left}</span>` + runLeft
+      + `<span class="wb-pool">${pool}${left}</span>` + runLeft + room
       + `<span class="wb-me">${text("Esta partida", "This run", "本場", "Esta partida", "今回")} ${format(run.earned)}`
       + ` · ${text("Total", "Total", "累積", "Total", "累計")} ${format(run.state?.me?.points ?? 0)}${run.state?.me?.rank ? ` (#${run.state.me.rank})` : ""}</span>`
       + (run.replaced ? `<span class="wb-off">${text("Otra partida tuya cuenta ahora: esta ya no suma", "Another run of yours is counting now: this one no longer adds", "你在另一個分頁或另一場正在計點，這一場不再計入", "Outra partida sua está contando agora: esta não soma mais", "別のプレイが集計中：このプレイは加算されない")}</span>` : "")
@@ -441,6 +465,7 @@ export function mountWorldBossHud(run, text, doc = globalThis.document) {
 const taipeiClock=new Intl.DateTimeFormat("zh-TW",{timeZone:"Asia/Taipei",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
 const taipeiDate=new Intl.DateTimeFormat("zh-TW",{timeZone:"Asia/Taipei",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
 const hhmm=at=>taipeiClock.format(at);
+const fill=(line,mode,text)=>line.replace("{boss}",bossTitle(mode,text));
 const pad=n=>String(n).padStart(2,"0");
 
 export function worldBossAvailability(view,text){
@@ -451,8 +476,8 @@ export function worldBossAvailability(view,text){
   return {state:"waiting",label:text("En espera","Waiting","等待開戰","Aguardando","開催待ち")};
 }
 
-function scheduleText(r,text){
-  if(!r.enabled)return text("Cerrar la cacería","World boss closes","關閉世界王","Fechar a caçada","討伐停止");
+function scheduleText(r,text,mode){
+  if(!r.enabled)return text("Cierra: ","Closes: ","關閉","Fecha: ","開催停止：")+bossModeName(mode,text);
   const duration=text("{n} min","{n} min","每場 {n} 分鐘","{n} min","各回 {n} 分").replace("{n}",r.duration);
   let hours;
   if(r.schedule==="weekly"){
@@ -464,19 +489,20 @@ function scheduleText(r,text){
     const anchor=pad(Math.floor(r.startMinute/60))+":"+pad(r.startMinute%60);
     hours=r.interval===1440?text("Cada día","Daily","每天","Todo dia","毎日")+" "+anchor:
       r.interval===60&&r.startMinute%60===0?text("Cada hora en punto","Every hour on the hour","每小時整點","A cada hora cheia","毎時00分"):
+      r.interval===60?text("Cada hora, minuto {m}","Every hour at :{m}","每小時 {m} 分","A cada hora, minuto {m}","毎時{m}分").replace("{m}",pad(r.startMinute%60)):
       text("Cada {n} min desde {t}","Every {n} min from {t}","以 {t} 為基準，每 {n} 分鐘開戰","A cada {n} min desde {t}","{t} 基準で {n} 分ごと").replace("{t}",anchor).replace("{n}",r.interval);
   }else hours=text("Una cacería","Single hunt","手動一場","Uma caçada","単発開催");
   return hours+" · "+duration;
 }
 
-function scheduleHtml(view,text,escape,zone){
+function scheduleHtml(view,text,escape,zone,mode){
   const changes=view.scheduleChanges??[];
   const current=!view.disabled && view.timetable?.enabled
-    ? '<div class="wb-hours">'+text("Horario","Schedule","現行時段","Horário","現在の日程")+"　"+escape(scheduleText(view.timetable,text))+"</div>":"";
+    ? '<div class="wb-hours">'+text("Horario","Schedule","現行時段","Horário","現在の日程")+"　"+escape(scheduleText(view.timetable,text,mode))+"</div>":"";
   if(!changes.length)return current;
   const lines=changes.map(r=>{
     const title=r.reopens?text("Reabre","Reopens","恢復開放","Reabre","開催再開")+" · ":"";
-    return '<div class="wb-change"><time>'+taipeiDate.format(r.effectiveAt)+'</time> <span>'+escape(title+scheduleText(r,text))+'</span></div>';
+    return '<div class="wb-change"><time>'+taipeiDate.format(r.effectiveAt)+'</time> <span>'+escape(title+scheduleText(r,text,mode))+'</span></div>';
   });
   const more=lines.length>1?'<details><summary>'+text("Otros cambios","More changes","其他變更","Outras alterações","その他の変更")+" ("+(lines.length-1)+")</summary>"+
     lines.slice(1).join("")+"</details>":"";
@@ -484,21 +510,21 @@ function scheduleHtml(view,text,escape,zone){
     (view.disabled?" · "+zone:"")+'</strong>'+lines[0]+more+'</div>';
 }
 
-// Special dungeon panel section for the world boss. text(es, en, zh, pt, ja);
+// Special dungeon panel section for one of the two events. text(es, en, zh, pt, ja);
 // escape for names; jobName for job ids.
-export function worldBossPanelHtml(view, { text, escape, jobName = id => id, now = Date.now() }) {
+export function worldBossPanelHtml(view, { text, escape, jobName = id => id, now = Date.now(), mode = "dungeon" }) {
   const {state,label}=worldBossAvailability(view,text);
   const panel=(message,body="")=>'<div class="wb-availability" data-state="'+state+'"><div class="wb-current"><strong>'+label+
     '</strong><p class="'+(state==="offline"?"wb-note":"wb-head")+'">'+message+'</p></div>'+body+'</div>';
   if (view?.error) return panel(reportProblem(view.error,text));
-  if (!view) return panel(text("No se puede conectar al servicio del jefe mundial. Inténtalo más tarde.",
-    "The world boss service is unavailable. Please try again later.", "世界王服務目前無法連線，請稍後再試。",
-    "O serviço do chefe mundial está indisponível. Tente novamente mais tarde.", "ワールドボスのサービスに接続できません。しばらくしてからお試しください。"));
+  if (!view) return panel(text("No se puede conectar al servicio de caza. Inténtalo más tarde.",
+    "The hunt service is unavailable. Please try again later.", "討伐服務目前無法連線，請稍後再試。",
+    "O serviço de caça está indisponível. Tente novamente mais tarde.", "討伐サービスに接続できません。しばらくしてからお試しください。"));
   const event=view.event;
   const zone=text("Hora de Taiwán","Taiwan time","台灣時間","Hora de Taiwan","台湾時間");
-  const schedule=scheduleHtml(view,text,escape,zone);
+  const schedule=scheduleHtml(view,text,escape,zone,mode);
   if(view.disabled){
-    const closed=event?.cancelled?cancelText(text):text("Evento cerrado","World boss closed","世界王目前未開放","Evento fechado","現在開催されていません");
+    const closed=event?.cancelled?cancelText(text,mode):text("Evento cerrado","Event closed","{boss}目前未開放","Evento fechado","現在開催されていません").replace("{boss}",bossModeName(mode,text));
     return panel(closed,schedule);
   }
   const next=view.next ? text("Próxima aparición","Next appearance","下次出現","Próxima aparição","次回出現")+" "+taipeiDate.format(view.next)
@@ -509,14 +535,15 @@ export function worldBossPanelHtml(view, { text, escape, jobName = id => id, now
   if(state==="live"){
     result='<b>'+text("¡Maya está aquí!", "Maya is here!", "蟻后出現中！", "Maya está aqui!", "マヤー出現中！")+'</b> '+
       text("Quedan","Left","剩餘","Restam","残り")+" "+clock(event.endsAt-(view.now??now));
-  }else if(event?.cancelled)result=cancelText(text);
+  }else if(event?.cancelled)result=cancelText(text,mode);
   else if(event?.result==="defeated")result=escape(victoryLine(event.lastHit,text));
   else if(event?.result==="escaped")result=text("Escapó","Escaped","蟻后已退回巢穴","Escapou","逃走");
   const share = event ? event.share : 1;
   const bar = event && !event.cancelled ? `<div class="wb-bar"><i style="width:${(share * 100).toFixed(1)}%"></i></div><small>${format(event.left)} / ${format(event.max)} · ${text("Fase", "Phase", "階段", "Fase", "フェーズ")} ${event.phase} · ${text("{n} jugadores", "{n} players", "{n} 人參與", "{n} jogadores", "{n} 人参加").replace("{n}", event.players)}</small>` : "";
   const me = view.me ? `<p class="wb-me">${text("Tus puntos", "Your points", "你的討伐點", "Seus pontos", "あなたの討伐ポイント")}: <b>${format(view.me.points)}</b>${view.me.rank ? ` · #${view.me.rank}` : ""}</p>` : "";
   const top = event?.top?.length ? `<ol class="wb-top">${event.top.slice(0, 5).map(row => `<li><b>${escape(row.name)}</b> <small>${escape(jobName(row.job))}</small> <span>${format(row.points)}</span></li>`).join("")}</ol>` : "";
-  return status+(result?"<p>"+result+"</p>":"")+bar+me+top;
+  const arena = state === "live" && view.arena ? `<p class="wb-arena">${text("Todos luchan contra la misma Maya. Hasta {n} jugadores por mapa.", "Everyone fights the same Maya. Up to {n} players per map.", "大家在同一張地圖迎戰同一隻蟻后，每張地圖最多 {n} 人。", "Todos enfrentam a mesma Maya. Até {n} jogadores por mapa.", "全員が同じマップで同じマヤーと戦います。1マップ最大{n}人。").replace("{n}", Number(view.arena.cap) || 0)}</p>` : "";
+  return status+(result?"<p>"+result+"</p>":"")+bar+arena+me+top;
 }
 
 // The world boss part of the result screen: this run's points, the player's
@@ -535,17 +562,18 @@ export function worldBossResultHtml(run, text) {
     + reward("participation", run.participation, text("Participación", "Participation reward", "參與獎", "Participação", "参加報酬"))
     + reward("rank", run.rankReward?.id, text("Contribución", "Contribution", "貢獻獎", "Contribuição", "貢献報酬"));
   const event = run.state?.event, me = run.state?.me;
-  const why = event?.cancelled ? cancelText(text) : {
+  const why = event?.cancelled ? cancelText(text, run.mode) : {
     time: text("Se acabó el tiempo de esta partida: Maya se esconde en el nido.", "This run is over: Maya burrows back into the nest.", "本場時間到：蟻后鑽回地底。", "O tempo desta partida acabou: Maya se esconde no ninho.", "今回の時間切れ：マヤーは地中に潜った。"),
     escaped: text("Se acabó el tiempo del evento: Maya vuelve al fondo del nido.", "The event is over: Maya retreats into the nest.", "討伐時間結束：蟻后退回巢穴深處。", "O evento acabou: Maya volta ao fundo do ninho.", "討伐時間終了：マヤーは巣の奥へ退いた。"),
     defeated: text("¡Maya ha caído para todos!", "Maya has fallen for everyone!", "全服已擊敗蟻后！", "Maya caiu para todos!", "全員でマヤーを撃破！"),
+    ...arenaEndings(text),
   }[run.ended] ?? "";
   const rank = me?.rank ? `#${me.rank}${event?.players ? ` / ${format(event.players)}` : ""}` : "—";
   const counted = run.failures ? text("Confirmados", "Confirmed", "已確認", "Confirmados", "確認済み")
     : text("Contados", "Counted", "實際計入", "Contados", "計上");
   const capped = worldBossWholePoints(run.sent) < worldBossWholePoints(run.earned) && !run.replaced
     ? `<small>${counted} ${format(run.sent)}</small>` : "";
-  return `<h3>${text("Caza de Maya", "Maya hunt", "世界王討伐", "Caçada à Maya", "マヤー討伐")}</h3>`
+  return `<h3>${bossTitle(run.mode, text)}</h3>`
     + (why ? `<p class="wb-why">${why}</p>` : "")
     + (rewards ? `<div class="wb-rewards">${rewards}</div>` : "")
     + `<div class="wb-result-grid">`
@@ -570,11 +598,11 @@ export function mountWorldBossResult(run, container, text, doc = globalThis.docu
 }
 
 // ---- South gate announcements -------------------------------------------------
-// The south gate subscribes to the battle service's world boss stream (server-sent
+// The south gate subscribes to the battle service's streams of both events (server-sent
 // events): the public state, and notices as they happen. The single-player fountain
 // plaza never subscribes. EventSource reconnects by itself (the service spreads the
 // retries) and the first message after a reconnect is the current state.
-export function subscribeWorldBossNews({ onState, onNotice, serverLoader = worldBossServer, EventSourceImpl = globalThis.EventSource } = {}) {
+export function subscribeWorldBossNews({ onState, onNotice, mode = "dungeon", serverLoader = () => worldBossServer(undefined, mode), EventSourceImpl = globalThis.EventSource } = {}) {
   let source = null, closed = false;
   void (async () => {
     const endpoint = await serverLoader();
@@ -589,51 +617,61 @@ export function subscribeWorldBossNews({ onState, onNotice, serverLoader = world
 
 
 // One line for the south gate chat, or null. text(es, en, zh, pt, ja).
-function cancelText(text) {
-  return text("Cacería cancelada", "World boss hunt cancelled", "世界王討伐已取消，本場不列入戰績", "Caçada cancelada", "討伐は中止されました");
+function cancelText(text, mode) {
+  return fill(text("{boss} · Cacería cancelada", "{boss} · Hunt cancelled", "{boss}討伐已取消，本場不列入戰績", "{boss} · Caçada cancelada", "{boss} · 討伐は中止されました"), mode, text);
 }
-export function worldBossNoticeText(notice, text) {
-  if (notice?.type === "cancelled") return cancelText(text);
-  if (notice?.type === "soon") return text("La jefa mundial Maya aparece a las {t}: entra desde el Calabozo especial.", "World boss Maya appears at {t}: join from the Special Dungeon.", "世界王蟻后將於 {t} 出現，到特殊副本參加討伐！", "A chefe mundial Maya aparece às {t}: entre pelo Calabouço especial.", "ワールドボス・マヤーが {t} に出現。特殊ダンジョンから参加しよう！").replace("{t}", hhmm(notice.startsAt));
-  if (notice?.type === "open") return text("¡Maya ha aparecido como jefa mundial! Entra desde el Calabozo especial.", "World boss Maya is here! Join from the Special Dungeon.", "世界王蟻后出現了！到特殊副本參加討伐！", "A chefe mundial Maya apareceu! Entre pelo Calabouço especial.", "ワールドボス・マヤー出現！特殊ダンジョンから参加しよう！");
-  return notice ? worldBossFeedText(notice, text) : null;
+// Why a player had to leave the shared map (failed() in standalone-world-boss-arena.js).
+export function arenaEndings(text) {
+  return {
+    lost: text("No se pudo recuperar la conexión con el mapa compartido.", "The connection to the shared map could not be restored.", "無法恢復多人戰場的連線，本場結束。", "Não foi possível restaurar a conexão com o mapa compartilhado.", "共有マップへの接続を回復できませんでした。"),
+    replaced: text("Has entrado en el mapa desde otra ventana.", "You joined the shared map from another window.", "你已在另一個視窗進入多人戰場，本場結束。", "Você entrou no mapa por outra janela.", "別のウィンドウで共有マップに入場しました。"),
+    full: text("Todos los mapas están llenos. Inténtalo más tarde.", "Every map is full. Please try again later.", "所有戰場都已滿員，請稍後再進場。", "Todos os mapas estão cheios. Tente mais tarde.", "すべてのマップが満員です。しばらくしてからお試しください。"),
+    version: text("Hay una versión nueva del juego. Recarga la página.", "The game has been updated. Please reload the page.", "遊戲已更新，請重新整理頁面後再進場。", "Há uma nova versão do jogo. Recarregue a página.", "ゲームが更新されました。ページを再読み込みしてください。"),
+  };
+}
+export function worldBossNoticeText(notice, text, mode = "dungeon") {
+  if (notice?.type === "cancelled") return cancelText(text, mode);
+  if (notice?.type === "soon") return fill(text("{boss} aparece a las {t}: entra desde el Calabozo especial.", "{boss} appears at {t}. Join from the Special Dungeon.", "{boss}將於 {t} 出現，到特殊副本參加討伐！", "{boss} aparece às {t}: entre pelo Calabouço especial.", "{boss} が {t} に出現。特殊ダンジョンから参加しよう！"), mode, text).replace("{t}", hhmm(notice.startsAt));
+  if (notice?.type === "open") return fill(text("¡{boss} ha aparecido! Entra desde el Calabozo especial.", "{boss} is here! Join from the Special Dungeon.", "{boss}出現了！到特殊副本參加討伐！", "{boss} apareceu! Entre pelo Calabouço especial.", "{boss}出現！特殊ダンジョンから参加しよう！"), mode, text);
+  const line = notice ? worldBossFeedText(notice, text) : null;
+  return line && `${bossModeName(mode, text)} · ${line}`;
 }
 
 // The ticker line for a state at server time `at`, or null when there is nothing
 // to say: the coming event in its last WORLD_BOSS_NOTICE_MINUTES, the open event,
 // and for WORLD_BOSS_RESULT_MINUTES after, how it ended (followed by the coming
 // event when both apply).
-export function worldBossTickerText(state, at, text) {
+export function worldBossTickerText(state, at, text, mode = "dungeon") {
   const event = state?.event;
   const change=state?.change??state?.scheduleChanges?.[0];
   const imminent=change?.effectiveAt>at && change.effectiveAt-at<=WORLD_BOSS_NOTICE_MINUTES*60000;
   const alert=imminent?(
-    !change.enabled?text("Cierre del jefe mundial","World boss closes","世界王即將關閉","Fim da caçada","討伐停止"):
-    change.reopens?text("Reapertura del jefe mundial","World boss reopens","世界王恢復開放","Retorno da caçada","討伐再開"):
-    text("Cambio de horario","World boss schedule change","世界王時段調整","Mudança de horário","討伐日程変更")
+    fill(!change.enabled?text("{boss} cierra","{boss} closes","{boss}即將關閉","{boss} fecha","{boss}討伐停止"):
+    change.reopens?text("{boss} reabre","{boss} reopens","{boss}恢復開放","{boss} reabre","{boss}討伐再開"):
+    text("{boss}: cambio de horario","{boss} schedule change","{boss}時段調整","{boss}: mudança de horário","{boss}討伐日程変更"),mode,text)
   )+" · "+hhmm(change.effectiveAt)+" UTC+8":null;
   if(state?.disabled){
     if(event?.cancelled && at-event.endedAt<WORLD_BOSS_RESULT_MINUTES*60000)
-      return [cancelText(text),alert].filter(Boolean).join(" · ");
+      return [cancelText(text,mode),alert].filter(Boolean).join(" · ");
     return alert;
   }
   if (state?.active && event && !event.result)
-    return `${text("¡Maya mundial!", "World Maya is here!", "世界王蟻后出現中！", "Maya mundial!", "ワールドマヤー出現中！")} ${Math.ceil(worldBossShare(event.left, event.max) * 100)}% · ${clock(event.endsAt - at)} · ${alert??text("Calabozo especial", "Special Dungeon", "到特殊副本參加", "Calabouço especial", "特殊ダンジョンへ")}`;
+    return `${fill(text("¡{boss}!", "{boss} is here!", "{boss}出現中！", "{boss}!", "{boss}出現中！"), mode, text)} ${Math.ceil(worldBossShare(event.left, event.max) * 100)}% · ${clock(event.endsAt - at)} · ${alert??text("Calabozo especial", "Special Dungeon", "到特殊副本參加", "Calabouço especial", "特殊ダンジョンへ")}`;
   const coming = state?.next && state.next > at && state.next - at <= WORLD_BOSS_NOTICE_MINUTES * 6e4
-    ? text("Maya aparece a las {t} · {left}", "Maya appears at {t} · {left}", "世界王蟻后將於 {t} 出現 · 剩 {left}", "Maya aparece às {t} · {left}", "マヤーは {t} に出現 · 残り {left}")
+    ? fill(text("{boss} aparece a las {t} · {left}", "{boss} appears at {t} · {left}", "{boss}將於 {t} 出現 · 剩 {left}", "{boss} aparece às {t} · {left}", "{boss} は {t} に出現 · 残り {left}"), mode, text)
       .replace("{t}", hhmm(state.next)).replace("{left}", clock(state.next - at))
     : null;
   if (event?.result && at - (event.endedAt ?? 0) < WORLD_BOSS_RESULT_MINUTES * 6e4) {
-    const ended = event.cancelled ? cancelText(text) : event.result === "defeated"
+    const ended = event.cancelled ? cancelText(text, mode) : bossModeName(mode, text) + " · " + (event.result === "defeated"
       ? victoryLine(event.lastHit, text)
-      : text("Maya volvió al fondo del nido", "Maya retreated into the nest", "蟻后退回巢穴深處", "Maya voltou ao fundo do ninho", "マヤーは巣の奥へ退いた");
+      : text("Maya volvió al fondo del nido", "Maya retreated into the nest", "蟻后退回巢穴深處", "Maya voltou ao fundo do ninho", "マヤーは巣の奥へ退いた"));
     return alert || coming ? `${ended} · ${alert??coming}` : ended;
   }
   return alert??coming;
 }
 
-// The south gate ticker under the quick party button, plus a chat line for each
-// notice. system(line) writes a local system line in the town chat (not posted).
+// The south gate ticker under the quick party button, one line for each event
+// with something to say, plus a chat line for each notice. system(line) writes a local system line in the town chat (not posted).
 export function mountWorldBossTicker({ root, system = () => {}, text = (es, en, zh) => zh, subscribe = subscribeWorldBossNews, doc = globalThis.document }) {
   const ticker = doc.createElement("div");
   ticker.className = "town-wb-ticker";
@@ -641,26 +679,35 @@ export function mountWorldBossTicker({ root, system = () => {}, text = (es, en, 
   ticker.setAttribute("role", "status");
   ticker.hidden = true;
   root.appendChild(ticker);
-  let state = null, offset = 0;
+  const events = Object.keys(BOSS_MODES).map(mode => {
+    const line = doc.createElement("div");
+    line.dataset.mode = mode;
+    ticker.append(line);
+    return { mode, line, state: null, offset: 0 };
+  });
   const render = () => {
-    const line = worldBossTickerText(state, Date.now() + offset, text);
-    ticker.hidden = !line;
-    if (line && ticker.textContent !== line) ticker.textContent = line;
+    for (const { mode, line, state, offset } of events) {
+      const words = worldBossTickerText(state, Date.now() + offset, text, mode);
+      line.hidden = !words;
+      if (words && line.textContent !== words) line.textContent = words;
+    }
+    ticker.hidden = events.every(event => event.line.hidden);
   };
-  const news = subscribe({
-    onState: value => { state = value; offset = (value?.now ?? Date.now()) - Date.now(); render(); },
+  const feeds = events.map(event => subscribe({
+    mode: event.mode,
+    onState: value => { event.state = value; event.offset = (value?.now ?? Date.now()) - Date.now(); render(); },
     onNotice: notice => {
-      const line = worldBossNoticeText(notice, text);
+      const line = worldBossNoticeText(notice, text, event.mode), { state } = event;
       if (line) system(line);
       // Opening and ending change the ticker before the next state arrives.
-      if (notice.type === "open" && state) state = { ...state, disabled:false, active: true, event: { ...state.event, id: notice.event, startsAt: notice.startsAt, endsAt: notice.endsAt, max: notice.max, left: notice.max, result: null, cancelled: false } };
-      if (notice.type === "cancelled" && state?.event?.id===notice.event)
-        state={...state,active:false,disabled:true,next:null,event:{...state.event,cancelled:true,result:"escaped",endedAt:notice.at}};
+      if (notice.type === "open" && state) event.state = { ...state, disabled: false, active: true, event: { ...state.event, id: notice.event, startsAt: notice.startsAt, endsAt: notice.endsAt, max: notice.max, left: notice.max, result: null, cancelled: false } };
+      if (notice.type === "cancelled" && state?.event?.id === notice.event)
+        event.state = { ...state, active: false, disabled: true, next: null, event: { ...state.event, cancelled: true, result: "escaped", endedAt: notice.at } };
       if ((notice.type === "defeated" || notice.type === "escaped") && state?.event)
-        state = { ...state, active: false, event: { ...state.event, result: notice.type, endedAt: notice.at, ...notice.type === "defeated" ? { left: 0, lastHit: { name: notice.name, job: notice.job, reward: notice.reward } } : {} } };
+        event.state = { ...state, active: false, event: { ...state.event, result: notice.type, endedAt: notice.at, ...notice.type === "defeated" ? { left: 0, lastHit: { name: notice.name, job: notice.job, reward: notice.reward } } : {} } };
       render();
     },
-  });
+  }));
   const timer = setInterval(render, 1000);
-  return { destroy() { clearInterval(timer); news?.close(); ticker.remove(); } };
+  return { destroy() { clearInterval(timer); for (const feed of feeds) feed?.close(); ticker.remove(); } };
 }

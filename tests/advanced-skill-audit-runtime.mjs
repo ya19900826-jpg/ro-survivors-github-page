@@ -126,6 +126,7 @@ export async function auditAdvancedSkills(api, expected) {
         require(!mobs.primary.stopped(game.time)&&!mobs.primary.poisons.size,'Visual applied a status');
       });
       if(spec.base) {
+        const base=spec.base+500*(spec.damagePerHp??0);
         check('實際扣血、連擊次數、間隔與範圍',()=>{
           reset(id);if(spec.tarot){roll(value=>value<1/3);}
           const at=game.time;
@@ -137,18 +138,17 @@ export async function auditAdvancedSkills(api, expected) {
             let factor=i===spec.count-1&&spec.finisher?spec.finisher:spec.primaryFactor??1;
             if(spec.acid&&i>0)factor=.32;
             if(spec.tarot)factor=1.35;
-            let base=spec.base;if(spec.paidHp)base+=500;
             close(event.raw,base*factor,'Wrong primary damage');require(event.lost>0,'HP did not decrease');
             close(event.time-at,(spec.delay??0)+i*spec.interval,'Wrong hit timing',.052);
           }
           const secondary=direct(id,mobs.secondary);
           require(secondary.length===(spec.single?0:spec.count),'Wrong secondary hit count');
           if(!spec.single&&!spec.tarot&&!spec.acid){
-            close(secondary[0].raw,(spec.base+(spec.paidHp?500:0))*(spec.splash??1),'Wrong splash damage');
+            close(secondary[0].raw,base*(spec.splash??1),'Wrong splash damage');
           }
           require(!direct(id,mobs.side).length,'Hit an enemy outside the area');
           require(direct(id,mobs.far).length===(spec.line?1:0),'Wrong distant target behavior');
-          if(spec.paidHp)close(game.hp,4500,'Wrong HP cost');
+          if(spec.damagePerHp)close(game.hp,4500,'Wrong HP cost');
           return {primaryHits:events.length,primaryHpLost:events.reduce((sum,e)=>sum+e.lost,0),secondaryHits:secondary.length};
         });
         check('天賦與遠征升級會實際強化傷害及冷卻',()=>{
@@ -180,7 +180,7 @@ export async function auditAdvancedSkills(api, expected) {
           require(weapon.fire(game),'Boss cast failed');advance((spec.delay??0)+(spec.count-1)*spec.interval+.08);
           const events=direct(id,mobs.primary);require(events.length===spec.count,'Boss was not hit');
           let factor=spec.bossFactor??spec.primaryFactor??1;if(spec.acid)factor=1.5;if(spec.tarot)factor=1.35;
-          close(events[0].raw,(spec.base+(spec.paidHp?500:0))*factor,'Boss damage modifier');
+          close(events[0].raw,base*factor,'Boss damage modifier');
           require(!mobs.primary.stopped(game.time),'Boss was stunned or frozen');
           require(mobs.primary.blindUntil<=game.time,'Boss was blinded');
           if(spec.knock)close(mobs.primary.kx,0,'Boss was knocked back');

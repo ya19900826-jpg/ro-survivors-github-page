@@ -74,6 +74,7 @@ function stateFor(account) {
 }
 
 function answerRpc(name, account, args) {
+  if (name === "ro_mail_list") return {total:0,waiting:0,items:[]};
   if (guildDB && (name.startsWith("ro_guild_") || name.startsWith("ro_whisper_") || name.startsWith("ro_friend_") || name === "ro_town_contact" || name === "ro_town_friend")) {
     return guildDB.rpc(name, account, args);
   }

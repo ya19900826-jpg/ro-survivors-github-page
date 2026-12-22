@@ -10,6 +10,7 @@ import {CENTER,HOUR,WAR_RESTART_MS,DEFENDER_PRIORITY_MS,CELL,HALL,WAR_MAP,WAR_PR
 import {PARTY_LIMIT,validatePartyProfile} from "../ro-survivors-frontend-2026-12-02/standalone-party-protocol.js";
 
 import {defaults,validRules,currentSlot,nextSlot,castleAt,durationFor,openCommands} from "./guild-war-settings.mjs";
+import {createWarCards} from "./guild-war-cards.mjs";
 import {createGuildWarHistory} from "./guild-war-history.mjs";
 
 // Same mask as the native map. The server never accepts a location in the
@@ -38,7 +39,7 @@ const gates=[[70,32],[70,63],[55,35],[85,35],[64,37],[76,37]].map(([x,y])=>({x:(
 const kinds=Object.keys(WAR_MONSTERS);
 // A previous deployment allowed unlearned skills. Keep the seat, point
 // allocation and HP ratio. Only replace slots invalidated by the new rules.
-function migrateSeat(p){
+function migrateSeat(p,catalog){
   const {job,gender}=p.look, old=p.build, next=freshBuild(job);
   next.skills=old.skills;
   next.talents=old.talents??{};
@@ -50,16 +51,16 @@ function migrateSeat(p){
   const weapons=gearOptions(job,"weapon",gender);
   const preferred=[old.gear.weapon,next.gear.weapon,...weapons].find(w=>
     weapons.includes(w)&&next.skills.every(id=>skillFits(id,w)));
-  equipWeapon(next,preferred);
+  equipWeapon(next,preferred,catalog);
   if(gearOptions(job,"offhand",gender,preferred).includes(old.gear.offhand)){
-    equipOffhand(next,"offhand",old.gear.offhand);
+    equipOffhand(next,"offhand",old.gear.offhand,catalog);
     next.offhandCards=old.offhandCards??[];
   }
   for(const k of Object.keys(next.gear)){
     if(k!=="weapon"&&k!=="offhand"&&gearOptions(job,k,gender).includes(old.gear[k]))next.gear[k]=old.gear[k];
   }
   next.skills=warSkillSelection(job,next,gender).chosen;
-  p.build=warBuild(job,next,gender);
+  p.build=warBuild(job,next,gender,catalog);
   if(!p.build)throw Error("Invalid guild war seat");
 }
 function pose(a){
@@ -163,6 +164,7 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
     }
     return hp&&regen;
   }
+  const cards=createWarCards();
   let seats=new Map(),serial=0,revision=0,events=[],mobSerial=0,nextSpawn=0;
   const players=new Map(),monsters=new Map(),budgets=new Map();
   // Keep the latest unsent totals per guild and battle in the private journal.
@@ -294,6 +296,7 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
       migrateCaptureCounts(round);
       dirty=true;
     }
+    cards.restore(saved.cardCatalog);
     seats=new Map(saved.seats);
     serial=saved.serial;
     for(const p of seats.values()){
@@ -304,15 +307,15 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
         restoreWarAccessories(p.build);
         dirty=true;
       }
-      const normalized=warBuild(p.look.job,p.build,p.look.gender);
+      const normalized=warBuild(p.look.job,p.build,p.look.gender,cards.active);
       if(normalized)p.build=normalized;
       else{
-        migrateSeat(p);
+        migrateSeat(p,cards.active);
         dirty=true;
       }
       // A patch can change issued stats while the saved gear indices stay valid.
       // Recompute without granting another revive or healing a wounded seat.
-      p.stats=warStats(p.look.job,p.build);
+      p.stats=warStats(p.look.job,p.build,cards.active);
       if(p.mhp!==p.stats.mhp){
         p.hp=p.hp/p.mhp*p.stats.mhp;
         p.mhp=p.stats.mhp;
@@ -337,7 +340,7 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
   function save() {
     if(file) {
       const body=JSON.stringify({v:3,maxMetal:metalMax(),crystals:[...crystals],control:{defaultHp:defaults.hp,rules,cursor,activeId,queue,cancelledStart},round,seats:[...seats],serial,mobSerial,
-        ...(castles?{castles,played}:{}),...(progress.size?{progress:[...progress.values()]}:{})});
+        cardCatalog:cards.snapshot(),...(castles?{castles,played}:{}),...(progress.size?{progress:[...progress.values()]}:{})});
       writeFileSync(file+".tmp",body,{mode:0o600,flush:true});
       renameSync(file+".tmp",file);
     }
@@ -394,6 +397,7 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
   }
   const battleEnded=at=>round.idle||at>=round.end||round.restartAt>0&&at>=round.restartAt;
   function clearBattle(at){
+    cards.advance();
     players.clear();monsters.clear();seats.clear();events=[];budgets.clear();host=null;
     revision++;serial=0;mobSerial=0;nextSpawn=0;last=at;
   }
@@ -647,7 +651,7 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
   function prepare({user,profile:rawProfile,build:loadout},reconnect) {
     const clean=validatePartyProfile(rawProfile);
     const job=clean?.look.promotion??clean?.look.job;
-    const build=clean&&warBuild(job,loadout,clean.look.gender);
+    const build=clean&&warBuild(job,loadout,clean.look.gender,cards.active);
     if(!build)return {error:"build"};
     if(rawProfile.look.equip?.falcon===true)clean.look.equip.falcon=true;
     const look=warAppearance(job,clean.look,build.gear);
@@ -661,44 +665,59 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
     }
     return {user,clean,job,look,build,old,changed};
   }
-  // A takedown applies to the live display only. The opening owner may be
-  // shared with the previous settlement, so always replace it rather than
-  // mutating the winner object. Never rewrite a completed round.
-  function setEmblemRemovals(values) {
-    if(!Array.isArray(values)||values.some(d=>typeof d!=="string" || !/^[a-f0-9]{64}$/.test(d)))
+  function castleOwners() {
+    const flags=castles && (round.castle || rules.schedule==="dual")
+      ? [castles.left,castles.right] : [round.owner];
+    return new Map(flags.filter(Boolean).map(g=>[g.id,g]));
+  }
+  // The opening owner can share an object with the previous settlement.
+  // Replace live records only, leaving every completed round untouched.
+  function setEmblems({removals,emblems},requested=new Map()) {
+    if(!Array.isArray(removals)||removals.some(d=>typeof d!=="string" || !/^[a-f0-9]{64}$/.test(d)))
       throw Error("Invalid removal feed");
-    if(!values.length)return;
+    if(!removals.length && !requested.size)return;
     boundary(now());
-    const removed=new Set(values);
-    let changed=false;
-    function strip(row){
-      if(!row?.pixels)return row;
-      const key=createHash("sha256").update(row.id+"\x1f"+row.pixels).digest("hex");
-      if(!removed.has(key))return row;
-      changed=true;
-      const {pixels,...clean}=row;
-      return clean;
+    const current=castleOwners(),badges=new Map(),removed=new Set(removals);
+    for(const [id,owner] of requested){
+      const badge=emblems?.[id];
+      if(badge!==null && (!Number.isInteger(badge?.emblem)||badge.emblem<0||badge.emblem>19||
+          (badge.pixels!==null&&!validGuildPixels(badge.pixels))))throw Error("Invalid castle emblem");
+      // A settlement, renewal or takedown during the request takes precedence.
+      if(current.get(id)===owner)badges.set(id,badge===null?{emblem:owner.emblem}:crest(badge));
     }
-    round.rows=round.rows.map(strip);
-    round.owner=strip(round.owner);
-    if(castles)for(const side of ["left","right"])castles[side]=strip(castles[side]);
+    let changed=false;
+    function repaint(row){
+      if(!row)return row;
+      const badge=badges.get(row.id)??row;
+      let pixels=badge.pixels;
+      if(pixels && removed.size && removed.has(createHash("sha256").update(row.id+"\x1f"+pixels).digest("hex")))
+        pixels=undefined;
+      if(row.emblem===badge.emblem && row.pixels===pixels)return row;
+      changed=true;
+      const {pixels:old,...clean}=row;
+      return {...clean,emblem:badge.emblem,...(pixels?{pixels}:{})};
+    }
+    round.rows=round.rows.map(repaint);
+    round.owner=repaint(round.owner);
+    if(castles)for(const side of ["left","right"])castles[side]=repaint(castles[side]);
     if(changed){revision++;dirty=true;persist();}
   }
+  function setEmblemRemovals(removals){setEmblems({removals});}
   function updateCastleEmblem(row){
     if(!castles)return;
     for(const side of ["left","right"]){
       if(castles[side]?.id===row.id)castles[side]=identity(row);
     }
   }
-  // Only the server-redeemed pass supplies artwork, never a client profile.
+  // Guild names and artwork come from the redeemed pass, never a client profile.
   function refreshEmblem(user) {
     const row=round.rows.find(r=>r.id===user.guild);
     if(!row || failed || now()>=round.end)return;
     reinforce(user.guild,user.research);
-    const badge=crest(user);
-    if(row.emblem===badge.emblem && row.pixels===badge.pixels)return;
+    const badge=crest(user), name=user.name??row.name;
+    if(row.name===name && row.emblem===badge.emblem && row.pixels===badge.pixels)return;
     delete row.pixels;
-    Object.assign(row,badge);
+    Object.assign(row,badge,{name});
     // The previous winner is an immutable snapshot, even for a repeat owner.
     if(round.owner?.id===row.id)round.owner=identity(row);
     updateCastleEmblem(row);
@@ -715,7 +734,7 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
     }else refreshEmblem(user);
     let p=old;
     if(!p||p.waiting) {
-      const stats=warStats(job,build);
+      const stats=warStats(job,build,cards.active);
       p={id:old?.id??++serial,life:old?.life??0,name:clean.name,guild:user.guild,build,stats,mhp:stats.mhp,
         deaths:old?.deaths??0,revive:stats.revives||0};
       beginLife(p,at);
@@ -724,7 +743,7 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
       // Keep the same life, damage ledger, respawn deadline and loot history.
       // Removing and re-equipping Osiris must not replenish its spent charge.
       p.rollKit??=[WAR_WEAPONS[p.build.gear.weapon].attack,...p.skills];
-      const stats=warStats(job,build);
+      const stats=warStats(job,build,cards.active);
       p.revivesUsed??=(p.stats.revives??0)-(p.revive??0);
       p.revive=Math.max(0,(stats.revives??0)-p.revivesUsed);
       if(p.mhp!==stats.mhp)p.hp=p.hp/p.mhp*stats.mhp;
@@ -1147,7 +1166,12 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
     return entities().map(p=>p.id>0?
       {id:p.id,name:p.name,guild:p.guild,look:p.look,mhp:p.mhp}:{id:p.id,kind:p.kind,mhp:p.mhp,elite:p.elite,...(p.guardianGuild?{guardianGuild:p.guardianGuild}:{})});
   }
-  return {join,joinParty,castSkill,skillInfo,reinforce,refreshEmblem,manage,setEmblemRemovals,leave,control,collect,pickChest,progression,upgrade,status,tick,save,roster,rank,subscribe,history,flushProgress,
+  return {join,joinParty,castSkill,skillInfo,reinforce,refreshEmblem,manage,castleOwners,setEmblems,setEmblemRemovals,leave,control,collect,pickChest,progression,upgrade,status,tick,save,roster,rank,subscribe,history,flushProgress,
+    updateCards(data){
+      if(cards.update(data,seats.size>0))dirty=true;
+    },
+    get cardIds(){return Object.keys(cards.active).map(Number);},
+    get pendingCards(){return cards.pending;},
     close(){try{save();}finally{history.close();commands.close();}},
     get start(){return round.start;},get epoch(){return round.sequence;},
     // Existing sockets retain the ending battle until its five seconds elapse.

@@ -137,8 +137,8 @@ try {
             try {
               const base=martyr.cfg.dmg(martyr.level)*(1+martyr.mod(game).dmg);
               if(!martyr.fire(game)||game.hp!==4500)throw Error("Martyr did not spend 500 HP");
-              if(Math.abs(hits.find(hit=>hit.enemy===target).damage-base/78*578)>1e-7)
-                throw Error("Martyr did not convert all 500 HP into base damage");
+              if(Math.abs(hits.find(hit=>hit.enemy===target).damage-base/78*1078)>1e-7)
+                throw Error("Martyr did not convert 500 HP into 1000 additional base damage");
               hits.length=0;
               game.god=true;
               if(!martyr.fire(game)||game.hp!==4500)throw Error("Free Martyr cast spent HP");
@@ -225,9 +225,8 @@ try {
   for(let rank=0;rank<5;rank++)await martyr.click();
   await martyr.hover();
   const tooltip=page.locator(".tooltip:visible");
-  assert.match(await tooltip.locator(".advanced-skill-description").textContent(),/每消耗 1 HP 追加 1 點傷害/);
-  assert.doesNotMatch(await tooltip.textContent(),/基礎傷害|基礎冷卻|基礎詠唱/);
-  assert.doesNotMatch(await tooltip.locator(".advanced-skill-description").textContent(),/最多|上限|1\.8%/);
+  assert.match(await tooltip.locator(".advanced-skill-description").textContent(),/每消耗 1 HP，追加 2 點基礎傷害，無上限/);
+  assert.doesNotMatch(await tooltip.textContent(),/單次基礎傷害|基礎冷卻|基礎詠唱/);
   assert.match(await tooltip.locator(".advanced-talent-current").textContent(),/傷害 \+40%/);
   await tooltip.screenshot({path:fileURLToPath(new URL("martyr-hp-cost.png",output))});
   assert.deepEqual(errors, []);

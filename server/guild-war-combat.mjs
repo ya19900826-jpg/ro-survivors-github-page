@@ -146,7 +146,7 @@ function outgoing(p,id,a,m,target,level,at,random){
   if(crit)scale*=1.6+(s.critMult??0)+buff(p,"trueSight",at);
   const repeats=a.count+(a.type==="single"?0:(m.count??0))+(m.bolts??0);
   if(m.repeat)scale*=2;
-  const damage=a.damage+(id==="advanced_martyr"?p.mhp*.05:0)+(id==="lokis_veil"?(s.veilDmg??0)*8:0);
+  const damage=a.damage+(m.bonusDamage??0)+(id==="lokis_veil"?(s.veilDmg??0)*8:0);
   let total=damage*repeats*strength;
   if(a.basic&&(s.hindAlways||buff(p,"hindsight",at))&&random()<.3+(s.hindChance??0)){
     total+=24*powers.magic*(1+(s.hindDmg??0))*(s.hindTwice?2:1);
@@ -349,7 +349,11 @@ export function createWarCombat({players,targets,level,random,record,strike}){
     if(id==="divest_weapon")victims.splice(2+(m.count??0));
     const shot=a.self?{r:radius}:primary?{e:victims.slice(0,12).map(q=>targetNid(q.id))}:null;
     record("cast",{from:p.id,cast:[effect,1,shot],delay});
-    if(id==="advanced_martyr")p.hp-=p.mhp*.05;
+    if(a.hpCostRatio){
+      const spentHp=p.mhp*a.hpCostRatio;
+      p.hp-=spentHp;
+      m.bonusDamage=spentHp*a.damagePerHp;
+    }
     for(const q of victims){
       if(!alive(p))break;
       const amount=outgoing(p,id,a,m,q,level(),at,random);
@@ -359,6 +363,8 @@ export function createWarCombat({players,targets,level,random,record,strike}){
         if(!dealt)continue;
         if(s.lifesteal)heal(p,dealt*s.lifesteal/hpScale(p),"lifesteal");
         if(s.hunterFlyChance&&random()<s.hunterFlyChance)heal(p,dealt*.1/hpScale(p),"hunter_fly");
+        // Players and the orc raiders are Demi-Human. The Emperium, guardians and skeletons are not.
+        if(s.humanDrain&&a.school==="melee"&&(q.id>0||q.kind?.startsWith("orc_")))heal(p,dealt*s.humanDrain/hpScale(p),"phendark");
         if(id==="advanced_soul_drain"&&q.hp<=0)heal(p,p.mhp*.03,id);
       }
       if(q.id===0||q.hp<=0)continue;

@@ -1,9 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {mayaReplicaHp,capturePendingPartyDamage,takePendingPartyDamage,createSharedPartyLoot,partyExtraGemChance,partySpawnExtras,partyBossTimers,
+import {mayaReplicaHp,capturePendingPartyDamage,takePendingPartyDamage,createSharedPartyLoot,partyExtraGemChance,partySpawnExtras,partyBossTimers,restorePartyWaveStats,
   createPartyEggs,partyBossRewards,recordPartyJewel,syncPartyBossRewards} from "../ro-survivors-frontend-2026-12-02/standalone-party-combat.js";
 import {restoreBossFury,bossAttackRate} from "../ro-survivors-frontend-2026-12-02/standalone-boss-fury.js";
 import {validateBattleData} from "../ro-survivors-frontend-2026-12-02/standalone-party-protocol.js";
+import {KNIGHTS_STAGE,ALICE_EGG} from "../ro-survivors-frontend-2026-12-02/standalone-glast-heim.js";
 
 function jewelParty(patch={}) {
   return {
@@ -68,6 +69,33 @@ test("a reconnect preserves Geffen boss HP, phase and remaining timers on the lo
   }
   assert.deepEqual(partySpawnExtras(host,{def:{id:"baphomet_jr"},summonPower:3}),[3]);
   assert.deepEqual(partySpawnExtras(host,{def:{id:"dark_lord",boss:"mvp"}}),[]);
+});
+
+test("Chivalry replicas retain wave damage and gem scaling without baking in temporary buffs",()=>{
+  const game={script:KNIGHTS_STAGE},def={id:"raydric_archer"};
+  const row=[1,def.id,0,7500,100,100,7500,...partySpawnExtras(game,{def,damage:240,t3Dmg:192,gemMult:1.6})];
+  const packet={k:"mobs",n:[row],u:[],d:[],g:[],rareMobRolled:true};
+  assert.ok(validateBattleData(packet));
+  assert.equal(validateBattleData({...packet,rareMobRolled:"yes"}),false);
+  const copy={def,damage:38,gemMult:1};
+  restorePartyWaveStats(game,copy,row);
+  assert.deepEqual(copy,{def,damage:192,gemMult:1.6});
+  assert.deepEqual(partySpawnExtras(game,copy),row.slice(7));
+  assert.deepEqual(partySpawnExtras({script:{}},copy),[]);
+});
+
+test("an Alice owner can still host the egg drop for a teammate missing the rare pet",()=>{
+  const pets={alice:{egg:ALICE_EGG}};
+  const host={script:KNIGHTS_STAGE,noEgg:new Set(["alice"]),runEggs:[]};
+  const mate={script:KNIGHTS_STAGE,noEgg:new Set(),runEggs:[]};
+  const owner=createPartyEggs(host,pets),guest=createPartyEggs(mate,pets);
+  assert.deepEqual(owner.needed,[]);
+  assert.deepEqual(guest.needed,[ALICE_EGG]);
+  host.coop={mates:new Map([[2,{needEggs:guest.needed}]])};
+  assert.ok(owner.canDrop(ALICE_EGG));
+  assert.equal(owner.accept(ALICE_EGG),false);
+  assert.ok(guest.accept(ALICE_EGG));
+  assert.equal(owner.canDrop(ALICE_EGG),false);
 });
 
 test("any member missing the pet enables the roll, and only those members hatch the shared egg",()=>{

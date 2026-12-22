@@ -24,6 +24,7 @@ const names=["星霜騎士團","晨曦旅團","翡翠之森","月影工坊","風
 let db,browser,server;
 const war=createGuildWar({owner:{id:'initial',name:'原城主',emblem:1}});
 const boss=createWorldBoss({now:()=>Date.parse("2026-12-18T12:05:00+08:00"),firstPool:360000});
+const sharedBoss=createWorldBoss({mode:"world",now:()=>Date.parse("2026-12-18T12:35:00+08:00"),firstPool:360000});
 const errors=[],calls=[];
 const list=(view="pending")=>db.rpc("ro_emblem_admin_list",admin,{p_view:view,p_search:"",p_page:1});
 const act=(actor,action,data)=>assert.equal(db.rpc("ro_guild_action",actor,{p_action:action,p_data:data}),"ok");
@@ -69,7 +70,7 @@ try {
     const url=new URL(req.url,"http://127.0.0.1");
     const send=(data,status=200)=>res.writeHead(status,{"Content-Type":"application/json"}).end(JSON.stringify(data));
     try {
-      if(url.pathname==="/config.json")return send({supabaseUrl:"http://"+req.headers.host,publishableKey:"sb_publishable_fixture",warUrl:"http://"+req.headers.host+"/guild-war/control",bossUrl:"http://"+req.headers.host+"/world-boss/control"});
+      if(url.pathname==="/config.json")return send({supabaseUrl:"http://"+req.headers.host,publishableKey:"sb_publishable_fixture",warUrl:"http://"+req.headers.host+"/guild-war/control",sharedBossUrl:"http://"+req.headers.host+"/shared-boss/control",bossUrl:"http://"+req.headers.host+"/world-boss/control"});
       if(url.pathname==="/auth/v1/token"){
         let raw="";for await(const part of req)raw+=part;
         const body=JSON.parse(raw);
@@ -81,11 +82,11 @@ try {
         assert.equal(url.searchParams.get("scope"),"local");
         return res.writeHead(204).end();
       }
-      if(["/guild-war/control","/world-boss/control"].includes(url.pathname)){
+      if(["/guild-war/control","/world-boss/control","/shared-boss/control"].includes(url.pathname)){
         let raw="";for await(const part of req)raw+=part;
         const dto=JSON.parse(raw);
         assert.ok(!req.headers.authorization);
-        const result=(url.pathname==="/world-boss/control"?boss:war).manage(db.redeemAdmin(dto.pass),dto);
+        const result=(url.pathname==="/world-boss/control"?boss:url.pathname==="/shared-boss/control"?sharedBoss:war).manage(db.redeemAdmin(dto.pass),dto);
         return send(result,result.error?422:200);
       }
       if(url.pathname.startsWith("/rest/v1/rpc/")){
@@ -237,7 +238,13 @@ try {
   await page.setViewportSize({width:1366,height:940});
   await shot("dual-desktop");
   await page.setViewportSize({width:390,height:844});
+  await click("shared-boss-page");
+  await page.getByRole("heading",{name:"世界王管理"}).waitFor();
+  await loc("war-form").waitFor();
+  assert.equal(await page.locator('[name="startTime"]').inputValue(),"00:30");
+  await shot("shared-boss-mobile");
   await click("boss-page");
+  await page.getByRole("heading",{name:"副本王管理"}).waitFor();
   await loc("war-form").waitFor();
   await page.evaluate(()=>scrollTo(0,0));
   await shot("boss-mobile");

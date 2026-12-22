@@ -1066,6 +1066,57 @@ async function checkWarAvailability(page,dialog,size,ownerId){
   assert.ok(await view.locator(".war-upcoming").isHidden());
 }
 
+async function checkWarCardSync(page,dialog,war){
+  const ids=Object.keys(WAR_CARDS).map(Number);
+  const archer=dialog.locator('[data-card="4187"]');
+  const review=dialog.getByRole("dialog",{name:"確認公會戰卡片"});
+  const enter=dialog.locator("#war-enter");
+  let legacy=false;
+  const intercept=route=>route.fulfill({json:{...war.arena.status(),...legacy?{}:{cardIds:ids}}});
+  const refresh=async()=>{
+    const response=page.waitForResponse(r=>r.url().endsWith("/guild-war"));
+    await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));
+    await response;
+  };
+  await page.route("**/guild-war",intercept);
+  try{
+    await refresh();
+    await dialog.locator('[data-card="4187"]:enabled').waitFor();
+    await dialog.getByLabel("卡片部位").selectOption("accessory2");
+    await archer.click();
+    await dialog.getByLabel("卡片部位").selectOption("");
+    await dialog.locator('[data-card="4253"]').click();
+    legacy=true;
+    await refresh();
+    await dialog.locator('[data-card="4169"]:disabled').waitFor();
+    for(const id of [4133,4169,4303])assert.ok(await dialog.locator('[data-card="'+id+'"]').isDisabled());
+    for(const id of [4136,4185])assert.ok(await dialog.locator('[data-card="'+id+'"]').isEnabled());
+    assert.match(await archer.innerText(),/尚未開放/);
+    assert.ok(await archer.isEnabled(),"a saved card must remain removable");
+    await enter.click();
+    await review.getByText(/尚未開放.*愛麗絲女僕.*幽靈弓箭手/).waitFor();
+    if(process.env.GUILD_SCREENSHOTS)await dialog.screenshot({path:process.env.GUILD_SCREENSHOTS+"/war-card-review.png"});
+    await review.getByRole("button",{name:"取消"}).click();
+    await checkSockets(dialog,[4146,4147,4187,4253]);
+    await enter.click();
+    await review.getByRole("button",{name:"卸下卡片"}).click();
+    await checkSockets(dialog,[4146,4147]);
+    assert.equal(await dialog.locator("[data-card]:disabled").count(),5);
+    if(process.env.GUILD_SCREENSHOTS){
+      const query=dialog.getByLabel("搜尋卡名或效果");
+      await query.fill("幽靈");
+      await dialog.screenshot({path:process.env.GUILD_SCREENSHOTS+"/war-card-availability.png"});
+      await query.fill("");
+    }
+    legacy=false;
+    await refresh();
+    await dialog.locator('[data-card="4253"]:enabled').waitFor();
+  }finally{
+    await page.unroute("**/guild-war",intercept);
+    await refresh();
+  }
+}
+
 export async function verifyWar({a,b,alice,bob,guildDB,war,click,guild,screen}){
   assert.equal(guildDB.rpc("ro_guild_war_pass",bob),null);
   // The same castle crest is visible to a guild leader and a guildless visitor.
@@ -1293,6 +1344,7 @@ export async function verifyWar({a,b,alice,bob,guildDB,war,click,guild,screen}){
     await dialog.locator(".war-rack").evaluate(node=>node.scrollTop=0);
     await screen(page,"war-cards-"+size);
     assert.ok(await dialog.evaluate(d=>d.scrollWidth<=d.clientWidth+1&&d.querySelector("section").scrollWidth<=d.querySelector("section").clientWidth+1));
+    if(desktop)await checkWarCardSync(page,dialog,war);
     await dialog.locator("#war-enter").click();
     await page.locator("#hud:not(.hidden) #guild-war-hud[data-hp]").waitFor({timeout:60000});
     assert.ok(await page.locator("#game-guild").isHidden());

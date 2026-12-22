@@ -9,11 +9,18 @@ services:
       MAX_ROOMS: ${MAX_ROOMS:-32}
       # Host Caddy, one hop to this loopback-published port.
       PARTY_TRUSTED_PROXIES: "${PARTY_TRUSTED_PROXIES-127.0.0.1,::1,docker-gateway}"
-      # World boss (server/world-boss.mjs): WORLD_BOSS=off disables it.
+      # World boss, everyone on one map (server/world-boss-arena.mjs): SHARED_BOSS=off disables it.
+      SHARED_BOSS: ${SHARED_BOSS:-on}
+      SHARED_BOSS_TIMES: ${SHARED_BOSS_TIMES:-always}
+      SHARED_BOSS_MINUTES: ${SHARED_BOSS_MINUTES:-30}
+      SHARED_BOSS_CAP: ${SHARED_BOSS_CAP:-100}
+      SHARED_BOSS_FILE: /data/shared-boss.json
+      # Dungeon boss, the original event under its original names: WORLD_BOSS=off disables it.
       WORLD_BOSS: ${WORLD_BOSS:-on}
       WORLD_BOSS_TIMES: ${WORLD_BOSS_TIMES:-always}
       WORLD_BOSS_MINUTES: ${WORLD_BOSS_MINUTES:-30}
       GUILD_WAR: ${GUILD_WAR:-off}
+      GUILD_WAR_CARDS_URL: ${GUILD_WAR_CARDS_URL:-}
       GUILD_WAR_SUPABASE_URL: ${GUILD_WAR_SUPABASE_URL:-}
       GUILD_WAR_PUBLIC_KEY: ${GUILD_WAR_PUBLIC_KEY:-}
       RO_ADMIN_ORIGIN: ${RO_ADMIN_ORIGIN:-}

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
-import { createMapReader, requireSheets } from "../ro-survivors-frontend-2026-12-02/standalone-map-assets.js";
+import { createAssetReader, createMapReader, requireSheets } from "../ro-survivors-frontend-2026-12-02/standalone-map-assets.js";
 
 const root = new URL("../ro-survivors-frontend-2026-12-02/assets/", import.meta.url);
 const { maps } = JSON.parse(await readFile(new URL("manifest.json", root)));
@@ -62,7 +62,7 @@ test("reject HTTP failures and truncated binary data, then bypass stale cache on
       if (file === "map.json") return Response.json(map);
       if (file === "models.json") return Response.json(models);
       return new Response(new Uint8Array(sizes[file]));
-    });
+    }, []);
     const run = () => readMap("test", "map.json", url => url);
     await assert.rejects(run(), /HTTP 503/, key);
     if (key in sizes) await assert.rejects(run(), /Invalid map data length/, key);
@@ -70,6 +70,50 @@ test("reject HTTP failures and truncated binary data, then bypass stale cache on
     await run();
     assert.deepEqual(modes, ["default", "reload", ...(key in sizes ? ["reload"] : []), "default"]);
   }
+});
+
+test("a dropped request recovers on its own, and a persistent failure still surfaces", async () => {
+  const modes = [];
+  let failures = 1;
+  const { read } = createAssetReader(async (url, { cache }) => {
+    modes.push(cache);
+    if (failures-- > 0) throw new TypeError("Load failed");
+    return Response.json({ url });
+  }, [0, 0]);
+  assert.deepEqual(await read("body.json", response => response.json()), { url: "body.json" });
+  assert.deepEqual(modes, ["default", "reload"]);
+  modes.length = 0;
+  failures = Infinity;
+  await assert.rejects(read("body.json", response => response.json()), /Load failed/);
+  assert.equal(modes.length, 3);
+});
+
+test("a stalled request is not repeated after its idle timeout", async () => {
+  let requests = 0;
+  const { read } = createAssetReader(async () => {
+    requests++;
+    throw new DOMException("Aborted", "AbortError");
+  }, [0, 0]);
+  await assert.rejects(read("body.json", response => response.json()), { name: "AbortError" });
+  assert.equal(requests, 1);
+});
+
+test("a map texture that fails to decode is refreshed in the cache before loading again", async () => {
+  const calls = [];
+  let cached = "corrupt";
+  const { load } = createAssetReader(async (url, { cache }) => {
+    calls.push(cache);
+    cached = "image";
+    return new Response(cached);
+  }, [0]);
+  const loader = async url => {
+    calls.push("decode");
+    if (cached === "corrupt") throw new Error("Invalid image");
+    return url;
+  };
+  assert.equal(await load("atlas.png", loader), "atlas.png");
+  assert.equal(await load("atlas.png", loader), "atlas.png");
+  assert.deepEqual(calls, ["decode", "reload", "decode", "decode"]);
 });
 
 test("required sheets reject unresolved placeholders, while a retry uses the newly loaded sheet", async () => {

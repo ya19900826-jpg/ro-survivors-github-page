@@ -13,9 +13,11 @@ export function findWikiMatches(index, query) {
     if (!terms.every(term => row.key.includes(term))) continue;
     const score = row.heading === terms.join(" ") ? 4 : row.heading.startsWith(terms[0]) ? 3
       : terms.every(term => row.heading.includes(term)) ? 2 : row.position < 0 ? 1 : 0;
-    hits.push({ row, score });
+    // Stage names often match first-clear achievements. Open the map first on a name tie.
+    const stageName = score >= 2 && row.page?.id === "stages";
+    hits.push({ row, score, stageName });
   }
-  return hits.sort((a,b) => b.score - a.score).map(hit => hit.row);
+  return hits.sort((a,b) => b.score - a.score || b.stageName - a.stageName).map(hit => hit.row);
 }
 
 function indexPages(sections) {

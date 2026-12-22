@@ -124,14 +124,14 @@ export async function verifyClockTowerCards(page) {
       withMatk:after.matk, withHp:after.maxHp, withoutMatk:before.matk, withoutHp:before.maxHp,
       manager:t.wn(t.Zt[4229].bonuses)};
   });
-  assert.equal(stats.int,5);
+  assert.equal(stats.int,4);
   assert.equal(stats.vit,1);
   assert.ok(Math.abs(stats.flee-.03)<1e-6 && Math.abs(stats.cast-.05)<1e-6);
   assert.equal(stats.haste,0);
   const {pairs}=stats;
   assert.ok(Math.abs(pairs[4313].flee-.06)<1e-6);
   assert.equal(pairs[4313].ext.punkSpeed,.4);
-  assert.deepEqual([pairs[4185].int,pairs[4185].armor],[6,2]);
+  assert.deepEqual([pairs[4185].int,pairs[4185].armor],[4,2]);
   assert.equal(pairs[4299].ext.clockGuard,.8);
   assert.deepEqual([pairs[4244].vit,pairs[4244].ext.alarmHp],[2,.1]);
   assert.equal(pairs[4251].ext.magicBossDamage,.3);
@@ -140,7 +140,7 @@ export async function verifyClockTowerCards(page) {
   assert.ok(Math.abs(pairs[4229].cast-.1)<1e-6);
   assert.equal(pairs[4625].ext.timeholderMatk,.15);
   assert.ok(stats.withHp>stats.withoutHp*1.05-1 && stats.withMatk>stats.withoutMatk*1.15);
-  for(const [job,bonus] of Object.entries(stats.family))assert.deepEqual(bonus,job==="wizard"?[5,0]:[6,1],job);
+  for(const [job,bonus] of Object.entries(stats.family))assert.deepEqual(bonus,job==="wizard"?[4,0]:[5,1],job);
   assert.match(stats.manager.join(" "),/詠唱速度/);
 
   const combat=await page.evaluate(async()=>{

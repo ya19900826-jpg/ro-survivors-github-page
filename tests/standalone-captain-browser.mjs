@@ -80,14 +80,14 @@ async function checkPages(page){
   assert.equal(await page.locator('#stg-go').isDisabled(),true);
   assert.match(await page.locator('#stg-detail .stg-banner-text').innerText(),/金字塔/);
   const second=await ids();
-  assert.deepEqual(second,['pyramid','orc_village','labyrinth','glast_heim','geffen_dungeon','clock_tower','biolab_b1']);
+  assert.deepEqual(second,['pyramid','orc_village','labyrinth','glast_heim','geffen_dungeon','clock_tower','biolab_b1','gl_knt01','gl_prison1']);
   assert.deepEqual([...first,...second],await page.evaluate(()=>window.__captainTest.soloOrder()));
   await visible.last().tap();
-  assert.equal(await current(),'biolab_b1');
+  assert.equal(await current(),'gl_prison1');
   await tabs.first().tap();
   assert.equal(await current(),'prontera');
   await tabs.nth(1).tap();
-  assert.equal(await current(),'biolab_b1','remember the last card in the combined chapter');
+  assert.equal(await current(),'gl_prison1','remember the last card in the combined chapter');
   await visible.first().tap();
   await page.evaluate(()=>window.__captainTest.move(-1,0));
   assert.equal(await current(),'goblin_throne');

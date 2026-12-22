@@ -28,7 +28,7 @@ const stages = {
       ghoul: 4110, wraith: 4190, khalitzburg: 4136 },
     bosses: { abysmal_knight: 4140, skeleton_general: 4221, dark_lord: 4168 },
     slots: { head_top: [4110], acc1: [4190], shield: [4136], weapon: [4140] },
-    names: { 4110: "食屍鬼卡片", 4190: "惡靈卡片", 4136: "卡利茲堡卡片", 4140: "深淵騎士卡片" },
+    names: { 4110: "食屍鬼卡片", 4190: "惡靈卡片", 4136: "卡利斯格卡片", 4140: "深淵騎士卡片" },
   },
 };
 

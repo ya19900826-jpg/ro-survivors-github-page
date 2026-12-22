@@ -1,0 +1,1138 @@
+{
+  "schema": 1,
+  "protocol": 11,
+  "cards": {
+    "4001": {
+      "slot": "armor",
+      "stats": {
+        "flee": 0.03,
+        "critChance": 0.02
+      }
+    },
+    "4002": {
+      "slot": "armor",
+      "stats": {
+        "maxHp": 30
+      }
+    },
+    "4003": {
+      "slot": "armor",
+      "stats": {
+        "maxHp": 40
+      }
+    },
+    "4004": {
+      "slot": "accessory",
+      "stats": {
+        "projSpeedMult": 0.06,
+        "damageMult": 0.03
+      }
+    },
+    "4006": {
+      "slot": "garment",
+      "stats": {
+        "critChance": 0.03,
+        "flee": 0.02
+      }
+    },
+    "4007": {
+      "slot": "armor",
+      "stats": {
+        "damageReduction": 0.03
+      }
+    },
+    "4008": {
+      "slot": "armor",
+      "stats": {
+        "damageMult": 0.03,
+        "maxHp": 10
+      }
+    },
+    "4009": {
+      "slot": "garment",
+      "stats": {
+        "speedMult": 0.05
+      }
+    },
+    "4010": {
+      "slot": "headgear",
+      "stats": {
+        "haste": 0.05
+      }
+    },
+    "4012": {
+      "slot": "armor",
+      "stats": {
+        "maxHp": 25,
+        "armor": 1
+      }
+    },
+    "4014": {
+      "slot": "armor",
+      "stats": {
+        "maxHp": 40
+      }
+    },
+    "4015": {
+      "slot": "accessory",
+      "stats": {
+        "flee": 0.05
+      }
+    },
+    "4016": {
+      "slot": "armor",
+      "stats": {
+        "flee": 0.03
+      }
+    },
+    "4017": {
+      "slot": "weapon",
+      "stats": {
+        "stunChance": 0.05
+      }
+    },
+    "4019": {
+      "slot": "weapon",
+      "stats": {
+        "damageMult": 0.03,
+        "critChance": 0.01
+      }
+    },
+    "4020": {
+      "slot": "weapon",
+      "stats": {
+        "stunChance": 0.03
+      }
+    },
+    "4021": {
+      "slot": "accessory",
+      "stats": {
+        "damageMult": 0.04
+      }
+    },
+    "4022": {
+      "slot": "armor",
+      "stats": {
+        "armor": 2
+      }
+    },
+    "4023": {
+      "slot": "weapon",
+      "stats": {
+        "haste": 0.03
+      }
+    },
+    "4024": {
+      "slot": "weapon",
+      "stats": {
+        "stunChance": 0.04
+      }
+    },
+    "4025": {
+      "slot": "weapon",
+      "stats": {
+        "damageMult": 0.04,
+        "stunChance": 0.02
+      }
+    },
+    "4026": {
+      "slot": "weapon",
+      "stats": {
+        "critChance": 0.02,
+        "damageMult": 0.02
+      }
+    },
+    "4027": {
+      "slot": "accessory",
+      "stats": {
+        "agi": 2
+      }
+    },
+    "4028": {
+      "slot": "accessory",
+      "stats": {
+        "str": 2
+      }
+    },
+    "4029": {
+      "slot": "weapon",
+      "stats": {
+        "damageMult": 0.03,
+        "critChance": 0.02
+      }
+    },
+    "4030": {
+      "slot": "weapon",
+      "stats": {
+        "damageMult": 0.05
+      }
+    },
+    "4033": {
+      "slot": "headgear",
+      "stats": {
+        "regen": 0.5
+      }
+    },
+    "4034": {
+      "slot": "accessory",
+      "stats": {
+        "dex": 2
+      }
+    },
+    "4035": {
+      "slot": "weapon",
+      "stats": {
+        "damageMult": 0.05
+      }
+    },
+    "4037": {
+      "slot": "weapon",
+      "stats": {
+        "critChance": 0.03,
+        "damageMult": 0.02
+      }
+    },
+    "4038": {
+      "slot": "armor",
+      "stats": {
+        "regen": 1
+      }
+    },
+    "4040": {
+      "slot": "accessory",
+      "stats": {
+        "speedMult": 0.04,
+        "flee": 0.02
+      }
+    },
+    "4041": {
+      "slot": "headgear",
+      "stats": {
+        "armor": 1,
+        "maxHp": 20
+      }
+    },
+    "4044": {
+      "slot": "accessory",
+      "stats": {
+        "pickupRadius": 0,
+        "speedMult": 0.03
+      }
+    },
+    "4047": {
+      "slot": "armor",
+      "stats": {
+        "flee": 0.12,
+        "regen": -0.5
+      }
+    },
+    "4048": {
+      "slot": "accessory",
+      "stats": {
+        "str": 2
+      }
+    },
+    "4049": {
+      "slot": "weapon",
+      "stats": {
+        "damageMult": 0.05
+      }
+    },
+    "4052": {
+      "slot": "headgear",
+      "stats": {
+        "int": 2
+      }
+    },
+    "4054": {
+      "slot": "armor",
+      "stats": {
+        "maxHp": 60,
+        "armor": 2
+      }
+    },
+    "4055": {
+      "slot": "weapon",
+      "stats": {
+        "stunChance": 0.05,
+        "damageMult": 0.02
+      }
+    },
+    "4060": {
+      "slot": "weapon",
+      "stats": {
+        "damageMult": 0.08
+      }
+    },
+    "4061": {
+      "slot": "armor",
+      "stats": {
+        "armor": 1,
+        "damageReduction": 0.03
+      }
+    },
+    "4066": {
+      "slot": "shield",
+      "stats": {
+        "damageReduction": 0.08
+      }
+    },
+    "4069": {
+      "slot": "weapon",
+      "stats": {
+        "damageMult": 0.05
+      }
+    },
+    "4073": {
+      "slot": "accessory",
+      "stats": {
+        "zenyMult": 0.15
+      }
+    },
+    "4074": {
+      "slot": "shield",
+      "stats": {
+        "damageReduction": 0.03
+      }
+    },
+    "4075": {
+      "slot": "shield",
+      "stats": {
+        "armor": 1,
+        "damageReduction": 0.02
+      }
+    },
+    "4077": {
+      "slot": "accessory",
+      "stats": {
+        "haste": 0.04
+      }
+    },
+    "4079": {
+      "slot": "accessory",
+      "stats": {
+        "str": 3
+      }
+    },
+    "4080": {
+      "slot": "weapon",
+      "stats": {
+        "damageMult": 0.05
+      }
+    },
+    "4084": {
+      "slot": "accessory",
+      "stats": {
+        "areaMult": 0.05
+      }
+    },
+    "4085": {
+      "slot": "weapon",
+      "stats": {
+        "bossUndeadMult": 0.12
+      }
+    },
+    "4086": {
+      "slot": "weapon",
+      "stats": {
+        "critChance": 0.05
+      }
+    },
+    "4089": {
+      "slot": "armor",
+      "stats": {
+        "armor": 1,
+        "damageReduction": 0.03
+      }
+    },
+    "4090": {
+      "slot": "shield",
+      "stats": {
+        "armor": 2
+      }
+    },
+    "4091": {
+      "slot": "weapon",
+      "stats": {
+        "critChance": 0.05
+      }
+    },
+    "4093": {
+      "slot": "accessory",
+      "stats": {
+        "maxHp": 25
+      }
+    },
+    "4094": {
+      "slot": "weapon",
+      "stats": {
+        "critChance": 0.02,
+        "critMult": 0.05
+      }
+    },
+    "4095": {
+      "slot": "garment",
+      "stats": {
+        "flee": 0.05
+      }
+    },
+    "4098": {
+      "slot": "armor",
+      "stats": {
+        "flee": 0.04,
+        "speedMult": 0.02
+      }
+    },
+    "4100": {
+      "slot": "shoes",
+      "stats": {
+        "haste": 0.04,
+        "maxHp": 15
+      }
+    },
+    "4102": {
+      "slot": "garment",
+      "stats": {
+        "flee": 0.08,
+        "damageReduction": -0.04
+      }
+    },
+    "4103": {
+      "slot": "accessory",
+      "stats": {
+        "areaMult": 0.04
+      }
+    },
+    "4109": {
+      "slot": "headgear",
+      "stats": {
+        "critChance": 0.03,
+        "xmasPumpkin": 1
+      }
+    },
+    "4110": {
+      "slot": "headgear",
+      "stats": {
+        "armor": 1,
+        "regen": 5
+      }
+    },
+    "4111": {
+      "slot": "weapon",
+      "stats": {
+        "bossEliteMult": 0.08
+      }
+    },
+    "4113": {
+      "slot": "garment",
+      "stats": {
+        "flee": 0.03,
+        "marionette": 1
+      }
+    },
+    "4114": {
+      "slot": "armor",
+      "stats": {
+        "armor": 1,
+        "maxHp": 25
+      }
+    },
+    "4115": {
+      "slot": "weapon",
+      "stats": {
+        "hunterFlyChance": 0.02
+      }
+    },
+    "4117": {
+      "slot": "weapon",
+      "stats": {
+        "doubleChance": 0.03
+      }
+    },
+    "4118": {
+      "slot": "weapon",
+      "stats": {
+        "damageMult": 0.05
+      }
+    },
+    "4120": {
+      "slot": "shield",
+      "stats": {
+        "damageReduction": 0.04
+      }
+    },
+    "4122": {
+      "slot": "headgear",
+      "stats": {
+        "str": 1,
+        "silenceResist": 0.5
+      }
+    },
+    "4123": {
+      "slot": "shoes",
+      "mvp": true,
+      "stats": {
+        "speedMult": 0.12,
+        "armor": 2
+      }
+    },
+    "4125": {
+      "slot": "weapon",
+      "stats": {
+        "damageMult": 0.06
+      }
+    },
+    "4127": {
+      "slot": "headgear",
+      "stats": {
+        "agi": 1,
+        "nightmareSlowResist": 0.5
+      }
+    },
+    "4128": {
+      "slot": "shield",
+      "mvp": true,
+      "stats": {
+        "damageReduction": 0.15
+      }
+    },
+    "4129": {
+      "slot": "garment",
+      "stats": {
+        "agi": 3,
+        "critChance": 0.01
+      }
+    },
+    "4131": {
+      "slot": "shoes",
+      "mvp": true,
+      "stats": {
+        "speedMult": 0.08,
+        "regenMoving": 0.6
+      }
+    },
+    "4133": {
+      "slot": "garment",
+      "stats": {
+        "neutralResist": 0.2
+      }
+    },
+    "4136": {
+      "slot": "shield",
+      "stats": {
+        "demonResist": 0.3
+      }
+    },
+    "4137": {
+      "slot": "weapon",
+      "mvp": true,
+      "stats": {
+        "bossEliteMult": 0.15,
+        "damageMult": 0.05
+      }
+    },
+    "4140": {
+      "slot": "weapon",
+      "stats": {
+        "physicalBossDamage": 0.25
+      }
+    },
+    "4142": {
+      "slot": "weapon",
+      "mvp": true,
+      "stats": {
+        "basicAttackSpeed": 0.2
+      }
+    },
+    "4143": {
+      "slot": "headgear",
+      "mvp": true,
+      "stats": {
+        "armor": 3,
+        "maxHp": 40
+      }
+    },
+    "4144": {
+      "slot": "accessory",
+      "mvp": true,
+      "stats": {
+        "revives": 1
+      }
+    },
+    "4146": {
+      "slot": "shield",
+      "mvp": true,
+      "stats": {
+        "mayaCounter": 0.1
+      }
+    },
+    "4147": {
+      "slot": "weapon",
+      "mvp": true,
+      "stats": {
+        "areaMult": 0.2,
+        "damageMult": 0.1
+      }
+    },
+    "4155": {
+      "slot": "weapon",
+      "stats": {
+        "damageMult": 0.08,
+        "critChance": 0.03
+      }
+    },
+    "4156": {
+      "slot": "weapon",
+      "stats": {
+        "critChance": 0.02,
+        "critMult": 0.1
+      }
+    },
+    "4157": {
+      "slot": "weapon",
+      "stats": {
+        "critChance": 0.02,
+        "critMult": 0.1
+      }
+    },
+    "4159": {
+      "slot": "garment",
+      "stats": {
+        "agi": 2,
+        "flee": 0.025
+      }
+    },
+    "4166": {
+      "slot": "armor",
+      "stats": {
+        "nightmareCurseChance": 0.06
+      }
+    },
+    "4168": {
+      "slot": "shoes",
+      "mvp": true,
+      "stats": {
+        "darkLordMeteorChance": 0.1
+      }
+    },
+    "4169": {
+      "slot": "headgear",
+      "mvp": true,
+      "stats": {
+        "darkIllusion": 0.2
+      }
+    },
+    "4172": {
+      "slot": "weapon",
+      "stats": {
+        "critMult": 0.2
+      }
+    },
+    "4174": {
+      "slot": "garment",
+      "stats": {
+        "damageReduction": 0.12
+      }
+    },
+    "4178": {
+      "slot": "garment",
+      "stats": {
+        "speedMult": 0.04
+      }
+    },
+    "4179": {
+      "slot": "garment",
+      "stats": {
+        "agi": 1,
+        "flee": 0.02
+      }
+    },
+    "4183": {
+      "slot": "garment",
+      "stats": {
+        "str": 1,
+        "damageMult": 0.04
+      }
+    },
+    "4185": {
+      "slot": "headgear",
+      "stats": {
+        "int": 1,
+        "rideword": 1
+      }
+    },
+    "4187": {
+      "slot": "accessory",
+      "stats": {
+        "dex": 2,
+        "basicAttackSpeed": 0.05
+      }
+    },
+    "4190": {
+      "slot": "accessory",
+      "stats": {
+        "dotDmg": 0.2
+      }
+    },
+    "4194": {
+      "slot": "armor",
+      "stats": {
+        "counterStunChance": 0.03
+      }
+    },
+    "4195": {
+      "slot": "armor",
+      "stats": {
+        "damageReduction": 0.05
+      }
+    },
+    "4196": {
+      "slot": "weapon",
+      "stats": {
+        "xmasChillChance": 0.05
+      }
+    },
+    "4197": {
+      "slot": "accessory",
+      "mvp": true,
+      "stats": {
+        "flee": 0.06,
+        "critChance": 0.03
+      }
+    },
+    "4199": {
+      "slot": "accessory",
+      "stats": {
+        "regen": 0.6
+      }
+    },
+    "4204": {
+      "slot": "shoes",
+      "stats": {
+        "killExpBonus": 0.2,
+        "extraDamageTaken": 0.1
+      }
+    },
+    "4206": {
+      "slot": "garment",
+      "stats": {
+        "flee": 0.02,
+        "zenyMult": 0.15
+      }
+    },
+    "4210": {
+      "slot": "shoes",
+      "stats": {
+        "flee": 0.06,
+        "speedMult": 0.04
+      }
+    },
+    "4211": {
+      "slot": "headgear",
+      "stats": {
+        "speedMult": 0.06,
+        "flee": 0.03
+      }
+    },
+    "4212": {
+      "slot": "accessory",
+      "stats": {
+        "vit": 2
+      }
+    },
+    "4217": {
+      "slot": "headgear",
+      "stats": {
+        "regen": 1.2
+      }
+    },
+    "4221": {
+      "slot": "shoes",
+      "stats": {
+        "speedMult": 0.06,
+        "bossUndeadMult": 0.05
+      }
+    },
+    "4222": {
+      "slot": "armor",
+      "stats": {
+        "counterSleepChance": 0.03
+      }
+    },
+    "4224": {
+      "slot": "accessory",
+      "stats": {
+        "extraGemChance": 0.1,
+        "stemWormChance": 0.1
+      }
+    },
+    "4225": {
+      "slot": "accessory",
+      "stats": {
+        "damageMult": 0.05
+      }
+    },
+    "4227": {
+      "slot": "accessory",
+      "stats": {
+        "potionMult": 0.5
+      }
+    },
+    "4229": {
+      "slot": "headgear",
+      "stats": {
+        "int": 3,
+        "castHaste": 0.05
+      }
+    },
+    "4235": {
+      "slot": "headgear",
+      "stats": {
+        "vit": 1,
+        "xmasCookieHeal": 0.05
+      }
+    },
+    "4239": {
+      "slot": "weapon",
+      "stats": {
+        "expMult": 0.08
+      }
+    },
+    "4243": {
+      "slot": "shield",
+      "stats": {
+        "damageReduction": 0.03,
+        "xmasGiftHeal": 0.05
+      }
+    },
+    "4244": {
+      "slot": "shoes",
+      "stats": {
+        "vit": 1,
+        "alarmHp": 0.05
+      }
+    },
+    "4251": {
+      "slot": "weapon",
+      "stats": {
+        "magicBossDamage": 0.15
+      }
+    },
+    "4253": {
+      "slot": "shield",
+      "stats": {
+        "aliceGuard": 0.4
+      }
+    },
+    "4255": {
+      "slot": "weapon",
+      "stats": {
+        "orcDamage": 0.3
+      }
+    },
+    "4256": {
+      "slot": "accessory",
+      "stats": {
+        "orcArcherChance": 0.1
+      }
+    },
+    "4259": {
+      "slot": "armor",
+      "stats": {
+        "armor": 2,
+        "regen": 1
+      }
+    },
+    "4266": {
+      "slot": "garment",
+      "stats": {
+        "maxHp": 50,
+        "armor": 1
+      }
+    },
+    "4268": {
+      "slot": "weapon",
+      "stats": {
+        "sonicBlowChance": 0.08
+      }
+    },
+    "4275": {
+      "slot": "shoes",
+      "stats": {
+        "undeadExp": 0.1
+      }
+    },
+    "4277": {
+      "slot": "shield",
+      "mvp": true,
+      "stats": {
+        "luk": 2,
+        "performerDamage": 0.1
+      }
+    },
+    "4283": {
+      "slot": "accessory",
+      "stats": {
+        "maxHp": 30,
+        "armor": 1
+      }
+    },
+    "4287": {
+      "slot": "garment",
+      "stats": {
+        "damageReduction": 0.04,
+        "maxHp": 30
+      }
+    },
+    "4290": {
+      "slot": "shoes",
+      "stats": {
+        "maxHp": 50,
+        "regen": 0.5
+      }
+    },
+    "4291": {
+      "slot": "weapon",
+      "mvp": true,
+      "stats": {
+        "damageMult": 0.08,
+        "critChance": 0.03
+      }
+    },
+    "4292": {
+      "slot": "weapon",
+      "stats": {
+        "critChance": 0.02,
+        "critMult": 0.1
+      }
+    },
+    "4293": {
+      "slot": "shoes",
+      "stats": {
+        "speedMult": 0.05
+      }
+    },
+    "4296": {
+      "slot": "headgear",
+      "stats": {
+        "zenyMult": 0.12
+      }
+    },
+    "4297": {
+      "slot": "accessory",
+      "stats": {
+        "xmasRangedPhysicalDamage": 0.08
+      }
+    },
+    "4299": {
+      "slot": "armor",
+      "stats": {
+        "clockGuard": 0.4
+      }
+    },
+    "4301": {
+      "slot": "armor",
+      "stats": {
+        "killerMantisChance": 0.1
+      }
+    },
+    "4303": {
+      "slot": "garment",
+      "stats": {
+        "flee": 0.02,
+        "giantWhisper": 1
+      }
+    },
+    "4306": {
+      "slot": "garment",
+      "stats": {
+        "flee": 0.05
+      }
+    },
+    "4313": {
+      "slot": "garment",
+      "stats": {
+        "flee": 0.03,
+        "punkSpeed": 0.2
+      }
+    },
+    "4314": {
+      "slot": "shield",
+      "stats": {
+        "damageReduction": 0.06
+      }
+    },
+    "4318": {
+      "slot": "weapon",
+      "mvp": true,
+      "stats": {
+        "damageMult": 0.1,
+        "xmasStormGust": 0.03
+      }
+    },
+    "4322": {
+      "slot": "shield",
+      "stats": {
+        "armor": 1,
+        "meleeReflect": 0.05
+      }
+    },
+    "4323": {
+      "slot": "weapon",
+      "stats": {
+        "xmasFrozenDamage": 0.25
+      }
+    },
+    "4324": {
+      "slot": "accessory",
+      "mvp": true,
+      "stats": {
+        "maxHpPct": 0.04,
+        "speedMult": 0.05,
+        "xmasHowl": 1
+      }
+    },
+    "4328": {
+      "slot": "garment",
+      "stats": {
+        "damageReduction": 0.06,
+        "flee": 0.03
+      }
+    },
+    "4329": {
+      "slot": "weapon",
+      "stats": {
+        "humanDrain": 0.01
+      }
+    },
+    "4330": {
+      "slot": "headgear",
+      "mvp": true,
+      "stats": {
+        "int": 3,
+        "haste": 0.06
+      }
+    },
+    "4372": {
+      "slot": "headgear",
+      "mvp": true,
+      "stats": {
+        "maxHpPct": 0.08,
+        "regen": 1
+      }
+    },
+    "4375": {
+      "slot": "garment",
+      "stats": {
+        "flee": 0.02,
+        "neutralResist": 0.1
+      }
+    },
+    "4415": {
+      "slot": "garment",
+      "stats": {
+        "maxHpPct": 0.08
+      }
+    },
+    "4417": {
+      "slot": "armor",
+      "stats": {
+        "vit": 2,
+        "xmasIceGuard": 0.1
+      }
+    },
+    "4524": {
+      "slot": "headgear",
+      "stats": {
+        "str": 2
+      }
+    },
+    "4525": {
+      "slot": "garment",
+      "mvp": true,
+      "stats": {
+        "flee": 0.08,
+        "critChance": 0.03
+      }
+    },
+    "4625": {
+      "slot": "weapon",
+      "mvp": true,
+      "stats": {
+        "timeholderMatk": 0.15
+      }
+    },
+    "4626": {
+      "slot": "weapon",
+      "stats": {
+        "physicalMobDamage": 0.15
+      }
+    },
+    "95061": {
+      "slot": "weapon",
+      "stats": {
+        "critChance": 0.04,
+        "critMult": 0.08
+      }
+    },
+    "95062": {
+      "slot": "armor",
+      "stats": {
+        "maxHp": 30
+      }
+    },
+    "95063": {
+      "slot": "shoes",
+      "stats": {
+        "speedMult": 0.05
+      }
+    },
+    "95064": {
+      "slot": "shield",
+      "stats": {
+        "damageReduction": 0.03
+      }
+    },
+    "95065": {
+      "slot": "garment",
+      "stats": {
+        "flee": 0.03
+      }
+    },
+    "95092": {
+      "slot": "headgear",
+      "stats": {
+        "haste": 0.05
+      }
+    },
+    "95093": {
+      "slot": "accessory",
+      "stats": {
+        "damageMult": 0.05
+      }
+    },
+    "95101": {
+      "slot": "shoes",
+      "stats": {
+        "agi": 2,
+        "xmasSnowball": 0.05
+      }
+    },
+    "95102": {
+      "slot": "shield",
+      "stats": {
+        "str": 1,
+        "armor": 1,
+        "lowHpDamage": 0.05,
+        "xmasLowHpGuard": 0.1
+      }
+    },
+    "300297": {
+      "slot": "shoes",
+      "mvp": true,
+      "stats": {
+        "damageMult": 0.1
+      }
+    }
+  }
+}

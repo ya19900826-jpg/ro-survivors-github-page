@@ -110,6 +110,21 @@ test("server applies PvP setting, armor, shield, evasion and active Endure befor
   assert.ok(damage({roll:.12})>0);
   assert.equal(damage({roll:.12,shield:1}),0);
 });
+test("Martyr pays 5% HP once per siege cast and adds two base damage per HP before mastery",t=>{
+  const g=battle(t,{initial:{...defaults,pvp:10}});
+  const paladin=g.enter("a","crusader",{...freshBuild("crusader"),advancedJob:"paladin",spec:0,
+    talents:{"advanced_martyr.mastery":1},skills:["advanced_martyr"]});
+  const target=g.enter("b"),nearby=g.enter("c");
+  g.time(2500);
+  paladin.cast("advanced_martyr",target);
+  const spent=paladin.spawn[3]*.05;
+  assert.equal(paladin.spawn[3]-paladin.hp(),spent);
+  // The standard crusader has 132 ATK and 30 STR. Rank one adds 8% damage.
+  const melee=(1+.045*((132+3*30)/15.46)**2)*1.25;
+  const raw=Math.round((78+spent*2)*melee*1.08);
+  assert.equal(target.spawn[3]-target.hp(),Math.round((raw*.1-6)*.94*80/93));
+  assert.ok(nearby.hp()<nearby.spawn[3]);
+});
 test("same-guild healing, regeneration and cooldown use server time and never heal an enemy",t=>{
   const g=battle(t),a=g.enter("a"),b=g.enter("b");
   const priest=g.enter("c","acolyte",{...freshBuild("acolyte"),skills:["heal","blessing"]},"b");
@@ -190,6 +205,28 @@ test("two High Orc shields reflect exactly once, including when the attacker cla
   assert.deepEqual(injuries.map(e=>[e.from,e.to]),[[a.id,b.id],[b.id,a.id]]);
   assert.ok(injuries[1].amount<injuries[0].amount);
   assert.ok(a.hp()<a.spawn[3]&&b.hp()<b.spawn[3]);
+});
+
+test("Phendark's card drains 1% of melee hits on players, not ranged hits or the Emperium",t=>{
+  function drain(card,skill,target){
+    const g=battle(t,{initial:{...defaults,pvp:50}}),build={...soldier(),cards:card?[4329]:[]};
+    const a=g.enter("a","swordsman",build),b=g.enter("b");
+    g.time(2500);
+    // The drain needs missing HP.
+    b.cast("bash",a);
+    g.tick();
+    if(target==="metal")a.send({actions:[{skill,target:0}]});
+    else a.cast(skill,b);
+    const events=g.tick().events;
+    const hurt=events.filter(e=>e.kind==="hurt"&&e.from===a.id).reduce((n,e)=>n+e.amount,0);
+    return {hurt,heals:events.filter(e=>e.src==="phendark").map(e=>[e.to===a.id,e.amount/hurt])};
+  }
+  const melee=drain(true,"bash");
+  assert.ok(melee.hurt>0);
+  assert.equal(melee.heals.length,1);
+  assert.ok(melee.heals[0][0]&&Math.abs(melee.heals[0][1]-.01)<.002,JSON.stringify(melee));
+  assert.deepEqual(drain(false,"bash").heals,[]);
+  assert.deepEqual(drain(true,"bash","metal").heals,[]);
 });
 
 test("a healing field uses server ticks and does not grant its effect to an enemy",t=>{

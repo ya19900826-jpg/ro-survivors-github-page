@@ -4,7 +4,8 @@ import {createCheckpointBudget, progressDigest, reconcileProgress, recoverUpload
 import {installGuilds} from "./standalone-guilds.js";
 import {installGameFriends} from "./standalone-friends.js";
 import {createCloudPlay} from "./cloud-play.js";
-import {selectSaveSlot} from "./save-slots.js";
+import {saveKey, selectSaveSlot} from "./save-slots.js";
+import {progressStorage} from "./save-storage.js";
 
 const minPasswordLength = 8;
 // Suggestions are local and optional. Never silently change the recipient.
@@ -251,6 +252,7 @@ async function writeBackup(client, owner, revision, save) {
 // Automated actions must recheck the current lease before spending more items.
 // Guest saves remain available offline, including on sites without cloud saves.
 export let canContinueCloudPlay = () => true;
+export let playerMailbox = () => null;
 
 export async function installCloudSave({translate, canManage, canRestore, readLocal, readGuest, refresh, snapshot, hasLocal, validate, summarize, restore, setPlayBlocked, checkpointRun, pauseProgressSync = () => false, friendGame}) {
   const dialog = document.getElementById("cloud-save");
@@ -343,6 +345,25 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
   canContinueCloudPlay = () => !user || (navigator.onLine &&
     (!play || (play.valid() && !play.blocked() && !play.transferring())) &&
     (!syncState || syncState.key === "synced" || syncState.key === "syncBusy"));
+  playerMailbox = () => {
+    if (!user || guestMode || !play) return null;
+    // A fork cannot read or send private messages through the login bridge.
+    if (config.delegated) return {officialSite};
+    const owner = user.id, generation = authGeneration;
+    const current = () => user?.id === owner && generation === authGeneration;
+    async function request(method, args) {
+      if (!current()) throw Error("Account changed");
+      const data = check(await client.rpc(method, args));
+      if (!current()) throw Error("Account changed");
+      return data;
+    }
+    return {
+      list: page => request("ro_mail_list", {p_page:page}),
+      read: id => request("ro_mail_read", {p_id:id}),
+      send: (id, subject, body) => request("ro_mail_send", {p_request:id, p_subject:subject, p_body:body}),
+      claim: id => claimMail(id, owner, current),
+    };
+  };
   const whispers = createWhispers({
     translate,getLease:()=>play?.friendLease(),getClient:()=>client,delegated:config.delegated,
     place:key=>friends?.place(key),
@@ -1608,6 +1629,49 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     await synchronize(false, true);
     return generation === authGeneration && play.valid() && lastLocal &&
       sameProgress(lastLocal, readLocal()) && (!syncState || syncState.key === "synced");
+  }
+
+  async function claimMail(id, owner, current) {
+    if (!current() || !await flushForHandoff() || !current() || syncPromise || pendingImport() ||
+        !remote?.revision || !lastLocal || !sameProgress(lastLocal, readLocal())) throw Error("Sync required");
+    const lease = play.friendLease(), revision = remote.revision, before = lastLocal;
+    if (!lease || pauseProgressSync()) throw Error("Active play required");
+    const key = "ro-survivors.account.v1";
+    const localKey = saveKey(key);
+    const active = () => current() && play.friendLease() === lease && saveKey(key) === localKey;
+    const unchanged = () => active() && sameProgress(before, readLocal());
+    // Reserve the sync slot through the durable local write. The server adds
+    // the reward to the named cloud revision, never to a client-supplied save.
+    const claim = async () => {
+      const data = check(await client.rpc("ro_mail_claim", {p_id:id, p_lease:lease, p_revision:revision}));
+      if (!data?.revision || !data.stash || !unchanged()) throw Error("Recheck cloud save");
+      const next = new Map(before).set(key, JSON.stringify(data.stash));
+      const save = validate(snapshot(next));
+      const digest = await progressDigest(save.data);
+      if (!unchanged()) throw Error("Local progress changed");
+      if (progressStorage.replace) await progressStorage.replace(new Map([[localKey,next.get(key)]]), unchanged);
+      else progressStorage.setItem(localKey, next.get(key));
+      if (!active() || !sameProgress(next, readLocal())) throw Error("Local progress changed");
+      remember(owner, {revision:data.revision, updated_at:data.updated_at}, digest);
+      lastLocal = next;
+      render();
+    };
+    const result = claim();
+    // Background sync and handoff waiters must not inherit UI errors.
+    syncPromise = result.catch(() => {});
+    let failed = false;
+    try { await result; }
+    catch (error) { failed = true; throw error; }
+    finally {
+      syncPromise = undefined;
+      if (current() && failed) {
+        // A lost response may already have committed. Recheck the head
+        // before allowing the next upload, using normal conflict recovery.
+        lastLocal = remote = undefined;
+        await synchronize(true);
+      }
+      if (urgentPending && !busy) flushImportant();
+    }
   }
 
   function synchronize(force = false, important = false) {

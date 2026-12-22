@@ -10,24 +10,43 @@ function gridSize(width, height) {
   return width * height;
 }
 
-export function createMapReader(fetcher = fetch) {
-  // A 200 response may have been cached before its length could be checked.
+// Entering a scene needs dozens of files at once. One dropped mobile request
+// must not fail the whole scene, so retry that file before reporting an error.
+export function createAssetReader(fetcher = fetch, delays = [400, 1600]) {
+  // A 200 response may have been cached before its content could be checked.
   // Bypass both the worker and HTTP cache on the next attempt for that file.
   const failed = new Set();
-  async function read(url, decode) {
-    try {
-      const response = await fetchAsset(fetcher, url, {
-        cache: failed.has(url) ? "reload" : "default",
-      });
-      if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
-      const data = await decode(response);
-      failed.delete(url);
-      return data;
-    } catch (error) {
-      failed.add(url);
-      throw error;
+  async function attempt(url, run) {
+    for (let tries = 0; ; tries++) {
+      try {
+        const data = await run(failed.has(url));
+        failed.delete(url);
+        return data;
+      } catch (error) {
+        failed.add(url);
+        // A stalled request has already used the full idle timeout.
+        if (tries >= delays.length || error?.name === "AbortError") throw error;
+        await new Promise(resolve => setTimeout(resolve, delays[tries]));
+      }
     }
   }
+  async function request(url, cache) {
+    const response = await fetchAsset(fetcher, url, { cache });
+    if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
+    return response;
+  }
+  return {
+    read: (url, decode) => attempt(url, async reload => decode(await request(url, reload ? "reload" : "default"))),
+    // For loaders that request the URL themselves, such as renderer textures.
+    load: (url, loader) => attempt(url, async reload => {
+      if (reload) await (await request(url, "reload")).arrayBuffer();
+      return loader(url);
+    }),
+  };
+}
+
+export function createMapReader(fetcher = fetch, delays) {
+  const { read, load } = createAssetReader(fetcher, delays);
   const json = url => read(url, response => response.json());
   const binary = (url, stride, count, minimum = 0) => read(url, async response => {
     const bytes = await response.arrayBuffer();
@@ -77,7 +96,7 @@ export function createMapReader(fetcher = fetch) {
         } catch { /* Unsupported codecs fall back independently. */ }
       }
       urls.push(url);
-      return loadTexture(url);
+      return load(url, loadTexture);
     };
     const tiles = gridSize(map.width, map.height);
     const { collision, altitude } = map;

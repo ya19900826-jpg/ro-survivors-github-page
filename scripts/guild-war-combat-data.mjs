@@ -44,6 +44,10 @@ export function combatData({skills,actions,advanced,weapons,talents,items,neutra
         tags.includes("hybrid")?"hybrid":tags.includes("melee")?"melee":"ranged",
       basic:basic||undefined,self:self||undefined,cast:adv?.castTime||w?.castTime||undefined,
       duration:adv?.duration||undefined,element:actions[id]?.element??"neutral"};
+    if(adv?.hpCostRatio){
+      profile.hpCostRatio=adv.hpCostRatio;
+      profile.damagePerHp=adv.damagePerHp;
+    }
     if(adv&&buff){
       const effects={};
       adv.cast({game:{stats:{maxHp:1},healPlayer:ratio=>effects.heal=ratio,

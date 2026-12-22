@@ -278,7 +278,7 @@ test("contribution logs separate exact caps, clipping and overkill and survive a
   const [row] = rows;
   assert.match(row.playerRef, /^[a-f0-9]{16}$/);
   assert.deepEqual(row, {
-    type: "world_boss_contribution", eventId, startsAt: NOON, endedAt: at, result: "defeated",
+    type: "world_boss_contribution", mode: "dungeon", eventId, startsAt: NOON, endedAt: at, result: "defeated",
     name: "測試", job: "knight", rank: 1, playerRef: row.playerRef, partial: false,
     rawDamage: 1710000, rawPoints: 2100, acceptedPoints: 1500, pooledPoints: 1400,
     clippedPoints: 600, clippedPercent: 28.5714, reports: 3, capHits: 2, clippedReports: 1, capHitPercent: 66.6667,
@@ -896,24 +896,26 @@ test("the south gate ticker and chat lines read the stream", async () => {
   const { worldBossTickerText, worldBossNoticeText } = await import("../ro-survivors-frontend-2026-12-02/standalone-world-boss.js");
   const zh = (es, en, text) => text, at = NOON + 18 * 6e4;
   const open = { now: at, active: true, next: NOON + 36e5, event: { id: "e", endsAt: NOON + 36e5, max: 1000, left: 650, result: null } };
-  assert.equal(worldBossTickerText(open, at, zh), "世界王蟻后出現中！ 65% · 42:00 · 到特殊副本參加");
+  assert.equal(worldBossTickerText(open, at, zh), "副本王：蟻后出現中！ 65% · 42:00 · 到特殊副本參加");
   assert.match(worldBossTickerText({ ...open, active: false, event: { ...open.event, result: "defeated", left: 0, endedAt: at, lastHit: { name: "甲" } } }, at + 6e4, zh), /全服已擊敗蟻后！ 最後一擊: 甲/);
   // Fifteen minutes after it ended, and outside the last fifteen minutes before the next one, it is quiet.
   assert.equal(worldBossTickerText({ ...open, active: false, event: { ...open.event, result: "escaped", endedAt: at } }, at + 16 * 6e4, zh), null);
   assert.equal(worldBossTickerText({ now: at, active: false, next: at + 16 * 6e4, event: null }, at, zh), null);
   // Both at once: how it ended, then the coming one.
   assert.match(worldBossTickerText({ now: at, active: false, next: at + 20 * 6e4, event: { ...open.event, result: "defeated", left: 0, endedAt: at, lastHit: { name: "甲" } } }, at + 6 * 6e4, zh),
-    /^全服已擊敗蟻后！ 最後一擊: 甲 · 世界王蟻后將於 .+ 出現 · 剩 14:00$/);
-  assert.match(worldBossTickerText({ now: at, active: false, next: at + 9 * 6e4, event: null }, at, zh), /^世界王蟻后將於 .+ 出現 · 剩 9:00$/);
-  assert.match(worldBossNoticeText({ type: "soon", startsAt: NOON }, zh), /^世界王蟻后將於 .+ 出現，到特殊副本參加討伐！$/);
-  assert.equal(worldBossNoticeText({ type: "open" }, zh), "世界王蟻后出現了！到特殊副本參加討伐！");
-  assert.equal(worldBossNoticeText({ type: "phase", phase: 3 }, zh), "全服蟻后進入狂怒！");
+    /^副本王 · 全服已擊敗蟻后！ 最後一擊: 甲 · 副本王：蟻后將於 .+ 出現 · 剩 14:00$/);
+  assert.match(worldBossTickerText({ now: at, active: false, next: at + 9 * 6e4, event: null }, at, zh), /^副本王：蟻后將於 .+ 出現 · 剩 9:00$/);
+  assert.match(worldBossNoticeText({ type: "soon", startsAt: NOON }, zh), /^副本王：蟻后將於 .+ 出現，到特殊副本參加討伐！$/);
+  assert.equal(worldBossNoticeText({ type: "open" }, zh), "副本王：蟻后出現了！到特殊副本參加討伐！");
+  assert.equal(worldBossTickerText(open, at, zh, "world"), "世界王：蟻后出現中！ 65% · 42:00 · 到特殊副本參加");
+  assert.equal(worldBossNoticeText({ type: "open" }, zh, "world"), "世界王：蟻后出現了！到特殊副本參加討伐！");
+  assert.equal(worldBossNoticeText({ type: "phase", phase: 3 }, zh), "副本王 · 全服蟻后進入狂怒！");
   for (const [reward, item] of [[4146,"蟻后卡片"], [2234,"后冠"], [2235,"王冠"], [2615,"防禦戒指"]]) {
-    const lastHit = { name: "小明", reward }, expected = `全服已擊敗蟻后！ 最後一擊: 小明，獲得[${item}]`;
+    const lastHit = { name: "小明", reward }, expected = `副本王 · 全服已擊敗蟻后！ 最後一擊: 小明，獲得[${item}]`;
     assert.equal(worldBossNoticeText({ type: "defeated", ...lastHit }, zh), expected);
     assert.equal(worldBossTickerText({ event: { result: "defeated", endedAt: at, lastHit } }, at, zh), expected);
   }
-  assert.equal(worldBossNoticeText({ type: "defeated", name: "甲" }, zh), "全服已擊敗蟻后！ 最後一擊: 甲");
+  assert.equal(worldBossNoticeText({ type: "defeated", name: "甲" }, zh), "副本王 · 全服已擊敗蟻后！ 最後一擊: 甲");
 });
 
 const claimId = n => n.toString(16).padStart(24, "0");
@@ -1070,7 +1072,7 @@ test("a returning hunter binds a zero-damage run and recovers a lost private ran
 test("unfinished, replaced, ineligible or stale settlements skip only the contribution prize", async () => {
   const event = { id:"hunt",result:"defeated" }, state = {event,me:{rank:1,points:1000}};
   let calls = 0;
-  const run = {joined:true,eventId:"hunt",ended:"defeated",state,claimRankReward(){calls++;}};
+  const run = {mode:"dungeon",joined:true,eventId:"hunt",ended:"defeated",state,claimRankReward(){calls++;}};
   for (const change of [
     { joined:false }, { closed:true }, { replaced:true }, { ended:"time" }, { ended:"dead" }, { ended:"escaped" },
     { eventId:"previous" }, { eventId:null }, { state:null }, { state:{event} },

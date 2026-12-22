@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import vm from "node:vm";
 import { readFileSync, readdirSync } from "node:fs";
 import { createHash } from "node:crypto";
+import { bossAttackRate } from "../ro-survivors-frontend-2026-12-02/standalone-boss-fury.js";
 import { GLAST_HEIM_WAVES, GLAST_HEIM_MOB_LEVELS, GLAST_HEIM_MINI_STATS } from "../ro-survivors-frontend-2026-12-02/standalone-glast-heim.js";
 
 const assets = new URL("../ro-survivors-frontend-2026-12-02/assets/", import.meta.url);
@@ -147,22 +148,23 @@ test("Glast Heim's gear drops carry a ★ effect", () => {
   assert.match(xo, /2614:\["hp"\]/);
 });
 
-test("Dark Lord's meteors lock on once, warn before impact and stop when he falls", () => {
+test("boss meteors lock on once, warn before impact and stop on death or phase change", () => {
   const scheduled = [], zones = [], impacts = [];
   const scope = vm.createContext({
-    Ze() {}, ee: Math.cos, Q: Math.sin,
+    bossAttackRate, Ze() {}, ee: Math.cos, Q: Math.sin,
     ke: (_game, _boss, zone, warning, hit, impact) => zones.push({ zone, warning, hit, impact }),
     je: (_game, fx) => impacts.push(fx), xt: name => name,
     ue: (_game, _boss, mult) => impacts.push(mult),
     Fe() {}, H: { play() {} },
   });
-  const from = main.indexOf("function darkLordMeteorStorm(");
+  const from = main.indexOf("function bossMeteorStorm(");
   const to = main.indexOf("function glz(", from);
   vm.runInContext(main.slice(from, to), scope);
   const boss = { setState() {}, dead: false };
   const game = { schedule: (at, run) => scheduled.push({ at, run }) };
   let aimCalls = 0;
-  scope.darkLordMeteorStorm(game, boss, { aim: () => ({ x: ++aimCalls * 100, y: 80 }), rnd: () => 0.5 });
+  const context = { aim: () => ({ x: ++aimCalls * 100, y: 80 }), rnd: () => 0.5 };
+  scope.bossMeteorStorm(game, boss, context);
   assert.equal(aimCalls, 1);
   assert.equal(scheduled.length, 7);
   const casts = scheduled.splice(0);
@@ -172,12 +174,27 @@ test("Dark Lord's meteors lock on once, warn before impact and stop when he fall
   assert.equal(zones[0].zone.y, 80);
   assert.equal(scheduled[0].at, 0.75);
   assert.deepEqual(impacts, []);
-  scheduled[0].run();
+  scheduled.shift().run();
   zones[0].hit();
   assert.deepEqual(impacts, ["str_meteor3", 1.9]);
+  casts[1].run();
+  boss.tierFury = true;
+  scheduled.shift().run();
+  for (const event of casts.slice(2)) event.run();
+  assert.equal(zones.length, 2);
+  assert.deepEqual(impacts, ["str_meteor3", 1.9]);
+
+  scope.bossMeteorStorm(game, boss, context);
+  const furyCasts = scheduled.splice(0);
+  assert.equal(furyCasts.length, 7);
+  assert.equal(furyCasts[1].at, casts[1].at / 2);
+  furyCasts[0].run();
+  assert.equal(scheduled[0].at, 0.125);
   boss.dead = true;
-  for (const event of casts.slice(1)) event.run();
-  assert.equal(zones.length, 1);
+  scheduled.shift().run();
+  for (const event of furyCasts.slice(1)) event.run();
+  assert.equal(zones.length, 3);
+  assert.deepEqual(impacts, ["str_meteor3", 1.9]);
 });
 
 test("area silence warns at a fixed point, interrupts skills and keeps basic attacks running", () => {

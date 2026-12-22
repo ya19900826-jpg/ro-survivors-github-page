@@ -2,7 +2,9 @@ import {execFileSync} from "node:child_process";
 import {cpSync,mkdirSync,statSync,writeFileSync} from "node:fs";
 import {join,relative,resolve,sep} from "node:path";
 import {fileURLToPath} from "node:url";
-import {GAME_DIRECTORY} from "./game-content.mjs";
+import {writeSummary} from "./actions-context.mjs";
+import {applyCustomAssets} from "./custom-assets.mjs";
+import {CUSTOM_DIRECTORY,GAME_DIRECTORY} from "./game-content.mjs";
 
 const EXCLUDED_DIRECTORY="backup-info";
 
@@ -22,9 +24,19 @@ export function stagePages(destination,{root=process.cwd()}={}){
       return inside!==EXCLUDED_DIRECTORY && !inside.startsWith(`${EXCLUDED_DIRECTORY}${sep}`);
     },
   });
+  const custom=applyCustomAssets(destination,join(root,CUSTOM_DIRECTORY));
+  reportCustomAssets(custom);
   // sw.js in git keeps placeholders; its cache versions come from the files actually published.
   writeFileSync(join(destination,"sw.js"),renderWorker(destination));
   return destination;
+}
+
+function reportCustomAssets({replaced,added,manifest}){
+  if(!replaced.length && !added.length && !manifest)return;
+  const lines=[`自製素材：取代 ${replaced.length} 個檔案，新增 ${added.length} 個檔案${manifest?"，已合併 manifest.json":""}。`,
+    ...replaced.map(file=>`- 取代 ${file}`),...added.map(file=>`- 新增 ${file}`)];
+  console.log(lines.join("\n"));
+  writeSummary(`### 自製素材\n\n${lines[0]}\n\n${lines.slice(1,101).join("\n")}\n`);
 }
 
 export function renderWorker(gameRoot){

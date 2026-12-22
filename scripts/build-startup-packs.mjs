@@ -73,7 +73,11 @@ export async function startupEntries(root = game) {
     }));
     if (!available.some(Boolean)) silentMaps.push(id);
   }
-  return { manifest, silentMaps, startup: await collect(startup), battle: await collect(battle) };
+  // Keep PNGs together so the long, repetitive animation timelines share
+  // the gzip dictionary instead of interleaving with base64 image data.
+  const sheets = await collect(startup);
+  sheets.sort(([, a], [, b]) => Number(!!a.json) - Number(!!b.json));
+  return { manifest, silentMaps, startup: sheets, battle: await collect(battle) };
 }
 
 function packFiles(entries) {

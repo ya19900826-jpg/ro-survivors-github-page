@@ -102,7 +102,7 @@ try{
   for(const p of [leader,member])await enterTown(p);
   // The south gate subscribes to the world boss stream: the ticker shows the open
   // event, and a phase change by other players arrives as a chat line at once.
-  for(const p of [leader,member])await p.page.locator("#town-wb-ticker:not([hidden])").filter({hasText:"世界王蟻后出現中"}).waitFor({timeout:20000});
+  for(const p of [leader,member])await p.page.locator("#town-wb-ticker:not([hidden])").filter({hasText:"副本王：蟻后出現中"}).waitFor({timeout:20000});
   report.ticker=await member.page.locator("#town-wb-ticker").textContent();
   for(let i=0;i<7;i++)boss.report({key:`anon:outside-${String(i).padStart(14,"0")}`,name:`外部${i}`,job:"wizard",run:`run-outside-${i}`,seq:1,points:1000});
   for(const p of [leader,member])await p.page.waitForFunction(()=>document.body.innerText.includes("全服蟻后進入產卵期"),null,{timeout:10000});
@@ -121,14 +121,14 @@ try{
   await enterWorldBoss(member);
   await member.page.locator("#npc-text").filter({hasText:"由隊長"}).waitFor();
   report.memberSays=await member.page.locator("#npc-text").textContent();
-  assert.match(report.memberSays,/由隊長在特殊副本設定世界王討伐/);
+  assert.match(report.memberSays,/由隊長在特殊副本設定副本王討伐/);
   await member.page.keyboard.press("Escape");
   if(await member.page.locator("#sd-close").isVisible())await member.page.locator("#sd-close").click();
   await member.page.locator("#special-dungeons").waitFor({state:"hidden"});
   report.leaderNote=await enterWorldBoss(leader);
   assert.match(report.leaderNote,/由隊長設定隊伍目標/);
   for(const p of [leader,member]){
-    await p.page.waitForFunction(()=>document.querySelector('.standalone-party .party-trip-text')?.textContent.includes("世界王討伐：蟻后"),null,{timeout:15000});
+    await p.page.waitForFunction(()=>document.querySelector('.standalone-party .party-trip-text')?.textContent.includes("副本王：蟻后"),null,{timeout:15000});
   }
   report.trip=await member.page.locator('.standalone-party .party-trip-text').textContent();
   assert.match(report.trip,/2 倍速.*一場 15 分鐘/);
@@ -284,7 +284,7 @@ try{
   await member.page.locator("#town-wb-ticker").filter({hasText:victory}).waitFor({timeout:30000});
   await member.page.setViewportSize({width:360,height:760});
   const ticker=member.page.locator("#town-wb-ticker");
-  assert.ok((await ticker.textContent()).startsWith(victory));
+  assert.ok((await ticker.textContent()).startsWith("副本王 · "+victory));
   assert.ok(await ticker.evaluate(n=>n.scrollWidth<=n.clientWidth && n.scrollHeight<=n.clientHeight));
   await ticker.screenshot({path:fileURLToPath(new URL("last-hit.png",results))});
   assert.deepEqual(report.errors,[]);report.ok=true;

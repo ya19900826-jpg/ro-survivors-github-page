@@ -47,7 +47,14 @@ export function createParadePool(roster, load, random = Math.random) {
 export async function loadParadeSheet(id) {
   const response = await fetch("assets/parade/" + id + ".json", { priority: "low" });
   if (!response.ok) throw Error("Missing parade artwork: " + id);
-  const { frames, actions, images } = await response.json();
+  const { frames, actions, images, image } = await response.json();
+  // A fork's own sprite has no cropped copy; read its full sheet instead.
+  if (image) {
+    const img = new Image();
+    img.src = "assets/" + image;
+    await img.decode();
+    return { img, json: { frames, actions } };
+  }
   const img = document.createElement("canvas");
   img.width = Math.max(...frames.map(frame => frame[0] + frame[2]));
   img.height = Math.max(...frames.map(frame => frame[3]));

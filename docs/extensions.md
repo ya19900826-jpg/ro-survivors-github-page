@@ -10,14 +10,17 @@
 4. 移除範例的匯入與清單項目即可停用範例。測試中途存檔時，續玩前應保留相同的模組及素材，遊戲不會把模組原始碼寫入角色存檔。
 
 ```js
-import { p2p } from "./p2p/index.js";
 import { fieldStudy } from "./examples/field-study.js";
-const mods = [p2p, fieldStudy];
+const mods = [p2p, fullarea, fieldStudy];
 ```
 
-完整實作見 [field-study.js](../ro-survivors-frontend-2026-12-02/extensions/examples/field-study.js)。預設只註冊 `p2p`。網址參數 `?nomod=p2p&nomod=field-study` 可暫時略過指定 ID 的註冊，`?nop2p=1` 也可單獨停用私人廣場。靜態匯入仍會執行，因此模組頂層應避免副作用。若要完全移除程式碼，請同時刪除匯入及清單項目，再移除模組目錄。
+完整實作見 [field-study.js](../ro-survivors-frontend-2026-12-02/extensions/examples/field-study.js)。預設註冊 `p2p` 與 `fullarea`。網址參數 `?nomod=p2p&nomod=field-study` 可暫時略過指定 ID 的註冊，`?nop2p=1` 也可單獨停用私人廣場。靜態匯入仍會執行，因此模組頂層應避免副作用。若要完全移除程式碼，請同時刪除匯入及清單項目，再移除模組目錄。
 
 建議每個 MOD 使用自己的 `extensions/<id>/` 目錄，入口只需匯出含有 `id`、`apiVersion` 與 `hooks` 的物件。重型功能可等玩家操作後再以相對路徑動態匯入。離線清單會自動包含目錄中的 JS、CSS、JSON。請避免從查詢參數讀取模組路徑或執行遠端程式碼。
+
+### 地面技能全範圍命中
+
+`fullarea` 讓暴風雪、怒雷強擊與隕石術每一擊都命中當下仍在施放範圍內的敵人。特效與擊退來源沿用隨機落點，單次傷害與攻擊次數維持原值。敵人留在範圍內會受到更多次傷害。網址加上 `?nomod=fullarea` 即可恢復原先的落點判定。
 
 ## API 第 1 版
 
@@ -25,6 +28,7 @@ const mods = [p2p, fieldStudy];
 | --- | --- |
 | `id`、`apiVersion` | 必填。ID 以小寫英文字母起頭，可含小寫字母、數字、底線、連字號，版本為數字 `1`。 |
 | `requires` | 依賴的模組 ID 陣列。系統先安裝依賴，再依清單順序處理其餘項目。 |
+| `groundCoverage` | 地面連擊技能 ID 對應的施放半徑比例，每個 ID 只能註冊一次。`1` 涵蓋整個施放範圍，`0.5` 取一半半徑，最小為原落點半徑。`0` 或未指定時沿用原落點判定。 |
 | `monsters` | 每筆有唯一的 `id`、`name`、`level`、`hp`、`speed`、`damage`、`exp`、`radius`。預設以 ID 查圖集，亦可用 `sprite` 指定既有素材。 |
 | `translations` | 依語言分組的原文字串與譯文。相同語言的擴充鍵不可重複。未命中時沿用遊戲原有翻譯。 |
 | `gearSources` | 以自己的怪物 ID 對應已註冊的掉落來源，複製裝備掉落，不複製卡片。跨模組使用時宣告 `requires`。 |
@@ -66,7 +70,7 @@ const mods = [p2p, fieldStudy];
 
 ## 載入與驗證
 
-- 一般遊玩不需要額外工具。重新建置素材前執行 `npm ci`，並安裝提供 `cwebp` 的 WebP 工具（本次使用 1.6.0）。修改靜態匯入、素材或 `assets/manifest.json` 後執行 `npm run build:startup`，一併提交 `index.html` 的模組提示、索引、`assets/packs/` 與 `assets/parade/` 的變更。新增繪圖引擎用的圖示時也要更新 `battleIcons`。
+- 一般遊玩不需要額外工具。重新建置素材前執行 `npm ci`，並安裝提供 `cwebp` 的 WebP 工具（本次使用 1.6.0）。修改靜態匯入、素材或 `assets/manifest.json` 後執行 `npm run build:startup`，一併提交 `index.html` 的模組提示、索引、`assets/packs/` 與 `assets/parade/` 的變更。新增繪圖引擎用的圖示時也要更新 `battleIcons`。這是主專案的做法。Fork 只想換素材時，改用 [`custom-assets/`](custom-assets.md)，不需要工具，也不要提交重新建置的圖包，以免 Auto Sync 衝突。
 - 首頁巡遊只讀取顯示方向的步行影格，個人頭像只需單格。南門模組於進入時載入。廣場仍會載入場景、角色、NPC 等當下需要的素材。
 - 有本機角色時，首頁可操作後會背景讀取選角站姿包。選角只使用正面影格與原本的調色盤，只有選中的角色會按需讀取行走或戰鬥準備動作。動作下載失敗時保留站姿。若站姿包無法使用，會回退到原本的角色部件載入器。角色存檔不儲存圖片。
 - 建置時 `scripts/build-character-previews.mjs` 以 `pngjs` 讀取原始部件，透過 `poseGroup` 將選角動作分組。新增部件路徑格式時請檢查分組規則，執行 `npm run build:startup` 和 `node --test tests/character-previews.test.mjs`，驗證素材清單都有對應預覽。

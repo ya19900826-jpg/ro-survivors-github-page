@@ -32,7 +32,7 @@ test("only named game operations are allowed, including guild management", async
   await assert.rejects(rpc("ro_guild_action",{p_action:"future_action"}));
   await assert.rejects(rpc("ro_guild_action",Object.assign([{p_action:"transfer"}],{p_action:"chat"})));
   assert.deepEqual(calls,[]);
-  const actions = ["chat","kick","transfer","role","emblem","assign","notice","research","dissolve"];
+  const actions = ["chat","kick","transfer","role","emblem","rename","assign","notice","research","dissolve"];
   for (const p_action of actions) {
     assert.deepEqual(await rpc("ro_guild_action",{p_action}),{data:{p_action}});
   }

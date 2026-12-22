@@ -95,8 +95,8 @@ try {
     document.querySelector("#sd-close").click();
     return { cards, title, mobs, blocked, back };
   });
-  assert.equal(panel.title, "螞蟻地獄");
-  assert.equal(panel.cards.join(), "mvp_arena,ant_nest");
+  assert.equal(panel.title, "副本王：蟻后");
+  assert.equal(panel.cards.join(), "mvp_arena,shared_boss,ant_nest");
   assert.ok(panel.blocked && panel.back && panel.mobs.includes("maya"), JSON.stringify(panel));
   console.log("Panel:", JSON.stringify(panel));
 
@@ -213,7 +213,7 @@ try {
     await page.locator('#charpanel [data-tab="pets"]').click();
     await page.locator('#cp-pets [data-pet="maya"]').click();
     const detail = page.locator("#cp-pet-detail");
-    assert.equal(await detail.locator(".eq-info > span.muted").innerText(), "螞蟻地獄 · 世界王參與獎");
+    assert.equal(await detail.locator(".eq-info > span.muted").innerText(), "螞蟻地獄 · 蟻后討伐參與獎");
     assert.match(await detail.innerText(), /忠誠時.*\+3 護甲.*最大 HP \+8%.*\+8 HP\/秒/s);
     await detail.locator("[data-pet-use]").click();
     await page.waitForFunction(() => document.querySelector("#cp-pet-detail .pet-portrait img")?.naturalWidth > 1);

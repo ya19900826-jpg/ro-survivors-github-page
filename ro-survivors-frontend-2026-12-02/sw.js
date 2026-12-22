@@ -140,19 +140,31 @@ async function collisionModule(req) {
 // While another deployment installs, keep this worker's manifest paired with
 // its verified packs. An incomplete deployment must not poison offline reload.
 const MANIFEST_HASH = PRECACHE.find(([file]) => file === 'assets/manifest.json')?.[2];
-async function networkFirst(req, cacheName) {
+async function manifest(req) {
+  // Only these exact bytes are accepted, so a verified copy needs no request.
+  const hit = await cached(await openCache(ASSETS), req, { ignoreVary: true });
+  if (MANIFEST_HASH && hit && await matchesHash(hit, MANIFEST_HASH).catch(() => false)) return hit;
+  return networkFirst(req, ASSETS, res => matchesHash(res, MANIFEST_HASH));
+}
+
+// A stalled mobile request neither fails nor finishes. Reloading while it is
+// pending makes WebKit bypass this worker and download the whole game again.
+const NETWORK_WAIT = 3000;
+async function networkFirst(req, cacheName, valid) {
   const cache = await openCache(cacheName);
+  const hit = await cached(cache, req, { ignoreVary: true });
+  const controller = new AbortController();
+  const timer = hit && setTimeout(() => controller.abort(), NETWORK_WAIT);
   try {
-    const res = await fetch(req, { cache: 'no-store' });
-    if (res.status !== 200 || !await matchesHash(res, MANIFEST_HASH)) {
-      return (await cached(cache, req, { ignoreVary: true })) || res;
-    }
+    const res = await fetch(req, { cache: 'no-store', signal: controller.signal });
+    if (res.status !== 200 || !await valid(res)) return hit || res;
     store(cache, req, res.clone());
     return res;
   } catch (err) {
-    const hit = await cached(cache, req, { ignoreVary: true });
     if (hit) return hit;
     throw err;
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -184,7 +196,13 @@ self.addEventListener('fetch', (e) => {
     return;
   }
   if (url.pathname === SCOPE.pathname + 'assets/manifest.json') {
-    e.respondWith(networkFirst(req, ASSETS));
+    e.respondWith(manifest(req));
+    return;
+  }
+  // Public letters can arrive between game releases. Fall back to the last
+  // list when offline or when a host returns an HTML error page.
+  if (url.pathname === SCOPE.pathname + 'mail.json') {
+    e.respondWith(networkFirst(req, SHELL, async res => Array.isArray(await res.clone().json())));
     return;
   }
   if (url.pathname === SCOPE.pathname + COLLISION) {

@@ -33,6 +33,110 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
+    <script>
+      // The game starts only after every module has arrived. Keep this inline and
+      // above the modules: it must still work when one of them fails or stalls.
+      window.roBoot = (() => {
+        const key = "ro-survivors.boot-retry", slow = 12000, stalled = 30000, grace = 3000;
+        const zh = navigator.language.startsWith("zh"), arrived = new Set();
+        let progress = Date.now(), tick = progress, failed = 0, waiting = true, finished = false, busy = false, notice, observer;
+        function show(text, color) {
+          if (!notice) {
+            notice = document.createElement("div");
+            notice.id = "boot-notice";
+            notice.setAttribute("role", "alert");
+            const button = document.createElement("button");
+            button.type = "button";
+            button.textContent = zh ? "重新載入" : "Reload";
+            button.style.cssText = "margin-left:12px;padding:8px 16px;font:inherit";
+            button.onclick = () => { stop(); void recover(1, false); };
+            notice.append(document.createElement("span"), button);
+            (document.body ?? document.documentElement).append(notice);
+          }
+          notice.style.cssText = "position:fixed;inset:auto 0 0;z-index:2147483646;padding:16px 16px calc(16px + env(safe-area-inset-bottom));color:white;text-align:center;font:16px/1.5 sans-serif;background:" + color;
+          notice.firstChild.textContent = text;
+          notice.lastChild.disabled = busy;
+        }
+        function clear() { notice?.remove(); notice = null; }
+        // Safari keeps a failed module in memory for as long as the tab lives, so
+        // a plain reload never asks for it again. Replace that copy first.
+        async function refetch() {
+          const missing = [...document.querySelectorAll('link[rel="modulepreload"], script[type="module"][src]')]
+            .filter(element => !arrived.has(element)).map(element => element.src || element.href);
+          const results = await Promise.all([...new Set(missing)].map(async url => {
+            const controller = new AbortController();
+            const timeout = setTimeout(() => controller.abort(), stalled);
+            try {
+              const response = await fetch(url, { cache: "reload", signal: controller.signal });
+              await response.arrayBuffer();
+              return response.ok;
+            } catch { return false; }
+            finally { clearTimeout(timeout); }
+          }));
+          return results.every(Boolean);
+        }
+        // One automatic reload every five minutes at most, so it can never loop.
+        function mayReload() {
+          try {
+            if (Date.now() - (Number(sessionStorage.getItem(key)) || 0) < 300000) return false;
+            sessionStorage.setItem(key, String(Date.now()));
+            return true;
+          } catch { return false; }
+        }
+        async function recover(tries, automatic) {
+          if (busy) return;
+          busy = true;
+          show(zh ? "網路連線不穩，正在重新下載遊戲…" : "Unstable connection. Downloading the game again…", "#24407c");
+          for (let i = 0; i < tries && !finished; i++) {
+            if (i) await new Promise(resolve => setTimeout(resolve, 5000));
+            if (!await refetch()) continue;
+            if (!finished && (!automatic || mayReload())) return location.reload();
+            break;
+          }
+          busy = false;
+          if (!finished) show(zh ? "遊戲載入失敗，請檢查網路連線後重新載入。" : "The game could not load. Check your connection and reload.", "#802419");
+        }
+        const timer = setInterval(() => {
+          const now = Date.now();
+          // A suspended phone tab was not waiting for the network.
+          if (document.hidden || now - tick > 5000) progress = now;
+          tick = now;
+          const idle = waiting ? now - progress : 0;
+          if (failed ? now - failed > grace : idle > stalled) {
+            stop();
+            void recover(3, true);
+          } else if (idle > slow) {
+            show(zh ? "網路連線緩慢，仍在載入遊戲…" : "Slow connection. Still loading the game…", "#24407c");
+          } else if (!failed) clear();
+        }, 1000);
+        function stop() {
+          clearInterval(timer);
+          observer?.disconnect();
+          window.removeEventListener("error", onError, true);
+        }
+        function onError(event) {
+          const module = event.target?.tagName === "SCRIPT" && event.target.type === "module";
+          if (module || event.filename?.startsWith(location.origin + "/")) failed ||= Date.now();
+        }
+        function onLoad(event) { arrived.add(event.target); }
+        window.addEventListener("error", onError, true);
+        document.addEventListener("load", onLoad, true);
+        try {
+          observer = new PerformanceObserver(() => { progress = Date.now(); });
+          observer.observe({ type: "resource", buffered: true });
+        } catch { /* The time limits still apply. */ }
+        return {
+          loaded() { waiting = false; if (!busy) clear(); },
+          done() {
+            finished = true;
+            stop();
+            clear();
+            document.removeEventListener("load", onLoad, true);
+            try { sessionStorage.removeItem(key); } catch {}
+          },
+        };
+      })();
+    </script>
     <script type="module" src="./standalone-phone.js"></script>
     <script type="module" crossorigin src="./build/main-B5fPZH1M.js"></script>
     <link rel="modulepreload" crossorigin href="./build/soul_linker-JI7_ZzFw.js">
@@ -152,9 +256,9 @@
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-world-boss.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-xmas-cards.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-xmas.js" />
-    <link data-startup-pack rel="preload" as="fetch" fetchpriority="low" crossorigin href="./assets/packs/startup-28cd3f1b858665fd.bin" />
-    <link data-startup-pack rel="preload" as="fetch" fetchpriority="low" crossorigin href="./assets/packs/startup-c069968e1c920cc1.bin" />
-    <link data-startup-pack rel="preload" as="fetch" fetchpriority="low" crossorigin href="./assets/packs/startup-4cfbfdde8dd9cc53.bin" />
+    <link data-startup-pack rel="preload" as="fetch" fetchpriority="low" crossorigin href="./assets/packs/startup-f37ada66db9f5fc6.bin" />
+    <link data-startup-pack rel="preload" as="fetch" fetchpriority="low" crossorigin href="./assets/packs/startup-9018ae3bf207542e.bin" />
+    <link data-startup-pack rel="preload" as="fetch" fetchpriority="low" crossorigin href="./assets/packs/startup-a5fa81448671c3fd.bin" />
   </head>
   <body>
     <!-- Cloudflare no cifra los correos de la página (su script no corre en la ventana del aviso legal del juego) -->

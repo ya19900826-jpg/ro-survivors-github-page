@@ -2,7 +2,7 @@
 // remains available to the save loader for runs started before this change.
 // Design: docs/world-boss-design.md.
 
-import { WORLD_BOSS_RUN_SECS, MAYA_WORLD_LOOT, mayaWorldGear } from "./standalone-world-boss-protocol.js";
+import { BOSS_MODES, WORLD_BOSS_RUN_SECS, MAYA_WORLD_LOOT, mayaWorldGear } from "./standalone-world-boss-protocol.js";
 
 export { MAYA_WORLD_LOOT, mayaWorldGear };
 
@@ -24,11 +24,11 @@ export const MAYA_PET = Object.freeze({
   },
   hint(text) {
     return text(
-      "Nido de hormigas · Premio de participación",
-      "Ant Hell · World boss participation reward",
-      "螞蟻地獄 · 世界王參與獎",
+      "Nido de hormigas · Premio de participación en la caza",
+      "Ant Hell · Hunt participation reward",
+      "螞蟻地獄 · 蟻后討伐參與獎",
       "Formigueiro Infernal · Prêmio de participação",
-      "蟻地獄 · ワールドボス参加報酬"
+      "蟻地獄 · マヤー討伐参加報酬"
     );
   },
   lines(text) {
@@ -109,7 +109,7 @@ export const ANT_NEST_WORLD_LAYOUT = Object.freeze({
 // before); Crown comes from other royal MVPs. Tiara keeps its fixed bonuses; Crown
 // (★ INT and Haste) and Safety Ring (★ Armor and damage taken) grow with the tier.
 // Participation and rank prizes also use this table. The card is last-hit only.
-export const WORLD_BOSS_BURROW_LOOT_CHANCE = .1;
+export const WORLD_BOSS_BURROW_LOOT_CHANCE = BOSS_MODES.dungeon.rewards.burrowLoot;
 // Her world loot is top-tier gear whatever stage tier the nest has (it is not on
 // the stage list, so it would count as tier 1, item level 10): tier 4 at the level
 // of the T4 stage (Geffen Dungeon, Lv 56–60). Burrow and participation gear use the

@@ -1,5 +1,5 @@
 import { ORIGINAL_ADVANCED_SKILL_NAMES } from "./standalone-advanced-skill-names.js";
-import { hasInjuredPartyMate, sharePartyHealingZone } from "./standalone-party-healing.js";
+import { hasInjuredPartyMate, sharePartyHealingZone, skillHealing } from "./standalone-party-healing.js";
 import { glastAdvancement, hasGlastAdvancement } from "./standalone-glast-heim-story.js";
 
 // The original skill IDs link each adaptation to its RO counterpart.
@@ -18,18 +18,19 @@ const skills = {
   paladin: {
     id: "advanced_martyr", source: "PA_SACRIFICE", icon: "pa_sacrifice",
     name: ["Martyr's Reckoning", ORIGINAL_ADVANCED_SKILL_NAMES.PA_SACRIFICE],
-    description: ["Above 35% HP, spend 5% max HP to blast a target and nearby enemies. Each HP spent adds one point of damage. Nearby enemies take 70% damage.", "生命高於 35% 時，消耗最大 HP 的 5% 轟擊目標及周圍敵人，每消耗 1 HP 追加 1 點傷害。周圍敵人受到主目標傷害的 70%。"],
+    description: ["Above 35% HP, spend 5% of max HP to strike a target and nearby enemies. Each HP spent adds 2 base damage with no cap. Nearby enemies take 70% damage.", "生命高於 35% 時，消耗最大 HP 的 5% 轟擊目標及周圍敵人。每消耗 1 HP，追加 2 點基礎傷害，無上限。周圍敵人受到主目標傷害的 70%。"],
     type: "aoe", tags: ["physical", "melee", "area", "holy"],
     range: 175, radius: 106, damage: 78, cooldown: 8, color: 0xffcc67, sound: "ef_endure", noRepeat: true,
+    hpCostRatio: 0.05, damagePerHp: 2,
     canCast: game => game.hp > game.stats.maxHp * 0.35,
     cast({ game, enemy, point, area, visualOnly }) {
       let spentHp = 0;
       if (!visualOnly && !game.god) {
         const previousHp = game.hp;
-        game.hp = Math.max(1, previousHp - game.stats.maxHp * 0.05);
+        game.hp = Math.max(1, previousHp - game.stats.maxHp * this.hpCostRatio);
         spentHp = previousHp - game.hp;
       }
-      const strength = 1 + spentHp / 78;
+      const strength = 1 + spentHp * this.damagePerHp / this.damage;
       area(point, target => target === enemy ? strength : strength * 0.7);
     },
   },
@@ -166,8 +167,8 @@ const additionalSkills = [
     allowWithoutEnemy: true, color: 0xf2d09d, sound: "ef_angelus",
     canCast: game => game.hp < game.stats.maxHp * 0.6,
     cast({ game, buff, visualOnly }) {
-      buff({ regen: game.stats.maxHp * 0.005 });
-      if (!visualOnly) game.healPlayer(game.stats.maxHp * 0.15);
+      buff({ regen: skillHealing(game, game.stats.maxHp * 0.005) });
+      if (!visualOnly) game.healPlayer(skillHealing(game, game.stats.maxHp * 0.15));
     },
   },
   {
@@ -384,7 +385,7 @@ const additionalSkills = [
     color: 0xfce6a0, sound: "ef_angelus",
     cast({ game, buff, visualOnly }) {
       buff({ reduction: 0.12 });
-      if (!visualOnly) game.healPlayer(game.stats.maxHp * 0.1);
+      if (!visualOnly) game.healPlayer(skillHealing(game, game.stats.maxHp * 0.1));
     },
   },
   {
@@ -408,7 +409,7 @@ const additionalSkills = [
     cooldown: 10, color: 0xaa8edc, sound: "ef_soulstrike",
     cast({ point, area }) {
       area(point, () => 1, { afterHit(game, enemy) {
-        if (enemy.hp <= 0) game.healPlayer(game.stats.maxHp * 0.03);
+        if (enemy.hp <= 0) game.healPlayer(skillHealing(game, game.stats.maxHp * 0.03));
       } });
     },
   },
@@ -486,8 +487,8 @@ const additionalSkills = [
     type: "buff", tags: ["buff", "holy"], self: true, range: 300, duration: 6, cooldown: 15,
     color: 0xffe9a9, sound: "ef_angelus",
     cast({ game, buff, visualOnly }) {
-      buff({ regen: game.stats.maxHp * 0.005 });
-      if (!visualOnly) game.healPlayer(game.stats.maxHp * 0.1);
+      buff({ regen: skillHealing(game, game.stats.maxHp * 0.005) });
+      if (!visualOnly) game.healPlayer(skillHealing(game, game.stats.maxHp * 0.1));
     },
   },
   {
@@ -643,6 +644,18 @@ for (const ids of Object.values(skillGroups)) {
 }
 
 export const isAdvancedSkill = id => byId.has(id);
+
+export function skillCardDamageMultiplier(game, hit, secondJobSkills) {
+  // Final hits (e.g. critical splash) already include the original hit's damage.
+  if (!hit.src || hit.final) return 1;
+  const advanced = isAdvancedSkill(hit.src);
+  if (!advanced && !secondJobSkills.has(hit.src)) return 1;
+
+  // Rank starts at 1. Each upgrade adds one rank, even past the skill level cap.
+  const weapon = game.weapons.find(w => w.id === hit.src);
+  const cards = Math.min(10, Math.max(0, (weapon?.rank ?? weapon?.level ?? 1) - 1));
+  return 1 + (advanced ? 0.50 : 0.25) * (0.2 + 0.08 * cards);
+}
 
 export function advancedSkillFor(character) {
   return hasGlastAdvancement(character) ? byId.get(skills[character.advancedJob].id) : undefined;
@@ -801,7 +814,7 @@ export function registerAdvancedSkills(registry, Weapon, { text, ring, decal, so
       const heal = ratio => {
         show(origin, radius);
         if (visualOnly) return;
-        const amount = game.stats.maxHp * ratio * Math.min(2, 1 + mod.dmg);
+        const amount = skillHealing(game, game.stats.maxHp * ratio * Math.min(2, 1 + mod.dmg));
         game.healPlayer(amount);
         sharePartyHealingZone(game, this.id, origin.x, origin.y, radius, amount);
       };

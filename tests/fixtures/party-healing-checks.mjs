@@ -47,8 +47,17 @@ export async function runPartyHealingChecks(people,report) {
     for(const person of [first,second]){const result=await heals(person);close(result.events[0],base);close(result.events[1],base*0.15);close(result.events[2],base*0.15);close(result.hp,100+base*1.3);}
     report.partyHealRatios={base,selfPulse:0.3,allyPulse:0.15};
 
+    // Both caster and first recipient have a Loyal Aliza. Amounts should be
+    // boosted once at the caster, even when that player is already at full HP.
+    for(const person of [caster,first])await person.page.evaluate(()=>{
+      const t=window.__partyTest;
+      for(const bonus of t.petBonuses("aliza",{pets:{aliza:{intimacy:910}}}))bonus.apply(t.world().stats,1);
+    });
     await phase([{hp:100},{hp:100,dx:700},{hp:1000}]);assert.equal(await cast('heal'),true,"a healthy caster must heal injured nearby allies without monsters");
     await first.page.waitForFunction(()=>window.__partyTest.world().__healingEvents.length===3);
+    const enhanced=await heals(first);
+    close(enhanced.events[0],base*1.06);
+    close(enhanced.hp,100+base*1.06*1.3);
     assert.equal((await heals(second)).events.length,0);assert.equal((await heals(caster)).hp,1000);
     report.healFullCasterAndRange=true;
 
@@ -58,9 +67,11 @@ export async function runPartyHealingChecks(people,report) {
     await first.page.waitForFunction(()=>window.__partyTest.world().__healingEvents.length>=2);
     assert.equal((await heals(second)).events.length,0);assert.equal((await heals(caster)).events.length,0);
     const leaving=await heals(first);
+    close(leaving.events[0],1000*0.015*0.5*1.06);
     await first.page.evaluate(x=>{window.__partyTest.world().player.x=x;},anchor.x+400);
     await second.page.evaluate(x=>{window.__partyTest.world().player.x=x;},anchor.x);
     await second.page.waitForFunction(()=>window.__partyTest.world().__healingEvents.length>=2);
+    close((await heals(second)).events[0],leaving.events[0]);
     assert.equal((await heals(first)).events.length,leaving.events.length);
     const zone=await caster.page.evaluate(()=>window.__partyTest.world().__supportSent.find(effect=>effect.src==='sanctuary'));
     close(zone.area[0],Math.round(anchor.x));close(zone.area[1],Math.round(anchor.y));
@@ -73,11 +84,12 @@ export async function runPartyHealingChecks(people,report) {
 
     await phase([{hp:900},{hp:900},{hp:100}]);assert.equal(await cast('potion_pitcher'),true);
     const ownPotion=await heals(caster);assert.equal(ownPotion.events.length,1);const amount=ownPotion.events[0];
+    close(amount,1000*0.18*1.06);
     await phase([{hp:800},{hp:200},{hp:1000}]);assert.equal(await cast('potion_pitcher'),true);
     await second.page.waitForFunction(()=>window.__partyTest.world().__healingEvents.length===1);
     close((await heals(second)).events[0],amount);assert.equal((await heals(first)).events.length,0);assert.equal((await heals(caster)).events.length,0);
     for(const person of [first,caster])assert.equal(await person.page.evaluate(()=>window.__partyTest.world().buffValue('regen')),0);
-    assert.equal(await second.page.evaluate(()=>window.__partyTest.world().buffValue('regen')),10);
+    close(await second.page.evaluate(()=>window.__partyTest.world().buffValue('regen')),10*1.06);
     const targeted=await caster.page.evaluate(()=>window.__partyTest.world().__supportSent.find(effect=>effect.src==='potion_pitcher'));
     assert.equal(targeted.heal,undefined);assert.equal(targeted.buffs,undefined);
     await caster.page.evaluate(effect=>window.__partyTest.world().shareParty(effect),targeted);await second.page.waitForTimeout(300);

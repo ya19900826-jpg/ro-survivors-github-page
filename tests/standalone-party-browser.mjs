@@ -45,6 +45,7 @@ const hook=`
 // Bound the rendering budget of each real client on shared CI workers.
 Be.fpsCap=true;Be.fpsLimit=15;
 window.__partyTest={
+ petBonuses:F5,
  stageId:index=>We[index].id,
  frameLimit:()=>Es.ticker.maxFPS,
  lobby:()=>ce,world:()=>W,launch:()=>standalonePartyLaunch,jobs:()=>[...Wt,...za].map(job=>job.id),mvpDuration:()=>tb,lootCatalog:()=>({card:Number(Object.keys(Zt)[0]),egg:Number(Object.keys(B5)[0])}),
@@ -204,7 +205,7 @@ try{
   const availableStages=await a.page.locator('#stg-list .stg-card').evaluateAll(cards=>cards.map(card=>window.__partyTest.stageId(card.dataset.i)));
   assert.deepEqual(availableStages.sort(),[...PARTY_STAGES].sort());
   const lockedStages=await a.page.locator('#stg-list .stg-card.locked').evaluateAll(cards=>cards.map(card=>window.__partyTest.stageId(card.dataset.i)));
-  for(const stage of ["glast_heim","geffen_dungeon"])assert.ok(lockedStages.includes(stage),stage+" needs progress on a new character");
+  for(const stage of ["glast_heim","geffen_dungeon","gl_knt01"])assert.ok(lockedStages.includes(stage),stage+" needs progress on a new character");
   assert.doesNotMatch(await a.page.locator('#stg-list .stg-card[data-i="11"]').getAttribute('class'),/\bsoon\b/,'Orc Village is no longer coming soon');
   assert.doesNotMatch(await a.page.locator('#stg-list .stg-card[data-i="12"]').getAttribute('class'),/\bsoon\b/,'Labyrinth Forest is no longer coming soon');
   await a.page.screenshot({path:fileURLToPath(new URL("party-stage-picker.png",results)),animations:"disabled"});

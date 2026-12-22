@@ -265,6 +265,19 @@ body:has(:is(#shop, #smith, #charpanel):not(.hidden)) .sp-top {
   #stg-detail .stg-banner-new { left: auto; right: 10px; translate: none; }
 }
 
+#stg-detail .stg-mob.rare-mob {
+  display: flex;
+  align-items: center;
+  width: auto;
+  padding: 0 8px 0 3px;
+  gap: 4px;
+  background: #fff3d6;
+  border-color: #dfa23b;
+  color: #844607;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
 /* Timeholder's wide ground halo takes up most of the idle frame. */
 #stg-detail .stg-banner-mvp[data-mvp="timeholder"] {
   right: 4px;
@@ -779,6 +792,19 @@ body:has(#wb-hud) #announce { top: auto; bottom: 24%; font-size: var(--fs-xl); }
 #wb-hud .wb-pool { font-weight: 800; }
 #wb-hud .wb-me { font-variant-numeric: tabular-nums; opacity: .92; }
 #wb-hud .wb-off { color: #ffb38a; }
+/* The pace of a hunt is fixed, so its speed button stays hidden. */
+body.in-shared-hunt #hud.has-battle-controls #speed-btn { display: none; }
+#wb-wait { position: fixed; top: 42%; left: 50%; transform: translate(-50%, -50%); z-index: 31; box-sizing: border-box; width: max-content;
+  max-width: min(420px, calc(100vw - 32px)); padding: 12px 20px; border-radius: 12px; background: rgba(28, 18, 12, .88); color: #ffd98a;
+  font-size: 16px; font-weight: 800; line-height: 1.4; text-align: center; text-wrap: balance; pointer-events: none; }
+#wb-wait[hidden] { display: none; }
+#wb-hud .wb-room { color: #9fd8ff; font-variant-numeric: tabular-nums; }
+#run-labels .hunt-mate b { font-size: 11px; opacity: .85; }
+#run-labels .hunt-mate i { width: 34px; height: 4px; }
+#run-labels .hunt-mate.party { z-index: 1; }
+#run-labels .hunt-mate.party b { font-size: 13px; opacity: 1; color: #8dff96; }
+#run-labels .hunt-mate.party i { width: 46px; height: 5px; }
+#run-labels .hunt-mate.away { opacity: .5; }
 #wb-hud > div { display: grid; gap: 3px; }
 #wb-hud .wb-run { font-variant-numeric: tabular-nums; color: #ffd98a; }
 #wb-hud .wb-feed { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }

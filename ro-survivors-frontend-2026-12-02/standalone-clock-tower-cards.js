@@ -24,7 +24,7 @@ export function registerClockTowerCards(define, { int, vit, flee, cast, extra, t
     ))(PUNK.speed),
   ]);
   define(4185, "rideword", "headgear", [
-    int(2), extra("rideword", () => text(
+    int(1), extra("rideword", () => text(
       "Clases de Acólito: INT +1 y armadura +1 adicionales.",
       "Acolyte classes gain an extra 1 INT and 1 Armor.",
       "服事系額外獲得 INT +1、護甲 +1。",

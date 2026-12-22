@@ -18,8 +18,9 @@ test('both compressed phases preserve original files and stay within transfer bu
   assert.deepEqual(index.silentMaps, generated.silentMaps, 'Rebuild after adding or removing ambient audio');
   const seen = new Set();
   // Every stage's monster sheet metadata ships at startup; the Snow Festival (14 monsters and
-  // the plaza's Santa) raised the startup budget from 550 000 to 556 000 bytes.
-  for (const [phase, budget] of [['startup', 556000], ['battle', 1200000]]) {
+  // the plaza's Santa) raised the startup budget from 550 000 to 556 000 bytes, and the
+  // Glast Heim Underprison's six native residents to 562 000 and its six cards to 563 000.
+  for (const [phase, budget] of [['startup', 563000], ['battle', 1200000]]) {
     const actual = new Map();
     let total = 0;
     for (const pack of index[phase].packs) {

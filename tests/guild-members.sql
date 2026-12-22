@@ -1,4 +1,4 @@
--- Run only in a disposable database after guild-members.sql.
+-- Run only in a disposable database after guild-last-online.sql.
 begin;
 set local plpgsql.check_asserts=on;
 do $$
@@ -14,6 +14,8 @@ declare
   pb uuid:=substr(encode(sha256(convert_to('ro-town-whisper-key-v1:'||kb,'UTF8')),'hex'),1,32)::uuid;
   packet jsonb:=jsonb_build_object('kind','message','from',pa,'to',pb,'messageId',gen_random_uuid(),'iv','test','body','encrypted');
   member jsonb;
+  expired_at timestamptz:=statement_timestamp()-interval '3 days';
+  released_at timestamptz;
 begin
   insert into auth.users(id) values(a),(b),(c);
   insert into public.ro_player_profiles(owner_id,handle,display_name) values(a,'player_a',null),(b,'player_b','波利'),(c,'player_c',null);
@@ -31,6 +33,7 @@ begin
   member:=ro_guild_snapshot()#>'{guild,members,1}';
   assert member->>'display_name'='波利' and member->'last_character'='null'::jsonb;
   assert member->'presence'='null'::jsonb and not (member ? 'owner_id');
+  assert member->'last_online_at'='null'::jsonb,'no recorded session';
   assert not ro_guild_whisper(la,ma,mb,packet);
   perform set_config('request.jwt.claims',bob,true);
   lb:=(ro_cloud_claim(gen_random_uuid())->>'lease_id')::uuid;
@@ -38,6 +41,7 @@ begin
   assert ro_friend_presence(lb,pb,kb,'party','最後角色',null);
   perform set_config('request.jwt.claims',alice,true);
   member:=ro_guild_snapshot()#>'{guild,members,1}';
+  assert (member->>'online')::boolean and member->'last_online_at'='null'::jsonb;
   assert member->'presence'=jsonb_build_object('id',pb,'key',kb,'name','最後角色','place','party');
   assert ro_friend_snapshot()->'contacts'='[]'::jsonb;
   assert ro_guild_whisper(la,ma,mb,packet);
@@ -62,12 +66,31 @@ begin
   assert ro_friend_presence(lb,pb,kb,'select','只看過這個角色',null);
   assert ro_friend_presence(lb,pb,null,null,null,null);
   reset role;
-  delete from public.ro_cloud_leases where owner_id=b;
+  update public.ro_cloud_leases set expires_at=expired_at where owner_id=b;
   set local role authenticated;
   perform set_config('request.jwt.claims',alice,true);
   member:=ro_guild_snapshot()#>'{guild,members,1}';
   assert not (member->>'online')::boolean and member->'presence'='null'::jsonb;
   assert member->>'last_character'='最後角色';
+  assert (member->>'last_online_at')::timestamptz=date_trunc('minute',expired_at);
+  reset role;
+  delete from public.ro_cloud_leases where owner_id=b;
+  set local role authenticated;
+  assert ro_guild_snapshot()#>'{guild,members,1}'=member,'cleanup must preserve the timeout';
+
+  perform set_config('request.jwt.claims',bob,true);
+  lb:=(ro_cloud_claim(gen_random_uuid())->>'lease_id')::uuid;
+  perform set_config('request.jwt.claims',alice,true);
+  member:=ro_guild_snapshot()#>'{guild,members,1}';
+  assert (member->>'online')::boolean and member->'last_online_at'='null'::jsonb;
+  perform set_config('request.jwt.claims',bob,true);
+  released_at:=clock_timestamp();
+  assert ro_cloud_release(lb);
+  perform set_config('request.jwt.claims',alice,true);
+  member:=ro_guild_snapshot()#>'{guild,members,1}';
+  assert not (member->>'online')::boolean and member->>'last_character'='最後角色';
+  assert (member->>'last_online_at')::timestamptz between date_trunc('minute',released_at)
+    and date_trunc('minute',clock_timestamp()),'release must not show the future expiry';
 end;
 $$;
 rollback;

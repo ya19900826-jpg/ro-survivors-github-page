@@ -1,6 +1,5 @@
-// Central-plaza service NPCs repeated at the south gate. Each one opens the
-// same panel as in Prontera and reads the same local save; the NPC itself is
-// local map scenery like the captain, never a Presence participant.
+// South Gate NPCs use the original service panels. Like the captain, they
+// are local map scenery, never Presence participants.
 
 // The city gate's four-cell passage is centred 4.5 collision cells west of
 // the spawn.
@@ -30,6 +29,7 @@ export const TOWN_PLAZA_LAYOUT = Object.freeze({
   vendor: { x: 9, y: -4, dir: 3 },
   librarian: { x: -4, y: -1, dir: 5 },
   armory: { x: 4, y: -1, dir: 3 },
+  postman: { x: 10, y: 1.5, dir: 3 },
 });
 export const TOWN_SERVICE_LAYOUT = Object.freeze(Object.fromEntries(
   Object.entries(TOWN_PLAZA_LAYOUT).filter(([id]) => id !== "captain")));
@@ -126,7 +126,8 @@ export function mountTownServices({ lobby, area, services, context = {} }) {
     refresh,
     destroy() {
       destroyed = true;
-      for (const { npc, choose } of mounted) {
+      for (const { service, npc, choose } of mounted) {
+        service.destroy?.();
         npc.label.removeEventListener("click", choose);
         npc.label.removeEventListener("keydown", choose);
       }

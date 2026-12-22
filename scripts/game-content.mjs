@@ -5,16 +5,27 @@ export const GAME_DIRECTORY="ro-survivors-frontend-2026-12-02";
 // Staging fills in sw.js from this script, so changing it changes the published site.
 export const PUBLISHED_BUILD_INPUTS=["scripts/precache.py"];
 
+// Fork owners' own artwork, applied over assets/ when the site is staged.
+export const CUSTOM_DIRECTORY="custom-assets";
+export const CUSTOM_BUILD_INPUT="scripts/custom-assets.mjs";
+export function isCustomAsset(path){
+  if(!path.startsWith(`${CUSTOM_DIRECTORY}/`) || path===`${CUSTOM_DIRECTORY}/README.md`)return false;
+  return !path.split("/").some(part=>part.startsWith("."));
+}
+
 // Match the files staged by stage-pages.mjs, including removals and renamed assets.
 export function gameFingerprint(entries){
   if(!Array.isArray(entries))throw new Error("Missing game tree");
   const files=[];
   let gameFiles=0;
+  // The script shapes the published site only where custom artwork exists.
+  const inputs=entries.some(entry=>typeof entry.path==="string" && entry.type!=="tree" && isCustomAsset(entry.path))
+    ?[...PUBLISHED_BUILD_INPUTS,CUSTOM_BUILD_INPUT]:PUBLISHED_BUILD_INPUTS;
   const seen=new Set();
   for(const entry of entries){
     if(typeof entry.path!=="string")throw new Error("Invalid tree path");
     const game=entry.path.startsWith(`${GAME_DIRECTORY}/`) && !entry.path.startsWith(`${GAME_DIRECTORY}/backup-info/`);
-    if((!game && !PUBLISHED_BUILD_INPUTS.includes(entry.path)) || entry.type==="tree")continue;
+    if((!game && !inputs.includes(entry.path) && !isCustomAsset(entry.path)) || entry.type==="tree")continue;
     if(entry.type!=="blob" || !["100644","100755","120000"].includes(entry.mode) || !/^[a-f0-9]{40}$/.test(entry.sha))throw new Error("Unsupported published game entry");
     if(seen.has(entry.path))throw new Error("Duplicate game path");
     seen.add(entry.path);

@@ -2,11 +2,11 @@
 const minute=60000,day=86400000,taipei=8*3600000;
 const stamp=at=>new Date(at).toISOString().slice(0,16).replace(/[-:T]/g,"");
 
-export function initialBossRules(times,duration,pool){
+export function initialBossRules(times,duration,pool,startMinute=0){
   const interval=Math.max(60,duration);
   return {
     enabled:true,schedule:times==="always"?"repeat":"weekly",
-    interval,startMinute:480%interval,days:127,
+    interval,startMinute:(480+startMinute)%interval,days:127,
     times:times==="always"?["12:00","20:00"]:[...new Set(times)].sort(),
     duration,auto:true,hp:pool,
   };

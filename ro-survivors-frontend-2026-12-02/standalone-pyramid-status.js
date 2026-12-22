@@ -1,6 +1,6 @@
 // Store computed effects, not their application commands: reapplying poison or
 // fire would multiply their damage bonuses again or restart their duration.
-const clocks = ["slowUntil", "chillUntil", "freezeUntil", "stunUntil", "blindUntil",
+const clocks = ["slowUntil", "chillUntil", "freezeUntil", "stunUntil", "sleepUntil", "blindUntil",
   "weakUntil", "zenyMarkUntil", "vendMarkUntil", "preyUntil", "chainedUntil", "castLockUntil"];
 const positive = value => Number.isFinite(value) && value >= 0 ? value : 0;
 const remaining = (until, now) => positive(until - now);

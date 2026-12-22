@@ -249,6 +249,8 @@ def build_sprite(client,name,target,manifest,source=None,effect=False,sound_file
                  folder="pyramid",truecolor=False,states=None,front_only=False):
     """front_only keeps only the first (south-facing) direction: for NPCs that never turn.
     The lobby picks dirs[dir % len(dirs)], so a one-direction sheet works for any facing."""
+    # Pet atlases sit directly in sprites/ while map actors are in sprites/<map>/.
+    assets_root = target.parent if target.name == "sprites" else target.parent.parent
     source = source or f"data/sprite/몬스터/{name}"
     if truecolor:
         images,colour = read_sprite(client.read(source+'.spr'),truecolor=True)
@@ -308,7 +310,7 @@ def build_sprite(client,name,target,manifest,source=None,effect=False,sound_file
                         sound_path = sound_files.get(digest) if sound_files is not None else None
                         if sound_path is None:
                             sound_path = f"sounds/{folder}/{sound_id}.wav"
-                            path = target.parent.parent/sound_path
+                            path = assets_root/sound_path
                             path.parent.mkdir(parents=True,exist_ok=True)
                             path.write_bytes(data)
                             if sound_files is not None:
@@ -320,7 +322,7 @@ def build_sprite(client,name,target,manifest,source=None,effect=False,sound_file
     sheet,frames,packed = pack_sprite_atlas(rendered)
     save_png(sheet,target/(name+'.png'),source_metadata(source+'.spr / .act'))
     dump(target/(name+'.json'),{"image":name+'.png',"frames":frames,"actions":exported})
-    manifest['sprites'][name] = f'sprites/{folder}/'+name+'.json'
+    manifest['sprites'][name] = (target/(name+'.json')).relative_to(assets_root).as_posix()
     return {"id":name,"source":source,"sourceFrames":len(images),"compositedFrames":len(frames),
             "truecolorFrames":len(colour),"packedFrames":packed,"mirroredFrames":sum(len(frame)>7 for frame in frames),
             "atlasSize":list(sheet.size),"directions":1 if front_only else directions,"sourceActions":len(actions)}

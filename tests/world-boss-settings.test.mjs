@@ -230,7 +230,7 @@ test("closed views suppress old times and HP, a timed manual reopening replaces 
   set(boss,{enabled:false},"at",noon+5*minute);
   set(boss,{enabled:true,schedule:"manual",duration:20},"at",noon+10*minute);
   assert.equal(boss.view().next,noon+10*minute);
-  assert.match(worldBossTickerText(boss.view(),now,zh),/世界王蟻后出現中.*即將關閉.*12:05/);
+  assert.match(worldBossTickerText(boss.view(),now,zh),/副本王：蟻后出現中.*即將關閉.*12:05/);
   now=noon+5*minute;
   const closed=boss.view();
   assert.equal(closed.disabled,true);

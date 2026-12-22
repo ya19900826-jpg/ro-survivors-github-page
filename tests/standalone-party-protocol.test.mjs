@@ -23,7 +23,7 @@ test("party expeditions enforce party difficulty ceilings and tier 3+ challenge 
   // Challenge checks belong to tier 3+ stages and never apply in easy mode.
   assert.deepEqual(Object.keys(validatePartyTrip({stage:"sewer",diff:hard}).diff).filter(key=>["bossUp","totem"].includes(key)),[]);
   assert.equal(validatePartyTrip({stage:"geffen",diff:{...hard,easy:1}}).diff.bossUp,undefined);
-  for(const stage of ["pyramid","orc_village","labyrinth","glast_heim","geffen_dungeon"]){
+  for(const stage of ["pyramid","orc_village","labyrinth","glast_heim","geffen_dungeon","gl_knt01","gl_prison1"]){
     const diff={...PARTY_DEFAULT_TRIP.diff,bossUp:1,totem:1,revenge:1,caster:1,pace:3};
     assert.deepEqual(validatePartyTrip({stage,diff}),{stage,diff});
     assert.deepEqual(validatePartyTrip({stage,diff:{...diff,easy:1}}).diff,{...PARTY_DEFAULT_TRIP.diff,pace:3,easy:1});

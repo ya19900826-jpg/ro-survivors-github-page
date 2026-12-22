@@ -39,18 +39,36 @@ python3 serve_local.py --port 0 --party-server http://127.0.0.1:8787
 
 `--party-server` 只覆寫本機 HTTP 回應與該開發頁面的連線白名單，原始的 `standalone-party-config.json` 保持關閉狀態。`--port 0` 會使用新連接埠，可避免先前的 Service Worker 開發快取。
 
-## 世界王
+## 世界王與副本王
+
+服務同時執行兩個獨立活動，時段、全服血量、討伐點、排行、獎勵、快照與後台設定都分開：
+
+- **世界王**：多人同圖。路徑 `/shared-boss`，環境變數 `SHARED_BOSS_*`，快照 `SHARED_BOSS_FILE`（Compose 為 `/data/shared-boss.json`）。
+- **副本王**：原本的世界王，各打各的。路徑 `/world-boss`、環境變數 `WORLD_BOSS_*` 與快照都沿用，升級後紀錄與後台設定不變，舊版前端也照常使用。
+
+兩個活動各有公開的歷史紀錄，存在快照旁的 `<快照檔名>.history.sqlite`，只收錄已結束的場次，不公開玩家識別碼。備份時要連同快照一起保存。升級前已結束但還沒收錄的最後一場會自動補進去。
+
+- `GET /world-boss/records`：歷史紀錄頁。
+- `GET /world-boss/history?limit=24&offset=0`、`GET /world-boss/history/<場次>`：場次列表與單場排行，`limit` 為 1–100。
+- `GET /world-boss/leaderboard?days=7&by=points`：跨場排行。`days` 為 `1`、`7`、`30`、`all`；`by` 為 `points`、`lastHits`、`cards`。
+- `POST /world-boss/loot`：前端回報單場掉寶。只接受查詢時以 `trackRun` 登記過的戰鬥，最後一擊與排名獎品必須和伺服器的結果相符，回報後不能改寫。目前的網頁還沒有使用這個回報。
+
+以下以 `/world-boss` 說明的查詢、回報、`/stream`、`/rank-reward` 與 `/control`，在 `/shared-boss` 下用法相同，速率與連線上限各自計算。先更新戰鬥服務，再更新網頁與後台。
 
 最後一擊需要同步更新前端與戰鬥服務，重新建置服務容器。服務在全服血量歸零時只抽一次，蟻后卡片（4146）10%，后冠（2234）、王冠（2235）、防禦戒指（2615）各 30%。物品編號會出現在 `event.lastHit.reward`、擊敗動態與 SSE 的 `defeated.reward`。若設定了世界王快照，擊敗當下就寫入結果。舊版快照無物品欄位時只顯示名字。
 
 回報可以帶 `eventId`，不符合當前活動的回報會被拒絕。只有讓血量歸零的回報及其同一玩家、同一場戰鬥、同序號的重送能取得 `report.lastHitReward`。公開狀態不包含玩家識別碼或獲獎回報的序號。前端只接收同一場戰鬥的首份有效收據，在結算時併入本場戰利品一次。公告本身不發獎。重送只適用於服務仍保留該場活動時，匿名玩家與本機存檔仍沿用既有信任模型。
 
-服務同時提供世界王（`server/world-boss.mjs`）：`GET /world-boss` 回傳目前或最近一場的全服血量、階段、前十名與下次出現時間；`POST /world-boss` 以 `{kind, id}` 查自己的點數，也接受戰鬥中的討伐點回報。服務依序號去重，同一玩家只有最新一場計點。每人每秒計點上限依全服活動經過的現實時間從 220 點線性提高，第 300 秒起固定為 300 點。每筆回報只計算最近 2 秒內尚未回報的時間，將該期間的上限積分後套用到傷害與鑽地加分總和。未使用的額度不會累積，跨分頁、重進或服務重啟都沿用同一活動的進度。通過速率限制的討伐點（`accepted`）全數計入排行，實際扣血量（`pooled`）為這筆點數與剩餘全服血量中的較小值。現在只接受匿名 `kind: "anon"`；帳號登入日後在 `worldBossIdentity` 驗證後回傳 `account:<ID>`，`account` 目前回 401。回報可附 `burrows`（這批回報期間蟻后鑽地的次數，最多 3），只用於動態訊息。狀態回應的 `event.feed` 是最近 12 筆動態（加入、鑽地、階段、剩 10%、最後一擊、時間到），只含名字與職業；帶玩家 ID 時自己的動態標 `mine`。`/health` 的 `worldBoss: true` 表示支援。南門訂閱 `GET /world-boss/stream`（伺服器推送事件）：連上時送目前狀態，之後推送 `soon`（出現前 15 分鐘）、`open` 與階段、剩 10%、擊敗、時間到的公告，狀態變化最多每 5 秒一次；總連線上限 5000、每個 IP 12 條。若前面有反向代理，記得不要緩衝這條回應（服務已送 `X-Accel-Buffering: no`；Caddy 預設會即時轉送）。組隊房間可用 `{stage:"ant_nest", diff:{world:1}}` 的目標打世界王。組隊和單人都固定標準難度、2 倍速，蟻后出現後每場最多 15 分鐘遊戲時間（實際約 7 分 30 秒）。更新協定後要重建服務容器。
+活動規則在 `server/world-boss.mjs`：`GET /world-boss` 回傳目前或最近一場的全服血量、階段、前十名與下次出現時間；`POST /world-boss` 以 `{kind, id}` 查自己的點數，也接受戰鬥中的討伐點回報。服務依序號去重，同一玩家只有最新一場計點。每人每秒計點上限依全服活動經過的現實時間從 220 點線性提高，第 300 秒起固定為 300 點。每筆回報只計算最近 2 秒內尚未回報的時間，將該期間的上限積分後套用到傷害與鑽地加分總和。未使用的額度不會累積，跨分頁、重進或服務重啟都沿用同一活動的進度。通過速率限制的討伐點（`accepted`）全數計入排行，實際扣血量（`pooled`）為這筆點數與剩餘全服血量中的較小值。現在只接受匿名 `kind: "anon"`；帳號登入日後在 `worldBossIdentity` 驗證後回傳 `account:<ID>`，`account` 目前回 401。回報可附 `burrows`（這批回報期間蟻后鑽地的次數，最多 3），只用於動態訊息。狀態回應的 `event.feed` 是最近 12 筆動態（加入、鑽地、階段、剩 10%、最後一擊、時間到），只含名字與職業；帶玩家 ID 時自己的動態標 `mine`。`/health` 的 `worldBoss`、`sharedBoss` 表示副本王與世界王是否開啟。南門訂閱 `GET /world-boss/stream`（伺服器推送事件）：連上時送目前狀態，之後推送 `soon`（出現前 15 分鐘）、`open` 與階段、剩 10%、擊敗、時間到的公告，狀態變化最多每 5 秒一次；總連線上限 5000、每個 IP 12 條。若前面有反向代理，記得不要緩衝這條回應（服務已送 `X-Accel-Buffering: no`；Caddy 預設會即時轉送）。組隊房間可用 `{stage:"ant_nest", diff:{world:1}}` 的目標打副本王。組隊和單人都固定標準難度、2 倍速，蟻后出現後每場最多 15 分鐘遊戲時間（實際約 7 分 30 秒）。更新協定後要重建服務容器。
 
-- `WORLD_BOSS_TIMES` 預設為 `always`，每天每個整點出現一隻。若要指定每天的開場時間，可設定台灣時間清單，例如 `12:30,21:00`。
-- `WORLD_BOSS_MINUTES` 控制全服討伐時限，預設 30 分鐘。整點開場後，提早擊敗或半點超時都要等下一個整點。若時限超過 60 分鐘，`always` 依時限接續開場，避免場次重疊。
-- `WORLD_BOSS_FILE`：狀態快照，每 10 秒與關閉時寫入；Compose 使用 `world-boss` volume。
-- 關閉世界王（`WORLD_BOSS=off`）時，路由回傳 404，螞蟻地獄暫停開放。組隊出發時服務會再檢查活動是否開放，已結束則回傳 `world_boss_closed`，隊伍留在大廳。
+- `WORLD_BOSS_TIMES`、`SHARED_BOSS_TIMES` 預設為 `always`，副本王每小時整點、世界王每小時 30 分出現。若要指定每天的開場時間，可設定台灣時間清單，例如 `12:30,21:00`。
+- `WORLD_BOSS_MINUTES`、`SHARED_BOSS_MINUTES` 控制全服討伐時限，預設 30 分鐘。提早擊敗或超時都要等下一場。若時限超過 60 分鐘，`always` 依時限接續開場，避免場次重疊。
+- `WORLD_BOSS_FILE`、`SHARED_BOSS_FILE`：狀態快照，每 10 秒與關閉時寫入，兩者必須是不同檔案；Compose 都放在 `world-boss` volume。
+- `WORLD_BOSS_FIRST_POOL`、`SHARED_BOSS_FIRST_POOL`：沒有快照時的第一場全服血量，預設 90,000。世界王第一次上線沒有舊紀錄，人多時可先調高，或從後台設定。
+- `WORLD_BOSS=off` 關閉副本王，`SHARED_BOSS=off` 關閉世界王。關閉後該路徑回傳 404，遊戲中的入口無法出發。組隊出發時服務會再檢查活動是否開放，已結束則回傳 `world_boss_closed`（世界王為 `shared_boss_closed`），隊伍留在大廳。
+- 多人同圖（`server/world-boss-arena.mjs`）隨世界王開啟。`SHARED_BOSS_CAP` 設定每張地圖人數，範圍 1–100，預設 100。隊伍出發時先在同一張地圖保留全隊位置，坐不下整隊則回傳 `shared_boss_full`，全隊留在大廳；先陣亡的隊員可以回到隊友的地圖，那張地圖已滿則回傳 `shared_boss_mates_full`。設定值小於 3 時，三人隊伍無法進場。連線路徑為 `/shared-boss/socket`，Caddy 需轉送 WebSocket，與公會戰相同。`GET /health` 的 `sharedBossArena` 顯示目前地圖數與人數。
+- 戰場只在記憶體中，請由單一程序處理。重啟服務時玩家的戰鬥會停住並自動重連，全服血量與戰績仍由快照恢復。
+- `npm run test:world-boss:arena` 以兩個瀏覽器加 98 個模擬玩家實測，再測兩人組隊一起進場，`npm run test:world-boss:load` 量測 100 與 200 人的 CPU 與流量。
 
 `POST /world-boss` 的查詢和回報合計每個 IP 每分鐘 600 次。超額時伺服器回 HTTP 429，透過 `Retry-After` 告知還需等待幾秒。收到 HTTP 200 但 `report.reason` 為 `capped` 時，前端只計入伺服器確認的點數，超額部分不再補送。回應遺失時沿用原序號重試。伺服器保留每場最近一批的收據，重試回應的 `accepted` 為 0，`previousAccepted` 才是之前已入帳的點數。部署時需更新戰鬥服務及前端，舊版前端仍會嘗試補送超額點數。
 
@@ -58,9 +76,9 @@ python3 serve_local.py --port 0 --party-server http://127.0.0.1:8787
 
 舊版存檔的血量在載入時乘 50 一次。本機試玩可用 `WORLD_BOSS_TIMES=always WORLD_BOSS_MINUTES=60 npm run party:server` 讓每場接續開放，再用 `python3 serve_local.py --port 0 --party-server http://127.0.0.1:8787` 開遊戲。
 
-### 世界王貢獻日誌
+### 貢獻日誌
 
-擊敗或逾時結算時，戰鬥服務會為每位有正點數回報的玩家輸出一行 `world_boss_contribution` JSON。同一活動中重進或換分頁會合併計算。沒有傷害的身分綁定、重複序號、已被取代或已關閉場次的回報都不計入。管理員取消的場次不結算。
+擊敗或逾時結算時，戰鬥服務會為每位有正點數回報的玩家輸出一行 `world_boss_contribution` JSON，`mode` 為 `world`（世界王）或 `dungeon`（副本王）。同一活動中重進或換分頁會合併計算。沒有傷害的身分綁定、重複序號、已被取代或已關閉場次的回報都不計入。管理員取消的場次不結算。
 
 設定 `WORLD_BOSS_FILE` 時，進行中的統計會隨快照保存。每次結算會另存一份 `<WORLD_BOSS_FILE>.contributions/<活動開始的 Unix 毫秒>.jsonl`，下一場開啟後仍可查閱。Compose 預設目錄是 `/data/world-boss.json.contributions/`。每行有活動編號 `eventId`、開始與結束時間、結果、名次、顯示名稱、職業，以及用於區分同名玩家的 `playerRef`。此欄是玩家鍵的 SHA-256 前 16 個十六進位字元，同一人換瀏覽器可能會有不同值。檔案僅供維運查閱，請依伺服器日誌政策輪替，勿公開。公開查詢與跑馬燈不會傳出這些統計。
 
@@ -287,6 +305,10 @@ on conflict(singleton) do update set digest=excluded.digest;
 
 研發魔物尚未開放。帳號服務預設關閉 `ro_guard.guild_guardian_open()`，不接受研發請求，戰場通行證也不包含召喚能力。只有公會戰瀏覽器測試在臨時資料庫中啟用守城 MVP。
 
+### 公會改名
+
+完成 `guild-research.sql` 後，依[公會改名部署說明](../docs/cloud-save.md#公會改名)套用 [guild-rename.sql](guild-rename.sql)。更新戰鬥節點後，會員入場或續驗通行證時會同步目前的公會名稱和會徽。席位、城主與計分仍使用原本的公會 ID。
+
 ### 會徽與審核
 
 **自訂會徽**　先更新戰鬥節點，在 `guilds.sql` 和 `guild-war.sql` 已完成的帳號資料庫依序執行 [guild-emblems.sql](guild-emblems.sql)、[guild-emblems-webp.sql](guild-emblems-webp.sql) 和 [guild-emblem-admin.sql](guild-emblem-admin.sql)。已啟用 WebP 會徽的站點只執行第三個檔案。原有會徽、待審圖與審核員名單會保留。新圖採 64 × 64 無損 WebP，名牌維持 20 × 20。戰鬥服務在入場和續驗時從已驗證的通行證讀取會徽。南門城主旗幟在進場、切回分頁和整點刷新。SQLite 首次啟動時會自動為歷史排名加上可為空值的 `pixels` 欄位。結算保存當時的會徽，過去的紀錄仍顯示當時的內建圖案。
@@ -308,6 +330,16 @@ insert into ro_guard.guild_emblem_reviewers(owner_id) values (:'reviewer'::uuid)
 本次戰鬥判定更新建議在場次之間進行。先更新戰鬥服務，確認 `GET /guild-war` 回傳 `protocol: 11`，再發布前端。舊版客戶端須重新整理後才能參戰。容器需要遊戲的 `assets/maps/prt_throne/walk.bin`，用來核對王座廳可行走區。已套用公會戰 SQL 的站點無須重跑。
 
 `scripts/build-guild-war-catalog.mjs` 依一般裝備登錄表檢查各職業與性別的武器種類，產生共用的攻擊、魔法攻擊、防禦與副手限制。裝備採第 1 階、普通品質、未精煉的基礎公式，另保留城戰配給效果。既有裝備索引不變。服務重啟載入快照時重新計算裝備數值，保留生命比例。
+
+**公會戰卡表更新**
+
+`GET /guild-war` 的 `cardIds` 列出目前戰鬥服務接受的卡片編號，`pendingCards` 表示是否有待下場生效的數值調整。網站只允許選取雙方都有的卡片。舊 v11 服務沒有回報清單時，前端沿用原先 161 張。舊配置中的未開放卡片可以卸下，手動儲存的紀錄仍會保留。
+
+1. 第一次更新時，先發布含 `standalone-guild-war-cards.json` 的網站。將戰鬥服務的 `GUILD_WAR_CARDS_URL` 設為受信任的正式 HTTPS 網址，例如 `https://ro.philforge.com/standalone-guild-war-cards.json`。請在場次間、無進行中戰鬥時重建服務一次。網址留空會停用輪詢。
+2. 後續新增卡片或調整數值，執行 `node scripts/build-guild-war-catalog.mjs`，再加上 `--check` 驗證。將產生的卡表和前端一起發布。服務啟動時及每分鐘讀取 JSON，驗證協定、部位、效果與數值，不執行網站程式碼。失敗時保留上次有效卡表並重試。
+3. 新編號通過驗證後立即開放。本場已有參戰紀錄時，既有卡片的數值在結算或取消後才切換，攻佔換守和斷線重連沿用本場數值。戰場快照會保留生效中及待切換的卡表。回退數值時請保留已發布的編號與部位。
+
+移除編號、改變部位、新增未支援的效果或變更協定會拒收整份卡表，以免破壞既有配置。這些改動需配套更新戰鬥程式。卡表輪詢只處理公會戰，其他服務的物品清單與遠征關卡仍依各自的流程更新。
 
 每把武器 4 孔，頭飾、盾牌、鎧甲、披肩、鞋子和兩件飾品各 2 孔。雙手武器共 16 孔，持盾共 18 孔，雙持共 20 孔。刺客及十字刺客主手為短劍或單手劍時，可用 `gear.offhand` 取代 `gear.shield`，副手可獨立選擇短劍或單手劍。
 
@@ -342,6 +374,8 @@ insert into ro_guard.guild_emblem_reviewers(owner_id) values (:'reviewer'::uuid)
 伺服器也核發個人額外經驗及回血道具，驗證拾取來源並限制每份只能領取一次。`upgrade` 只接受已解鎖的升級序號及選項，或符合等級與配裝的神祇技能。服務依相同種子與歷次選擇重建技能及寶箱加成。Zeny、付費開箱扣款與實際拾取碰撞仍在玩家端處理。
 
 `npm run test:guild-war` 在本機執行天賦、選技、裝備和卡池比對，並在隔離的 PostgreSQL 和兩個瀏覽器中實測同場戰鬥。一般 `npm test` 包含伺服器計分、換場、重啟和 WebSocket 測試。調整原生職業、天賦、武器、技能或卡片資料後執行 `node scripts/build-guild-war-catalog.mjs` 更新共用目錄。
+
+城堡旗幟每 30 秒向帳號服務的 `ro_guild_war_emblems` 查詢城主公會目前的會徽，更新中的回合與旗幟，已結束的場次保留當時的會徽。帳號資料庫沒有這個函式時，只套用原本的下架清單。此函式的 SQL 尚未收進這個資料夾。
 
 南門公會戰公告沿用 `GET /town/stream` 的 SSE 連線。每次攻佔與整點結算會送出 `guild-war` 事件，內容包含場次、攻佔順序、公會名稱、會徽、原城主標記、攻佔次數及擊殺數，結算時包含守城獎勵與分數，不包含參戰憑證、帳號或角色名稱。結算無城主時 `guild` 為 `null`。只通知當下連線的訪客，重連時不重播。先更新戰鬥服務再發布前端。既有資料庫與配置紀錄可繼續使用。
 
@@ -381,11 +415,11 @@ node scripts/import-guild-war-history.mjs /data/guild-war.json /backup/war-1.jso
 4. 備份當前戰場快照、`<GUILD_WAR_FILE>.history.sqlite` 與新增的 `<GUILD_WAR_FILE>.settings.sqlite`。最後一份是私有的管理操作日誌。關閉服務後一起備份或使用一致的磁碟快照。舊版每小時的結算仍可閱讀，自訂時間的新場次使用實際起訖時間。撤回設定請從後台載入舊值，不要將含自訂場次的快照交給只支援整點的舊服務。
 
 
-## 世界王即時管理
+## 世界王與副本王即時管理
 
-沿用上面的公會戰管理權限、後台來源及一次性授權碼。已完成公會戰管理設定的站台無須再執行 SQL。保留 `GUILD_WAR=on` 的授權服務與 `WORLD_BOSS=on`，設定可持久寫入的 `WORLD_BOSS_FILE`。反向代理需允許後台使用 `POST /world-boss/control` 及 OPTIONS。部署新版戰鬥服務與[後台](../admin/README.md#世界王管理)後，往後調整場次不須重啟。
+沿用上面的公會戰管理權限、後台來源及一次性授權碼。已完成公會戰管理設定的站台無須再執行 SQL。保留 `GUILD_WAR=on` 的授權服務，並讓兩個活動都有可持久寫入的快照檔。反向代理需允許後台使用 `POST /world-boss/control`、`POST /shared-boss/control` 及 OPTIONS。部署新版戰鬥服務與[後台](../admin/README.md#世界王與副本王管理)後，往後調整場次不須重啟。
 
-首次使用沿用既有環境時段與血量。生效的管理設定優先於環境預設值。設定、最多 20 筆待執行排程、最近 30 筆操作與自動估值，隨世界王快照的 `bossControl` 欄位保存。該檔案包含私有帳號與操作資料，請一併備份並限制存取。公用狀態只回傳戰況與下場時間等資訊。取消時額外回傳 `event.cancelled=true`，搭配舊版客戶端能處理的 `result="escaped"` 引導離場。取消場次須排除於戰績及結算流程。
+首次使用沿用既有環境時段與血量。生效的管理設定優先於環境預設值。設定、最多 20 筆待執行排程、最近 30 筆操作與自動估值，隨各活動快照的 `bossControl` 欄位保存。該檔案包含私有帳號與操作資料，請一併備份並限制存取。公用狀態只回傳戰況與下場時間等資訊。取消時額外回傳 `event.cancelled=true`，搭配舊版客戶端能處理的 `result="escaped"` 引導離場。取消場次須排除於戰績及結算流程。
 
 ### 公會戰雙場與南門旗幟
 
@@ -399,8 +433,8 @@ node scripts/import-guild-war-history.mjs /data/guild-war.json /backup/war-1.jso
 
 `nextStart` 與 `nextCastle` 會考慮已排定的開關與時段調整。`scheduleChanges` 依生效順序只列出開放狀態及時間相關的變更，包含生效方式 `mode`、生效時間 `effectiveAt` 和該模式需要的時段欄位。若下場時間尚未確定，生效時間為 `null`。取消或生效後即移除預告。管理員身分、日誌、原始排程及尚未生效的戰鬥參數不會出現在預告內。
 
-### 世界王玩家端狀態
+### 世界王與副本王玩家端狀態
 
-世界王公開查詢與個人查詢使用相同的 `active`、`disabled`、`next` 和 `scheduleChanges`。開放期間另傳 `timetable`，只包括目前模式使用的時間欄位。預告依生效順序列出 `mode`、`effectiveAt`、`enabled` 和適用的時段，重新開放時另有 `reopens`。公開資料不包括操作人、原始排程、管理日誌和未生效的血量參數。南門串流只傳最近一筆預告 `change`。
+公開查詢與個人查詢使用相同的 `active`、`disabled`、`next` 和 `scheduleChanges`。開放期間另傳 `timetable`，只包括目前模式使用的時間欄位。預告依生效順序列出 `mode`、`effectiveAt`、`enabled` 和適用的時段，重新開放時另有 `reopens`。公開資料不包括操作人、原始排程、管理日誌和未生效的血量參數。南門串流只傳最近一筆預告 `change`。
 
 討伐視窗在前景約每五秒刷新，遇到場次或排程切換會提早查詢。休戰期間關閉活動後，舊時段和上一場血條會隱藏。南門沿用原本的提前通知時間，只顯示即將生效的變更。更新戰鬥服務和遊戲前端即可，不需新增資料庫欄位。

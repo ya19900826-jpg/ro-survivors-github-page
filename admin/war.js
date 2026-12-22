@@ -10,7 +10,7 @@ const siegeLabels={
   rightMinute:"右旗開戰時間",rightDuration:"右旗時長（分）",
 };
 const bossLabels={
-  enabled:"開放世界王",schedule:"排程",days:"開放日",times:"開放時刻",startMinute:"開戰時間",
+  enabled:"開放活動",schedule:"排程",days:"開放日",times:"開放時刻",startMinute:"開戰時間",
   interval:"間隔（分）",duration:"每場（分）",auto:"血量模式",hp:"固定血量",
 };
 const modes={now:"立即",next:"下一場",at:"指定時間",cancel:"取消排程"};
@@ -30,7 +30,7 @@ function format(key,value){
   return String(value);
 }
 function summary(r){
-  if(!r.enabled)return "關閉"+("auto" in r?"世界王":"公會戰");
+  if(!r.enabled)return "auto" in r?"關閉活動":"關閉公會戰";
   if(r.schedule==="dual"){
     const range=(n,d)=>time(n)+"–"+(n+d>=1440?"隔日 ":"")+time((n+d)%1440);
     return (r.days===127?"每天":"週"+dayNames(r.days))+"　左旗 "+range(r.startMinute,r.duration)+"　右旗 "+range(r.rightMinute,r.rightDuration);
@@ -40,7 +40,7 @@ function summary(r){
   return slot+"，每場 "+r.duration+" 分鐘";
 }
 const errors={
-  same_minute:"同一分鐘內無法重開同一場世界王，請稍候再試。",
+  same_minute:"同一分鐘內無法重開同一場討伐，請稍候再試。",
   invalid:"請檢查數值與時段，每場不可互相重疊。",invalid_time:"請選擇未來一年內未使用的生效時間。",
   no_next:"沒有可用的下一場，或已有下一場排程。",full:"最多可保留 20 筆排程。",
   changed:"場次或設定已變更，請重新整理並核對後再送出。",rate:"操作太頻繁，請稍後再試。",
@@ -57,11 +57,11 @@ function button(text,run){
   return b;
 }
 export function warDashboard({rpc,denied}){
-  let boss=false,labels=siegeLabels;
+  let boss=null,labels=siegeLabels;
   const slots=document.getElementById("boss-slots"),add=document.getElementById("boss-add");
   function addSlot(value=""){
     const line=make("div",""),input=document.createElement("input");
-    input.type="time";input.value=value;input.required=true;input.setAttribute("aria-label","世界王開放時刻");
+    input.type="time";input.value=value;input.required=true;input.setAttribute("aria-label","開放時刻");
     const remove=button("移除",()=>{
       line.remove();dirty=true;hints();
     });
@@ -322,18 +322,19 @@ export function warDashboard({rpc,denied}){
     dirty=posting=false;form.inert=false;form.hidden=true;form.reset();
     for(const name of ["status","round","owner","hp","queue","history","changes","impact","question","synced"])el(name).replaceChildren();
   }
-  return {close,open(url,isBoss=false){
+  return {close,open(url,mode=null){
     close();
-    boss=isBoss;labels=boss?bossLabels:siegeLabels;
+    boss=mode;labels=boss?bossLabels:siegeLabels;
+    const isBoss=!!boss;
     const dualOption=fields.schedule.querySelector('[value="dual"]');
-    dualOption.disabled=dualOption.hidden=boss;
+    dualOption.disabled=dualOption.hidden=isBoss;
     for(const section of form.querySelectorAll(".siege-only")){
-      section.hidden=boss;
-      for(const input of section.querySelectorAll("input"))input.disabled=boss;
+      section.hidden=isBoss;
+      for(const input of section.querySelectorAll("input"))input.disabled=isBoss;
     }
     document.getElementById("boss-health").hidden=!boss;
     fields.fixedHp.disabled=!boss;
-    el("title").textContent=boss?"世界王管理":"公會戰管理";
+    el("title").textContent=boss==="world"?"世界王管理":boss?"副本王管理":"公會戰管理";
     el("enabled").textContent=labels.enabled;
     fields.duration.min=boss?1:5;
     endpoint=url;el("open").textContent="讀取中…";

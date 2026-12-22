@@ -13,7 +13,7 @@ const gameRPCs = new Set([
 // The database checks the player's current guild role for each action.
 const guildActions = new Set([
   "accept", "decline", "cancel", "apply", "claim", "create", "check_in", "leave", "invite", "chat",
-  "emblem", "dissolve", "assign", "transfer", "kick", "role", "research", "notice",
+  "emblem", "rename", "dissolve", "assign", "transfer", "kick", "role", "research", "notice",
 ]);
 
 export async function gameRequest(client, owner, operation, value) {

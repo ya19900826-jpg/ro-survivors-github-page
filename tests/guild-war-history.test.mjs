@@ -190,7 +190,7 @@ test("public history routes expose completed results only, including on a bounda
   assert.equal((await fetch(url+"history",{method:"POST",headers:{origin}})).status,403);
 });
 
-test("emblems follow the verified guild in the live round without repainting archived winners",t=>{
+test("guild names and emblems follow the verified guild without changing archived winners",t=>{
   let at=0;
   const file=journal(t);
   const pixels="webp:UklGRiQAAABXRUJQVlA4TBcAAAAvP8APEAfQvW61roEBICH8f69F9D/1AwA=", events=[];
@@ -202,6 +202,11 @@ test("emblems follow the verified guild in the live round without repainting arc
   const previous=arena.status().previous;
   assert.equal(events[0].pixels,pixels);
   assert.equal(previous.winner.pixels,pixels);
+  const before=arena.status().rows;
+  arena.refreshEmblem({guild:home.id,name:"新城主",emblem:1,pixels});
+  assert.equal(arena.status().owner.name,"新城主");
+  assert.deepEqual(arena.status().rows,[{...before[0],name:"新城主"}]);
+  assert.equal(previous.winner.name,home.name);
   arena.refreshEmblem({guild:home.id,emblem:1});
   assert.equal(arena.status().owner.pixels,undefined);
   assert.equal(arena.status().rows[0].pixels,undefined);
@@ -212,6 +217,7 @@ test("emblems follow the verified guild in the live round without repainting arc
   const db=createGuildWarHistory(file);
   try {
     assert.deepEqual(db.list().rounds.map(r=>r.winner.pixels),[undefined,pixels]);
+    assert.deepEqual(db.list().rounds.map(r=>r.winner.name),["新城主",home.name]);
     assert.equal(db.detail(0).rows[0].pixels,pixels);
     assert.equal(db.detail(0).winner.pixels,pixels);
     assert.equal(db.detail(HOUR).rows[0].pixels,undefined);

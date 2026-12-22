@@ -1,4 +1,6 @@
 import { advancedSkillsFor } from "./standalone-advanced-skills.js";
+import { extensions } from "./extensions/index.js";
+import { ALICE_PET, KNIGHTS_ID, KNIGHTS_STAGE, PRISON_ID } from "./standalone-glast-heim.js";
 import { glastAdvancement } from "./standalone-glast-heim-story.js";
 import { AWAKENING, AWAKENING_JOBS } from "./standalone-awakening.js";
 import { PARTY_LIMIT, PARTY_STAGES } from "./standalone-party-protocol.js";
@@ -7,6 +9,7 @@ import { TIME_STOP } from "./standalone-time-stop.js";
 import { MAYA_CARD, MAYA_WORLD_LOOT, WORLD_BOSS_RANK_LIMIT, WORLD_BOSS_BURROW_BONUS,
   WORLD_BOSS_POINTS_PER_BAR, WORLD_BOSS_RUN_SECS, WORLD_BOSS_PACE } from "./standalone-world-boss-protocol.js";
 import { FURY_SECONDS, BOSS_FURY_MULTIPLIER } from "./standalone-boss-fury.js";
+import { ARENA_CAP } from "./standalone-world-boss-arena-protocol.js";
 import { ANT_NEST_WORLD_WAVES, MAYA_EGGS, MAYA_PHASES, WORLD_BOSS_BURROW_LOOT_CHANCE } from "./standalone-ant-hell.js";
 import { PVP_SECONDS, PVP_DELAY_MS, PVP_FORWARD_HP, PVP_FORWARD_DAMAGE, PVP_CHEST_SECONDS, PVP_TRIP } from "./standalone-pvp-protocol.js";
 import { STANDALONE_TOWER_RESUME_WINDOW } from "./standalone-tower.js";
@@ -45,6 +48,10 @@ export function createWikiLibrary(data) {
   }
   const links = (...ids) => `<div class="wk-links" data-wk-skip>${ids.map(id=>wikiLink(id,pages.get(id).name())).join("")}</div>`;
   const article = (title,...lines) => box(title, lines.map(p).join(""));
+  function appendGuide(id, renderGuide) {
+    const page = pages.get(id), render = page.render;
+    page.render = indexing => render(indexing) + renderGuide();
+  }
   const npc = (id,title,body,to) => `<div class="wk-npc"><span class="wk-npc-face">${face(id)}</span><div>
     <b>${title}</b><small>${body}</small>${to ? links(to) : ""}</div></div>`;
   const home = t("冒險百科","Adventurer’s guide");
@@ -71,6 +78,7 @@ export function createWikiLibrary(data) {
       npc("npc_knight",t("遠征隊長","Expedition Captain"),t("單人選關、續玩、組隊與快速組隊。","Solo, resume, party and quick party."),"stages") +
       npc("npc_vendor",t("礦石商人","Ore Merchant"),t("賣裝備與卡片換卡普拉點數，購買精煉礦石。選角畫面也能賣裝。","Sell gear and cards for Kafra Points and buy refine ores. Also available at character selection."),"gear") +
       npc("npc_weapons",t("武器商人","Weapon Merchant"),t("補買初始武器，或在收藏商店查找其他職業的裝備。","Buy starter weapons or browse the Collection shop."),"collection") +
+      npc("npc_postman",t("郵差","Mail Carrier"),t("只在南門，位於武器商人右下方。訪客與登入玩家都能收到公告和活動信。登入後可在「管理員信箱」寫信、查看回覆及領取獎勵。驚嘆號表示有未讀信件或未領附件。","Only at the South Gate, southeast of the Weapon Merchant. Guests and signed-in players receive announcements and event letters. Sign in to contact the admin, read replies and claim rewards. An exclamation mark means unread mail or unclaimed attachments.")) +
       npc("npc_smith",t("鐵匠忽克連","Hollgrehenn"),t("精煉到 +4 安全。從 +5 起失敗會損毀裝備。","Refining is safe up to +4. Failure from +5 destroys the item."),"gear") +
       npc("npc_jeweler",t("珠寶商","Jeweler"),t("粉碎、製作與鑲嵌 T3 以上裝備的寶石。","Break, craft and socket jewels for T3+ gear."),"jewels") +
       npc("npc_lantern_girl",t("節慶主持人","Festival Host"),t("燈籠節與扭蛋。後方城牆旁是「特殊副本」。","Lantern Festival and capsules. Special Dungeons is by the wall behind her."),"special") +
@@ -81,7 +89,12 @@ export function createWikiLibrary(data) {
       npc("npc_stylist",t("造型師","Stylist"),t("免費更換髮型、髮色與服裝染色。","Change hairstyle, hair color and dye for free.")) +
       npc("npc_kafra",t("預設組合卡普拉","Preset Kafra"),data.presetHelp()) +
       npc("npc_librarian",t("圖書館員","Librarian"),t("首頁的 Wiki 按鈕也能開啟這本百科。","You can also open this guide from the title screen."),"home") + "</div>") +
-    article(t("噴泉廣場限定","Fountain plaza"),t("找塔之守護者挑戰無盡之塔。","Talk to the Tower Keeper to enter the Endless Tower.")) + links("tower","online","friends"));
+    article(t("技能測試場","Skill testing ground"),
+      t("在噴泉廣場找遠征隊長右側的圖書館員。選一招技能、單隻或一群波利及寶箱道具，再選 15 張普通升級卡。測試沿用角色的裝備和天賦。",
+        "Visit the librarian to the right of the Expedition Captain in the fountain plaza. Choose one skill, a single Poring or a group, chest items and 15 common upgrades. Your gear and talents carry over."),
+      t("測試持續 5 分鐘。可複製總傷害、每秒傷害與每 30 秒的統計。測試沒有經驗或掉寶，也不會覆蓋未完成的遠征。",
+        "After five minutes, copy your total damage, DPS and 30-second breakdown. Practice gives no EXP or loot and keeps your saved expedition intact.")) +
+    article(t("噴泉廣場限定","Fountain plaza"),t("找塔之守護者挑戰無盡之塔。","Talk to the Tower Keeper to enter the Endless Tower.")) + links("skills","tower","online","friends"));
 
   add("saves",t("帳號與存檔","Accounts & saves"),t("訪客、雲端、備份與轉移","Guest, cloud, backup and transfer"),"npc_kafra","byalan",()=>
     article(t("訪客與登入","Guest or sign in"),
@@ -89,11 +102,24 @@ export function createWikiLibrary(data) {
         "Guest saves stay in this browser. Export before switching devices or clearing site data. Each guest profile and signed-in account has separate characters, storage and history."),
       t("有開放雲端存檔的站台可用 Email 和驗證碼註冊。換機後登入同一帳號，等待同步完成再開始。共用裝置用完記得登出。",
         "On sites with cloud saves, register by email and verification code. On another device, sign in and wait for sync. Sign out on shared devices.")) +
+    article(t("南門郵差與管理員信箱","South Gate mail and admin replies"),
+      t("從南門武器商人往右下走找郵差。訪客也能收公開信，已讀與刪除紀錄由同一存檔的角色共用。登入後選「管理員信箱」→「寫信給管理員」，按「重新整理」查看回覆。使用官方帳號的分站玩家請回官網收寄信。",
+        "Find the Mail Carrier southeast of the South Gate Weapon Merchant. Guests can read public mail. Read and deleted status is shared across characters on one save. Sign in and choose Contact admin → Write. Refresh to see replies. If you use an official account on another site, visit the official site for private mail."),
+      t("按「領取獎勵」將附件存入共用倉庫。私信與領取紀錄跟著帳號，不會隨存檔匯出。還原領獎前的存檔會覆蓋倉庫，已領過的附件無法再領。",
+        "Claim attachments to your shared storage. Private messages and claims stay on your account and are excluded from exports. Restoring an older save replaces storage and does not let you claim the same reward again.")) +
+    article(t("從手機主畫面登入分站","Sign in from a home screen shortcut"),
+      t("只授權信任的分站。選「使用 RO Survivors 官方帳號登入」→「前往官方網站登入」。確認官方網址是 ro.philforge.com，分站網址與兩邊的六位配對號碼都相符，再於官網登入。號碼只需核對。",
+        "Only authorize sites you trust. Choose the official RO Survivors account option and open the official site. Verify ro.philforge.com, the game site address and the matching six-digit numbers before signing in. You do not need to type the pairing number."),
+      t("看到「授權完成」後，關閉官方頁面並切回原本的遊戲。配對期間請勿重新整理。也可選「使用 Email 驗證碼登入」，回到遊戲輸入收到的驗證碼。",
+        "Once authorized, close the official page and return to the game. Do not refresh during pairing. Alternatively, choose email verification and enter the code in the game.")) +
+    article(t("本機存檔自動搬移","Local save migration"),
+      t("用原裝置、瀏覽器和網址開啟遊戲，舊進度會自動移到瀏覽器的本機資料庫，無須匯入。若搬移失敗，先檢查網站儲存權限和剩餘空間，再按「重試」。請勿清除網站資料。",
+        "Open the same game URL in the same browser on your original device. Existing saves move to IndexedDB automatically. If migration fails, check site storage permissions and free space, then retry without clearing site data.")) +
     article(t("換機與同步","Sync and device changes"),
       t("同一帳號一次在一台裝置遊玩。換機時選「在此裝置接管」，等原裝置上傳進度。若選「從雲端接管」，只能取得最後一次上傳的存檔。",
         "Play on one device at a time. Take over and wait for the previous device to upload. Taking over from the cloud uses the last uploaded save."),
-      t("換機前先確認原裝置已同步。雲端同步會傳送整份存檔，兩台裝置的角色和物品不會合併。若畫面提示進度衝突，請在「雲端存檔」預覽兩份進度，再選擇保留本機或載入雲端。",
-        "Confirm sync on the previous device before switching. Sync transfers an entire save and does not merge characters or items. If you see a conflict, preview both saves under Cloud Save, then choose whether to keep local progress or load the cloud copy.")) +
+      t("換機前先在選角畫面確認「進度已同步」。只有本機有新進度時會自動補傳。兩邊都更新時，遊戲會先嘗試備份本機進度到「存檔紀錄」，再載入雲端存檔。若備份失敗，尚未上傳的進度可能遺失。",
+        "Confirm sync at character selection before switching. Local-only changes upload automatically. If both saves changed, the game tries to back up your local progress in Save History, then loads the cloud save even if the backup failed. Unsynced progress may be lost.")) +
     article(t("把訪客進度帶到帳號","Transfer guest progress"),
       t("登入目標帳號，開啟「雲端存檔 → 轉移訪客進度」。核對信箱與角色後再確認。帳號原進度會先備份，再由訪客整份存檔取代。訪客原檔保留，兩份物品不會合併。",
         "Sign in to the destination account and choose Cloud Save → Transfer guest progress. Check the email and characters. This backs up and replaces the entire account save. The guest copy stays intact and items are not merged.")) +
@@ -127,6 +153,9 @@ export function createWikiLibrary(data) {
     if (!locations.has(id)) locations.set(id,[]);
     locations.get(id).push(world);
   }
+  const alice = KNIGHTS_STAGE.rareMob;
+  const aliceNote = t(`${clock(alice.t)} 有 ${percent(alice.chance)} 機率出現一隻${mob(alice.id).name}。尚未擁有她時，各難度掉蛋機率皆為 ${percent(ALICE_PET.fixedEggChance)}。`,
+    `At ${clock(alice.t)}, one ${mob(alice.id).name} has a ${percent(alice.chance)} chance to appear. If you don’t own her yet, the egg chance is ${percent(ALICE_PET.fixedEggChance)} on any difficulty.`);
   const notes = {
     prt_castle:t("僅有劇情。通關時選擇二轉，忍者與神槍手則覺醒。","Story only. Choose a second job on clear. Ninja and Gunslinger awaken."),
     sunken:t("首次進入先進行沉船劇情。","Complete the ship story first."),
@@ -134,6 +163,9 @@ export function createWikiLibrary(data) {
     geffen_dungeon:t("死靈開啟狂暴後攻擊更快。避開扇形攻擊，保留撤退路線。","Doppelganger attacks faster during Frenzy. Leave room to retreat from frontal attacks."),
     clock_tower:t(`時間支配者的時鐘蓄力 ${TIME_STOP.warning} 秒，爆氣後更快。走出錶盤可避免被定住 ${TIME_STOP.duration} 秒。`,`Leave Timeholder’s dial before the ${TIME_STOP.warning}s warning ends or be stopped for ${TIME_STOP.duration}s. Fury shortens the warning.`),
     biolab_b1:t("擊敗時間支配者即可進入單人劇情，免 GS。一般遠征每次同時出兩位 MVP。闇●祭司會治療自己與闇●騎士，優先處理。","Defeat Timeholder for the solo story with no GS gate. Normal expeditions spawn MVP pairs. Prioritize the Dark Priest who heals both the Priest and Knight."),
+    [KNIGHTS_ID]:t("須在研究所的一般遠征擊敗闇●獵人，劇情不計。","Defeat the Dark Hunter on a normal Biolab expedition. The story clear does not count. ") +
+      aliceNote + " " + wikiLink("pets",t("愛麗絲進化","Evolving Alice"),"alice-guide"),
+    [PRISON_ID]:t("須在古城騎士團 1 樓擊敗迷幻之王。艾斯恩魔女揮鞭前先離開扇形警示區；施放鎖鏈之舞時，站到鎖鏈之間的空隙。","Defeat Dark Illusion in Glast Heim Chivalry 1F. Leave the wedge before Zealotus's whip crosses it, and stand between the chains of the Chain Dance."),
     louyang:t("向節慶主持人出發。擊敗白素貞後有機會遇到稀有頭目。","Depart with the Festival Host. A rare boss can appear after White Lady."),
     xmas:t("向聖誕老人出發。冰面會滑行，雪盲時靠近亮著的聖誕樹或花圈。","Depart with Santa. Watch for slippery ice. Approach lit trees or wreaths to clear snow blindness."),
   };
@@ -173,12 +205,11 @@ export function createWikiLibrary(data) {
     [party,row=>row.party==="true"],
     [quick,row=>row.quick==="true"],[t("節慶","Festivals"),row=>row.season==="true"]]);
 
-  const run = pages.get("run"), renderRun = run.render;
-  run.render = indexing => renderRun(indexing) +
+  appendGuide("run",()=>
     `<div data-wk-key="difficulty">` +
     article(t("出發前的難度設定","Difficulty settings"),
-      t(`一般遠征可選 ${data.speeds.join("／")} 倍速。簡單模式下，一般魔物掉卡機率減半，頭目不直接掉卡片，高品質裝備也較少。`,
-        `Normal expeditions offer ${data.speeds.join("/")}× speed. Easy halves regular monster card chances, removes direct boss card drops and reduces high-quality gear.`),
+      t(`一般遠征可選 ${data.speeds.join("／")} 倍速。一般難度的小怪與稀有怪基礎掉卡率為 0.1%，頭目為 1%。簡單模式下，小怪與稀有怪降至 0.05%，頭目不直接掉卡片，高品質裝備也較少。`,
+        `Normal expeditions offer ${data.speeds.join("/")}× speed. On Normal, base card rates are 0.1% for regular and rare monsters and 1% for bosses. Easy lowers these to 0.05% and zero respectively, and reduces high-quality gear.`),
       t(`T${data.challengeTier} 起的一般遠征可額外勾選挑戰。關卡圖鑑依序列出勾選 1 到 ${data.challenges.length} 項所需的 GS。組隊看全隊最低 GS。每項讓傳說機率多 ${percent(data.legendaryBonus)}，全選才有機會掉聖物。`,
         `From T${data.challengeTier}, normal expeditions offer extra challenges. The atlas shows GS for 1 to ${data.challenges.length} choices. The lowest party GS counts. Each adds ${percent(data.legendaryBonus)} to the Legendary multiplier. Enable all for a chance at Relics.`),
       ...data.challenges.map(rule=>`<b>${rule.name}</b> · ${rule.desc}`)) +
@@ -187,12 +218,27 @@ export function createWikiLibrary(data) {
         `At half HP, minis and MVPs interrupt attacks and ignore damage for ${FURY_SECONDS}s. Damage, movement and attack rate become ${BOSS_FURY_MULTIPLIER}×. Move away during the burst.`)) +
     "</div>" +
     article(t("戰鬥工具列","Battle toolbar"),
-      t("單人遠征可隨時切換速度。組隊、世界王和公會戰的速度已固定。開啟「略過掉落展示」會以短提示取代掉落展示，獎勵照常入袋。",
+      t("單人遠征可隨時切換速度。組隊、世界王、副本王和公會戰的速度已固定。開啟「略過掉落展示」會以短提示取代掉落展示，獎勵照常入袋。",
         "Change speed during solo expeditions. Parties, world hunts and sieges use fixed speeds. Skip drop display replaces the presentation with a short notice and keeps your rewards."),
       t("自動技能、寶箱和神祇可分別開關。使用自動賣出前，先選好要賣的最高品質。想保留低階裝備時，再按一次關閉。",
         "Toggle automatic skills, chests and deity separately. Set the highest quality to sell automatically. Tap again to keep low-quality equipment.")) +
-    links("stages","quality","gear");
+    p(t("手機上可以從底部道具欄、技能欄或按鈕開始拖曳來移動角色。","On mobile, start dragging on the bottom item bar, skill bar or buttons to move.")) +
+    links("stages","quality","gear"));
 
+  appendGuide("gear",()=>
+    article(t("連續精煉","Auto-refine"),
+      t("在鐵匠處選定目標等級，預設停在安全上限 +4。若選 +5 以上，確認前請先檢查裝備上的卡片與寶石。精煉失敗時會連同裝備一起損毀。",
+        "Choose a target at the smith. The default stops at the safe limit of +4. Before confirming +5 or higher, check the socketed cards and jewels. A failed refine destroys them along with the gear.")) +
+    article(t("背包與外觀","Inventory and appearance"),
+      t("使用「僅限新物品」時，選取裝備後仍能直接穿戴。舞孃可裝備鞭子並解鎖外觀。若想隱藏盾牌，在「外觀」選擇盾牌，再點預覽右上角的眼睛。",
+        "With New items only enabled, you can still equip the selected item after inspecting it. Dancers can equip whips and unlock their looks. To hide a shield, select it in Appearance and tap the eye at the top right of the preview.")));
+
+  const combatTips = {
+    whisper_boss:t("離開頭目身邊的警示圈。鬼火接連落下時，持續往空地移動。","Leave the circle around the boss. Keep moving into open space as the wisps land."),
+    mighty_raydric:t("看到衝鋒路線就往側邊走，等扇形斬擊結束再靠近。","Step out of the charge lane and wait for the sweeping slash to end before closing in."),
+    dark_illusion:t("幻影槍陣出現時，橫移到兩條警示線之間。開啟頭目強化後，遇到十字槍陣就斜走到空格。隕石術會連落 7 顆隕石，注意腳下，走出警示圈。",
+      "Sidestep between the lance lines. With stronger bosses enabled, move diagonally into a gap when the lines cross. Watch your feet and leave the circles as seven meteors fall."),
+  };
   add("monsters",t("魔物圖鑑","Bestiary"),t("屬性、弱點與出沒地點","Elements, weaknesses and locations"),"poring","labyrinth",indexing=>
     p(t("點擊地圖看進場條件，點擊掉落物看裝備屬性或卡片效果。節慶頭目的卡片從對應扭蛋或禮物取得。","Select a map for its requirements or an item for its bonuses. Festival boss cards come from capsules or gifts.")) +
     `<div class="wk-monsters">${[...locations].map(([id,maps])=>{
@@ -213,9 +259,20 @@ export function createWikiLibrary(data) {
         <div class="wk-creature-head"><span>${indexing ? "" : face(id)}</span><div><b>${m.name}</b>
         <small>${[m.boss==="mvp"?"MVP":m.boss?t("小頭目","Mini"):null,...m.traits].filter(Boolean).join(" · ")}</small>
         ${m.weak ? `<small>${t("弱點","Weak to")} · ${m.weak}</small>` : ""}</div></div>
+        ${combatTips[id] ? p(combatTips[id]) : ""}
         <div class="wk-links">${sources.join("")}</div>${drops.length?`<div class="wk-links wk-drops">${drops.join("")}</div>`:""}</div>`;
     }).join("")}</div>` + links("special","cards","equip"));
   filterable("monsters",[[all],[t("一般魔物","Regular"),row=>row.kind==="normal"],[t("小頭目","Mini"),row=>row.kind==="mini"],["MVP",row=>row.kind==="mvp"]]);
+
+  appendGuide("pets",()=>`<div data-wk-key="alice-guide">` + box(t("愛麗絲女僕與愛麗莎","Alice and Aliza"),
+    p(wikiLink("stages",stage(KNIGHTS_ID).name,KNIGHTS_ID) + " · " + aliceNote) +
+    p(t("只要有人還沒有愛麗絲，擊敗她時全隊就有一次掉蛋機會。卡片另外判定。撿起蛋後，所有尚未擁有她的隊員都會在結算時孵化。",
+      "If anyone still needs Alice, the party gets one egg roll on defeat, separate from the card roll. Pick up the egg and everyone missing Alice hatches her at the results screen.")) +
+    p(t("親密度達 910（忠誠）後，到噴泉廣場或南門找寵物管理員進化。愛麗絲和她的親密度都會保留，愛麗莎的初始親密度為 250。",
+      "At 910 intimacy (Loyal), visit the Pet Keeper in the plaza or South Gate. You keep Alice and her intimacy. Aliza starts at 250.")) +
+    p(t("愛麗莎忠誠時，護甲 +2、受到傷害 −2%、技能與肉類治療量 +6%。組隊治療看施法者的加成，自己與隊友都受益。自然回血與吸血不受影響。",
+      "Loyal Aliza grants +2 armor, −2% damage taken and +6% healing from skills and meat. The caster’s bonus applies to self and allies. Regeneration and life steal are unchanged.")) +
+    `<div class="wk-links">${wikiLink("pets",mob(alice.id).name,alice.id)}${wikiLink("pets",t("愛麗莎","Aliza"),"aliza")}</div>`) + "</div>");
 
   add("festival",t("季節活動","Festivals"),t("燈籠節與薑餅城雪夜祭","Lantern & Snow Festivals"),data.santa,"xmas",()=>
     p(t("噴泉廣場和南門都有節慶 NPC。組隊從隊伍選關出發，必定出現稀有頭目，不耗香或許願襪。單人可用同一種碎片製作保證出現的道具，出發前記得啟用。",
@@ -235,11 +292,11 @@ export function createWikiLibrary(data) {
         wikiLink("stages",s.name,s.id));
     }).join(""));
 
-  add("special",t("特殊副本與世界王","Dungeons & world boss"),t("螞蟻地獄、蟻后與 Ms008","Ant Hell, Maya & Ms008"),"maya","ant_hell",()=>
-    article(t("螞蟻地獄｜世界王蟻后","Ant Hell · Maya"),
-      t(`到南門城牆旁的「特殊副本」查場次，單人或組隊出發。進場就會遇到蟻后，固定標準難度、${WORLD_BOSS_PACE} 倍速，個人倒數 ${WORLD_BOSS_RUN_SECS/60} 分鐘（遊戲時間）。全服活動另有倒數。`,
-      `Check the world event at Special Dungeons by the South Gate wall. Enter solo or in a party. Maya is there from the start. Normal difficulty, ${WORLD_BOSS_PACE}× speed, ${WORLD_BOSS_RUN_SECS/60} in-game minutes. The shared event has a separate timer.`),
-      t(`全服共用討伐進度，每人各自計點。打掉一條個人血量計 ${WORLD_BOSS_POINTS_PER_BAR} 點，鑽地另加 ${WORLD_BOSS_BURROW_BONUS} 點，有 ${percent(WORLD_BOSS_BURROW_LOOT_CHANCE)} 機會掉裝。全服剩 ${percent(MAYA_PHASES.eggs)} 開始產卵，在 ${MAYA_EGGS.hatchSecs} 秒內清掉蟻卵。剩 ${percent(MAYA_PHASES.enraged)} 時進入狂暴。`,
+  add("special",t("特殊副本、世界王與副本王","Dungeons & event bosses"),t("螞蟻地獄、蟻后與 Ms008","Ant Hell, Maya & Ms008"),"maya","ant_hell",()=>
+    article(t("螞蟻地獄｜世界王與副本王","Ant Hell · World boss & dungeon boss"),
+      t(`到南門城牆旁的「特殊副本」查場次。世界王是大家進入同一張地圖打同一隻，每張最多 ${ARENA_CAP} 人，可單人或整隊進場，隊友一定在同一張地圖，補血與增益會互相生效，也能用隊伍聊天，討伐點各自計算；先倒下的人可從組隊視窗回到隊友身邊。選卡片時戰鬥不會暫停。副本王則是單人或組隊，在自己的地圖各打各的。兩者的時段、全服血量、排名和獎勵各自獨立，現在都是蟻后。進場就會遇到她，固定標準難度、${WORLD_BOSS_PACE} 倍速，個人倒數 ${WORLD_BOSS_RUN_SECS/60} 分鐘（遊戲時間）。全服活動另有倒數。`,
+      `Check both events at Special Dungeons by the South Gate wall. The world boss puts everyone on one map against the same queen, up to ${ARENA_CAP} players each. Join alone or as a party, which always lands on the same map with separate points. The fight goes on while you pick cards. For the dungeon boss, each player or party fights on a map of their own. The two have separate schedules, shared HP, rankings and rewards. Both are Maya for now, and she is there from the start. Normal difficulty, ${WORLD_BOSS_PACE}× speed, ${WORLD_BOSS_RUN_SECS/60} in-game minutes. The shared event has a separate timer.`),
+      t(`兩種活動都是全服一起扣血，每人各自計點。打掉相當於一條個人血量計 ${WORLD_BOSS_POINTS_PER_BAR} 點，鑽地另加 ${WORLD_BOSS_BURROW_BONUS} 點，有 ${percent(WORLD_BOSS_BURROW_LOOT_CHANCE)} 機會掉裝。全服剩 ${percent(MAYA_PHASES.eggs)} 開始產卵，在 ${MAYA_EGGS.hatchSecs} 秒內清掉蟻卵。剩 ${percent(MAYA_PHASES.enraged)} 時進入狂暴。`,
       `Individual contributions reduce a shared bar. Each full personal bar earns ${WORLD_BOSS_POINTS_PER_BAR} points, plus ${WORLD_BOSS_BURROW_BONUS} per burrow with a ${percent(WORLD_BOSS_BURROW_LOOT_CHANCE)} gear chance. Destroy eggs within ${MAYA_EGGS.hatchSecs}s from ${percent(MAYA_PHASES.eggs)}. Maya enrages at ${percent(MAYA_PHASES.enraged)}.`)) +
     box(t("勝利獎勵","Victory rewards"),
       p(t(`擊敗時仍在討伐者獲得蟻后寵物蛋，已持有則改得 T4 裝備。當次活動累積討伐點前 ${WORLD_BOSS_RANK_LIMIT} 名且仍在場者，額外取得一件 T4 聖物。參與、貢獻與最後一擊可同時領取。`,
@@ -316,8 +373,22 @@ export function createWikiLibrary(data) {
       (AWAKENING_JOBS.includes(job.id)?p(t("通過普隆德拉城自動覺醒。","Awakens at Prontera Castle.")):"") +
       `<div class="wk-links">${skills.map(id=>wikiLink("skills",data.skill(id).name,(job.inherited.includes(id)?job.baseId:job.key)+"-"+id)).join("")}</div>`, "wk-job-box") + "</div>";
   });
+  const upgradeTitle = t("升級卡與技能傷害","Skill upgrades and damage");
+  appendGuide("damage",()=>`<div data-wk-key="skill-upgrades">` + box(upgradeTitle,
+    p(t("每招分開計算，只算取得技能後為該招選的升級卡，最多計入 10 張。二轉技能每張增加 2 個百分點，進階技能每張增加 4 個百分點。一轉技能與治療量不受影響。",
+      "Count only upgrades picked for that skill after learning it, up to 10. Each adds 2 percentage points for second-job skills or 4 for advanced skills. First-job skills and healing are unaffected.")) +
+    `<div class="wk-table-wrap"><table class="wk-table"><thead><tr><th>${t("升級卡","Cards")}</th><th>${t("二轉技能","Second job")}</th><th>${t("進階技能","Advanced")}</th></tr></thead>
+    <tbody><tr><td>0</td><td>+5%</td><td>+10%</td></tr><tr><td>5</td><td>+15%</td><td>+30%</td></tr><tr><td>10</td><td>+25%</td><td>+50%</td></tr></tbody></table></div>` +
+    p(t(`例如選了 5 張${wikiLink("skills","暴風雪","wizard-storm_gust")}升級卡，暴風雪的額外傷害由 +5% 變成 +15%，其他技能不變。`,
+      `For example, five ${wikiLink("skills","Storm Gust","wizard-storm_gust")} upgrades raise its bonus from +5% to +15%. Your other skills keep their own bonuses.`))) + "</div>");
+
   function skillCard(id,job,mastery) {
     const skill = data.skill(id,job.id);
+    let description = skill.desc;
+    if (extensions.groundHitRadius(id,1,0) === 1) {
+      if (id === "meteor_storm") description = t("召喚隕石連續轟擊，有機會使敵人暈眩。","Call down repeated meteor strikes that may stun enemies.");
+      description += " " + t("遠征中每一擊都會命中當下在施放範圍內的所有敵人。","In expeditions, each hit strikes all enemies currently inside the cast area.");
+    }
     const talent = mastery ?? skill.talent;
     const source = mastery ? job.next : job.name;
     const info = [source,skill.type,skill.scaling].filter(Boolean);
@@ -326,14 +397,15 @@ export function createWikiLibrary(data) {
     return `<div class="wk-skill${mastery?" wk-advanced":""}" data-sk="${id}" data-wk-key="${job.key}-${id}" data-wk-entry="${skill.name}">
       <div class="wk-skill-head">${image(icon(skill.icon))}<div><b>${skill.name}</b><small>${info.join(" · ")}</small></div></div>
       <div class="wk-tags">${skill.tags.map(tag=>`<span class="wk-tag">${tag}</span>`).join("")}</div>
-      <div class="wk-skill-desc">${skill.desc}</div>${skill.targets}
+      <div class="wk-skill-desc">${description}</div>${skill.targets}
       ${talent ? `<div class="wk-skill-tgt">${wikiLink("talents",data.branch(job.id,talent.branch) + " · " +
         t(`第 ${talent.row+1} 層天賦`,`Talent row ${talent.row+1}`),job.key+":"+(mastery?id+".mastery":talent.id))}${mastery ? " · "+data.mastery(id) : ""}</div>` : ""}
       ${gems.length ? `<small>${t("技能寶石","Jewels")} · ${gems.join(" / ")}</small>`:""}</div>`;
   }
   add("skills",t("技能圖鑑","Skill library"),t("技能效果、天賦與寶石配方","Effects, talents and jewel recipes"),"npc_jeweler","geffen_dungeon",()=>
     p(t("點選職業查看技能。二轉後仍能使用一轉技能。進階技能需先選專精，在紫色節點投入至少 1 點才會進入遠征升級卡池。退回最後 1 點後，新遠征不再抽到該招，續玩仍保留當局已取得的技能與強化。",
-      "Select a job to browse its skills. Second jobs keep first-job skills. Invest at least one point in a purple specialization node to add its advanced skill to the expedition pool. Refunding the last point removes it from new runs. Resuming preserves acquired skills and upgrades.")) + links("jobs","talents","jewels","deity"));
+      "Select a job to browse its skills. Second jobs keep first-job skills. Invest at least one point in a purple specialization node to add its advanced skill to the expedition pool. Refunding the last point removes it from new runs. Resuming preserves acquired skills and upgrades.")) +
+    `<div class="wk-links">${wikiLink("damage",upgradeTitle,"skill-upgrades")}${links("jobs","talents","jewels","deity")}</div>`);
   jobPanes("skills",job=>{
     const list = cards=>`<div class="wk-skill-list">${cards.join("")}</div>`;
     const advanced = job.advanced.length ? box(job.next,list(job.advanced.map(s=>skillCard(s.id,job,s)))) : "";
@@ -384,8 +456,10 @@ export function createWikiLibrary(data) {
       t(`「快速組隊」選地圖即可，一般難度、固定 ${QUICK_PARTY_PACE} 倍速。滿員立即出發，兩人一起等待 ${QUICK_PARTY_WAIT/1000} 秒也會出發。可在關卡圖鑑篩選支援的地圖。`,
         `Quick party matches a map at Normal difficulty and ${QUICK_PARTY_PACE}×. Depart when full or after two players wait ${QUICK_PARTY_WAIT/1000} seconds together. Filter the atlas for eligible maps.`)) +
     article(t("掉落與選卡","Loot and choices"),
-      t("裝備、卡片和寵物蛋每人各一份，肉類回復全隊共享。每人選自己的升級卡與寶箱。開啟累積升級時，由隊長按「升級」一起選，先處理寶箱。",
-        "Equipment, cards and eggs go to each member. Meat heals the party. Choose your own upgrades and chests. With banked upgrades, the leader opens the choices for everyone, chests first."),
+      t("裝備、卡片與 T3 以上頭目掉落的寶石每人各得一份。只要有人還沒有對應寵物，全隊就有一次掉蛋判定。撿起蛋後，尚未擁有的隊員都能在結算時孵化。",
+        "Each member gets a copy of all gear and cards, plus any jewels dropped by T3+ bosses. If anyone needs the pet, the party rolls once for its egg. Pick it up and everyone missing that pet hatches it at the end."),
+      t("肉類回復全隊共享。每人選自己的升級卡與寶箱。開啟累積升級時，由隊長按「升級」一起選，先處理寶箱。",
+        "Meat heals the party. Choose your own upgrades and chests. With banked upgrades, the leader opens the choices for everyone, chests first."),
       t("治癒術本體共享，光耀之堂要站在範圍內。藥水投擲會找附近生命比例最低且不超過 80% 的存活角色，包含施放者。","Heal is shared. Stand in Sanctuary to recover. Potion Pitcher targets the lowest nearby living ally at or below 80% HP, including the caster.")) +
     links("stages","run","friends","pvp"));
 
@@ -418,6 +492,14 @@ export function createWikiLibrary(data) {
         "Sign in, set your ID and open Guild (Alt+G) at character selection, plaza or gate. On mobile use Friends in the plaza. All characters share one seat. Sort by level or newest and apply from the list or by exact name."),
       t("在南門完成「創會教學」領取華麗金屬。選會徽、輸入 2–16 字的公會名並確認，消耗一枚。具招募權限的會員可從好友、南門或成員分頁用玩家 ID 邀請。",
         "Complete the gate tutorial for an Emperium. Choose an emblem and a 2–16 character name and spend one Emperium. Recruiters can invite from Friends, the gate or by player ID in Members.")) +
+    article(t("成員名單與招募","Members and recruitment"),
+      t("離線會員會顯示最後上線時間（台灣時間）。點選成員列可查看玩家 ID、最後遊玩的角色與管理選項。有招募權限的會員可在審核入會申請時查看裝備，並密語線上的申請人。",
+        "Offline members show their last online time in Taiwan time when available. Expand a row for the player ID, last character and management options. Recruiters can inspect applicants’ gear and whisper to online applicants.")) +
+    article(t("公會改名","Renaming a guild"),
+      t("只有會長能從「公會 → 情報 → 公會改名」免費改名。新名稱限 2～16 字。首次可立即改名，之後每次須間隔 5 天，移交會長不會重置。",
+        "Only the leader can rename a guild, free of charge, under Guild → Info → Rename. Use 2–16 characters. The first change is immediate. Later changes require a five-day wait, even if leadership changes."),
+      t("成員、等級、研發、戰功、會徽與聊天紀錄都會保留。舊名稱會釋出，已結算的公會戰仍顯示當時的名稱。",
+        "Members, level, research, merit, emblem and chat history carry over. The former name becomes available again. Completed sieges keep the name used at the time.")) +
     article(t("公會經驗與會徽","Guild EXP and emblems"),
       t("情報分頁每日簽到 +5，台灣時間午夜重置。通關遠征並同步雲端後每場 +1，每帳號每天最多五場。公會戰每次攻佔 +10，擊殺敵方玩家 +1。等級旁的「！」可查今日額度。",
         "Check in for +5 daily, resetting at midnight in Taiwan. Cloud-synced clears award +1 up to five per account per day. Siege captures give +10 and enemy kills +1. Check the ! by guild level for your quota."),
@@ -438,6 +520,9 @@ export function createWikiLibrary(data) {
         "First jobs get 50 talent points and four skill slots. Second jobs add a fifth slot and a 50-point specialization. Advanced jobs share 100 points across two specializations. Talent-granted starters take priority. Only equipped skills can be upgraded in battle."),
       t("制式武器各有 4 孔，其他部位各 2 孔。同一張卡全身只能插一次，無須持有，也不消耗庫存。背包裝備的數值、詞綴與精煉不會帶入。",
         "Each issued weapon has four sockets. Other pieces have two each. Equip each card only once. Cards need no inventory copy and consume none. Your inventory gear stats, affixes and refines stay outside.")) +
+    article(t("技能判定與冷卻","Skill hits and cooldowns"),
+      t("公會戰由伺服器判定傷害和冷卻。多段攻擊與持續傷害會在施放時合併結算。斷線、離場換裝或復活後，仍要等剩餘冷卻時間結束才能再次施放。",
+        "The server resolves siege damage and cooldowns. Multi-hit attacks and damage over time resolve together on cast. Disconnecting, leaving to change equipment or reviving keeps the remaining cooldown.")) +
     article(t("戰場等級與補箱","Battle level and catch-up chests"),
       t("撿取經驗寶石會提高戰場共用等級。中途進場可補選，個人額外經驗最多再升 5 級。選卡、開箱和選神祇時戰鬥會繼續。",
         "Gather EXP gems to raise the shared battle level. Late arrivals catch up. Personal bonuses grant up to five more levels. Battle continues during card, chest and deity choices."),

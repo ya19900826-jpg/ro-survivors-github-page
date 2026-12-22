@@ -13,9 +13,9 @@ function saveCollapsed(collapsed) {
 
 // Classic party window for the south gate: members, leader and readiness at a
 // glance, collapsible to its title bar. Battle keeps its own teammate frame.
-export function mountPartyWindow({root, jobName = () => "", stageName = () => "", onOpen = () => {}, onReady = null, onLeave = null, guard = () => {}, chat = () => document.getElementById("lobby-chat")}) {
+export function mountPartyWindow({root, jobName = () => "", stageName = () => "", onOpen = () => {}, onReady = null, onRejoin = null, onLeave = null, guard = () => {}, chat = () => document.getElementById("lobby-chat")}) {
   const narrow = typeof window.matchMedia === "function" ? window.matchMedia("(max-width: 600px)") : null;
-  let collapsed = readCollapsed(), state = {room:null, me:null, connection:"online", canReady:false};
+  let collapsed = readCollapsed(), state = {room:null, me:null, connection:"online", canReady:false, canRejoin:false};
   const panel = document.createElement("aside");
   panel.id = "town-party-window"; panel.className = "ro-window"; panel.hidden = true;
   panel.setAttribute("aria-label", "隊伍成員");
@@ -33,9 +33,13 @@ export function mountPartyWindow({root, jobName = () => "", stageName = () => ""
   const actions = document.createElement("div"); actions.className = "pw-actions";
   const leave = document.createElement("button");
   leave.type = "button"; leave.className = "ro-btn small pw-leave"; leave.dataset.partyWindow = "leave";
+  // Only while teammates are still at the shared world boss.
+  const rejoin = document.createElement("button");
+  rejoin.type = "button"; rejoin.className = "ro-btn small pw-rejoin"; rejoin.textContent = "回到隊友身邊"; rejoin.dataset.partyWindow = "rejoin"; rejoin.hidden = true;
+  rejoin.onclick = () => { try { onRejoin?.(); } catch {} };
   if (typeof onLeave === "function") actions.append(leave);
   actions.append(open);
-  footer.append(trip, actions); body.append(list, footer); panel.append(title, body); root.append(panel);
+  footer.append(trip, rejoin, actions); body.append(list, footer); panel.append(title, body); root.append(panel);
 
   // Clicks on the window must not walk the character or reach the map.
   panel.addEventListener("pointerdown", event => { guard(); event.stopPropagation(); });
@@ -67,12 +71,12 @@ export function mountPartyWindow({root, jobName = () => "", stageName = () => ""
     if (member.mid === state.me) { const me = document.createElement("small"); me.textContent = "（你）"; name.append(me); }
     const job = document.createElement("span"); job.className = "pw-job";
     try { job.textContent = text(jobName(member.look)); } catch { job.textContent = ""; }
-    const key = !member.online ? "offline" : member.ready ? "ready" : "waiting";
+    const key = !member.online ? "offline" : member.hunting ? "hunting" : member.ready ? "ready" : "waiting";
     // Your own chip is the ready toggle, so you can ready up without the menu.
     const mine = member.mid === state.me && member.online && typeof onReady === "function";
     const status = document.createElement(mine ? "button" : "span"); status.className = "pw-state";
     status.dataset.state = key;
-    status.textContent = {offline:"重新連線中", ready:"已準備", waiting:"未準備"}[key];
+    status.textContent = {offline:"重新連線中", hunting:"討伐中", ready:"已準備", waiting:"未準備"}[key];
     if (mine) {
       status.type = "button"; status.classList.add("pw-ready"); status.dataset.partyWindow = "ready";
       status.textContent = member.ready ? "已準備 ✓" : "準備";
@@ -104,6 +108,7 @@ export function mountPartyWindow({root, jobName = () => "", stageName = () => ""
     const refocus = document.activeElement?.dataset?.partyWindow === "ready" && panel.contains(document.activeElement);
     list.replaceChildren(...members.map(member => memberRow(member, room)));
     if (refocus) list.querySelector('[data-party-window="ready"]:not(:disabled)')?.focus();
+    rejoin.hidden = !onRejoin || !state.canRejoin;
     let place = "";
     const target = state.proposedTrip ?? room.trip;
     try { place = text(stageName(target?.stage)); } catch {}

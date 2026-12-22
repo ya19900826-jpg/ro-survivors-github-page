@@ -6,6 +6,20 @@ import {WAR_JOBS,WAR_CARDS,STANDARD,WAR_STAGE,WAR_GUARDIANS,WAR_MONSTERS,WAR_WEA
 import {mountNativeWar,metalWaitText} from "./standalone-guild-war-view.js";
 import {warLoadout,WAR_RECORD_SLOTS} from "./standalone-guild-war-loadout.js";
 
+// Frozen at the last v11 deployment without card discovery. Never infer that
+// an older battle node supports a new card just because the website lists it.
+const legacyCards=new Set([
+  4001,4002,4003,4004,4006,4007,4008,4009,4010,4012,4014,4015,4016,4017,4019,4020,4021,4022,4023,4024,
+  4025,4026,4027,4028,4029,4030,4033,4034,4035,4037,4038,4040,4041,4044,4047,4048,4049,4052,4054,4055,
+  4060,4061,4066,4069,4073,4074,4075,4077,4079,4080,4084,4085,4086,4089,4090,4091,4093,4094,4095,4098,
+  4100,4102,4103,4109,4110,4111,4113,4114,4115,4117,4118,4120,4122,4123,4125,4127,4128,4129,4131,4136,
+  4137,4140,4142,4143,4144,4146,4147,4155,4156,4157,4159,4166,4168,4172,4174,4178,4179,4183,4185,4190,
+  4195,4196,4197,4199,4204,4206,4210,4211,4212,4217,4221,4224,4225,4227,4229,4235,4239,4243,4244,4251,
+  4255,4256,4259,4266,4283,4287,4290,4291,4292,4293,4296,4297,4299,4301,4306,4313,4314,4318,4322,4323,
+  4324,4328,4330,4372,4375,4415,4417,4524,4525,4625,4626,95061,95062,95063,95064,95065,95092,95093,95101,95102,
+  300297,
+]);
+
 // Cosmetic inventory icons for the issued variants, in STANDARD order.
 const gearIcons={headgear:[2299,2211,2275,2234],shield:[2103,2101],armor:[2316,2314,2305,2321],
   garment:[2505,2503],shoes:[2411,2403,2405,2402],accessory:[2605,2610]};
@@ -85,7 +99,8 @@ export function openGuildWar({profile,guild,member,native,current,emblem,ticket,
   let enteredStart=build.advancedJob===advancedJob?saved?.start:null;
   build.advancedJob=advancedJob;
   let connecting=false,retries=0,pendingStatus,validUntil=0,scene,returning=false;
-  let treeJob=job,branch=build.spec??0,closeTalents,cards;
+  let treeJob=job,branch=build.spec??0,closeTalents,cards,refreshCardOptions,serverCards=legacyCards;
+  const supported=id=>serverCards.has(id);
   const selection=()=>warSkillSelection(job,build,gender);
   const readyPage=()=>enteredStart!=null||!selection().needsConfirmation?"summary":"talents";
   const remember=()=>memory.save(build,enteredStart);
@@ -282,6 +297,7 @@ export function openGuildWar({profile,guild,member,native,current,emblem,ticket,
   }
   function step(next){
     if(connecting)return;
+    refreshCardOptions=null;
     closeTalents?.();closeTalents=null;
     page=next;
     root.classList.toggle("panel-window",page==="talents");
@@ -496,6 +512,8 @@ export function openGuildWar({profile,guild,member,native,current,emblem,ticket,
     const grouped=party?.mids.length>1;
     const proceed=()=>connect(false,party);
     const enter=button(grouped?"組隊進場":"進入戰場",()=>{
+      const missing=warCards(build).filter(id=>!supported(id));
+      if(round&&missing.length)return reviewCards(missing);
       const plan=selection();
       if(!plan.needsConfirmation)return proceed();
       confirm("尚未選滿技能","已選 "+plan.equipped.length+" / "+plan.max+" 招。要補選或替換技能，需先離開戰場。",
@@ -692,6 +710,19 @@ export function openGuildWar({profile,guild,member,native,current,emblem,ticket,
     notify(enteredStart!=null?"已保留上次配置，可調整後再進場。":"出戰配置已就緒。");
     enterButton();
   }
+  function reviewCards(ids){
+    stop();
+    step("cards");
+    const names=ids.map(id=>native.card(id).name).join("、");
+    confirm("確認公會戰卡片","戰鬥伺服器尚未開放"+names+"。要從目前配置卸下嗎？已存的紀錄會保留。","卸下卡片",()=>{
+      for(const key of ["cards","accessory2Cards","offhandCards"]){
+        if(build[key])build[key]=build[key].filter(id=>!ids.includes(id));
+      }
+      remember();
+      step("cards");
+      notify("已卸下"+names+"，可重新選卡或進場。");
+    });
+  }
   function renderCards(){
     // Compute descriptions and build the full catalog only on the editor tab.
     cards??=Object.entries(WAR_CARDS).map(([key,spec])=>{
@@ -815,17 +846,20 @@ export function openGuildWar({profile,guild,member,native,current,emblem,ticket,
       if(!used&&slot.value===key&&selectedCount(key)===slots[key][1]&&back.getClientRects().length)showRack(key);
       notify(used?"已從"+gear+"卸下"+card.name+"。":card.name+"已插入"+gear+"。");
     }
-    function refresh(){
+    refreshCardOptions=()=>{
       const equipped=new Set(warCards(build));
       for(const {card,b,state} of options){
         const chosen=equipped.has(card.id),key=cardSlot(card);
         b.setAttribute("aria-pressed",String(chosen));
-        b.disabled=!!(chosen&&slot.value&&slot.value!==key);
+        b.disabled=chosen?!!slot.value&&slot.value!==key:!supported(card.id);
         const gear=targetName(key);
-        state.textContent=chosen?"已插入":slots[key][0];
+        state.textContent=!supported(card.id)?"尚未開放":chosen?"已插入":slots[key][0];
         if(chosen)state.append(text("small",gear));
         state.title=gear;
       }
+    };
+    function refresh(){
+      refreshCardOptions();
       filter(false);
     }
     slot.onchange=filterSlot;
@@ -863,6 +897,11 @@ export function openGuildWar({profile,guild,member,native,current,emblem,ticket,
       if(newRound){
         enteredStart=null;
         applyCharacterTalents();
+      }
+      const available=Array.isArray(next.cardIds)?new Set(next.cardIds):legacyCards;
+      if(available.size!==serverCards.size||[...available].some(id=>!serverCards.has(id))){
+        serverCards=available;
+        refreshCardOptions?.();
       }
       setRound(next);
       validUntil=began+Math.min(5000,next.end-next.now-1000);
@@ -1032,6 +1071,10 @@ export function openGuildWar({profile,guild,member,native,current,emblem,ticket,
       if(rejoin&&state.epoch!==entryEpoch)return restarted(state);
       if(priorityLeft()&&!defending())return fail(labels.defender_priority);
       if(previousStart!=null&&enteredStart==null)return fail("新場次已套用角色天賦，請重新確認出戰配置。");
+      if(!rejoin){
+        const missing=warCards(build).filter(id=>!supported(id));
+        if(missing.length)return reviewCards(missing);
+      }
       if(!grouped&&!pass)return fail(labels.membership);
       const url=new URL(endpoint);
       url.protocol=url.protocol==="https:"?"wss:":"ws:";

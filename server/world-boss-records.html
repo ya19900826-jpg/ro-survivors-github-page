@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>蟻后討伐紀錄 · RO Survivors</title>
+<style>
+:root{color-scheme:light;--ink:#172d40;--muted:#52687b;--line:#dbe4ea;--ocean:#00696a;--paper:#fff;--gold:#8a5000}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:#f2f6f8;font:15px/1.55 system-ui,"PingFang TC","Microsoft JhengHei",sans-serif;font-variant-numeric:tabular-nums}
+main,header>div{width:min(1160px,94%);margin:auto}
+header{background:#132e41;color:white;border-bottom:4px solid #dca95c}
+header>div,.bar,nav,.pager{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header>div{padding:26px 0}
+.brand{font-weight:700;letter-spacing:.15em;color:#ffd793;font-size:12px}
+h1,h2,p{margin:0}h1{font-size:clamp(23px,4vw,32px);letter-spacing:.04em}
+h2{font-size:18px}header p{font-size:13px;color:#c5d5df}
+button,select{font:inherit;color:inherit;background:white;border:1px solid #c4d2dc;border-radius:7px;padding:7px 13px;cursor:pointer}
+button:enabled:hover{background:#e5f5f3;color:#004f50}button:disabled{opacity:.4;cursor:default}
+button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #eea438;outline-offset:2px}
+#refresh{color:#123245;border:0}main{padding-bottom:40px}
+section{background:var(--paper);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin:20px 0}
+.bar,.pager{padding:15px 20px}
+small,.note,.pager,footer{font-size:13px;color:var(--muted)}
+.note{margin:0 20px 14px}#rates{display:grid;grid-template-columns:repeat(4,1fr);border-block:1px solid var(--line);margin-bottom:12px;background:#fafcfd}
+.rate{padding:15px 20px;display:grid;gap:4px}.rate+.rate{border-left:1px solid var(--line)}
+.rate span{font-size:14px;font-weight:600}.rate strong{font-size:25px;display:block}
+.track{height:5px;background:#e2eaef;border-radius:4px;overflow:hidden}
+.track div{height:100%;background:#40858b}
+.rate:first-child strong,.card{color:var(--gold);font-weight:700}.rate:first-child .track div{background:#cd8827}
+nav.bar{justify-content:flex-start;gap:8px}nav button[aria-pressed=true]{background:var(--ocean);color:white;border-color:var(--ocean)}
+.filters{display:flex;gap:8px;margin-left:auto;flex-wrap:wrap}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;white-space:nowrap;padding:12px 16px;border-block:1px solid var(--line)}
+th{font-weight:600;background:#eff4f7;font-size:13px;color:#415668}
+td.num,th.num{text-align:right}
+tr[data-id]{cursor:pointer}tr[data-id]:hover,tr.selected{background:#ecf8f6}
+.selected td:first-child{box-shadow:inset 4px 0 var(--ocean)}
+td button{border:0;padding:0;background:none;color:var(--ocean);font-weight:700;text-decoration:underline;text-underline-offset:4px}
+.scroll{overflow:auto}
+b{font-weight:650}.badge{color:var(--ocean);font-weight:650}
+#detail{scroll-margin-top:12px}
+#loot{margin:0 20px 16px;display:grid;grid-template-columns:auto 1fr;gap:7px 18px;font-size:14px}
+#loot dt{color:var(--muted)}#loot dd{margin:0}
+#status{color:#973518;padding:10px 0}
+#status:empty,[hidden]{display:none!important}
+footer a{color:var(--ocean)}.blank{text-align:center;padding:36px 15px;color:var(--muted)}
+@media(max-width:720px){
+ body{font-size:14px}header>div{padding:16px 0}main,header>div{width:95%}
+ #rates{grid-template-columns:1fr 1fr}.rate{padding:12px}.rate:nth-child(3){border-left:0}.rate:nth-child(n+3){border-top:1px solid var(--line)}
+ .rate strong{font-size:21px}h2{font-size:16px}.note{margin:0 12px 12px}#loot{margin:0 12px 12px;gap:6px 12px}
+ .bar,.pager{padding:12px;gap:8px}section{margin:14px 0}th,td{padding:10px 12px}
+ .filters{width:100%;margin-left:0}button,select{min-height:40px}td button{min-height:28px}
+ th:first-child,td:first-child{position:sticky;left:0;background:#f5f9fa}
+}
+</style>
+</head>
+<body>
+<header><div><div><div class="brand">RO SURVIVORS　 /　{{event}}</div><h1>蟻后討伐紀錄</h1><p>台灣時間 · 僅顯示已結束的場次</p></div><button id="refresh">重新整理</button></div></header>
+<main>
+<div id="status" role="alert"></div>
+<section>
+  <div class="bar"><h2>最後一擊獎品</h2><small id="draws"></small></div>
+  <div id="rates"></div><p id="streak" class="note"></p>
+</section>
+<section>
+  <nav class="bar" aria-label="檢視方式"><button id="recent" aria-pressed="true">歷次討伐</button><button id="board" aria-pressed="false">排行榜</button>
+  <div class="filters" id="filters" hidden>
+    <select id="days" aria-label="統計期間"><option value="1">近 24 小時</option><option value="7" selected>近 7 天</option><option value="30">近 30 天</option><option value="all">全部期間</option></select>
+    <select id="by" aria-label="排行依據"><option value="points">累積討伐點</option><option value="lastHits">最後一擊次數</option><option value="cards">抽中蟻后卡片次數</option></select>
+  </div></nav>
+  <div id="list" class="scroll"></div>
+  <div class="pager"><button id="prev">上一頁</button><span id="page"></span><button id="next">下一頁</button></div>
+</section>
+<section id="detail" hidden>
+  <div class="bar"><h2 id="title"></h2><button id="close">收合</button></div>
+  <p id="outcome" class="note"></p>
+  <dl id="loot"></dl>
+  <p class="note">鑽地裝備由單人或隊伍主機回報，拾取按個人分開計算。舊版、離線或未結算的場次可能缺資料。</p>
+  <div id="scores" class="scroll"></div>
+  <div class="pager"><button id="earlier">上一頁</button><span id="range"></span><button id="later">下一頁</button></div>
+</section>
+<footer>最後一擊與貢獻依戰鬥服務紀錄。個人獎品由前端回報，無法保證已寫入存檔。跨場排行依玩家識別合計，同名角色可能分列。　<a href="history">查看 JSON</a></footer>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const number = n => n.toLocaleString("zh-TW"), rate = n => (100*n).toFixed(2)+"%";
+const fmt = new Intl.DateTimeFormat("zh-TW",{timeZone:"Asia/Taipei",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
+const when = ms => ms ? fmt.format(ms) : "—";
+const items = {4146:"蟻后卡片",2234:"后冠",2235:"王冠",2615:"防禦戒指",9149:"蟻后寵物蛋"};
+const item = id => items[id] ?? "未記錄";
+const quality = {3:"史詩",4:"傳說",5:"聖物"};
+const duration = e => {
+  if (!e.endedAt) return "—";
+  const secs=Math.floor((e.endedAt-e.startsAt)/1000);
+  return Math.floor(secs/60)+" 分 "+String(secs%60).padStart(2,"0")+" 秒";
+};
+const el = (tag,text,cls="") => {
+  const n=document.createElement(tag); n.className=cls;
+  if(text!=null)n.textContent=text;return n;
+};
+const hero = p => {
+  const v=el("span"); v.append(el("b",p.name),el("small","　"+p.job)); return v;
+};
+function table(root,columns,rows,numeric,empty) {
+  root.replaceChildren();
+  if(!rows.length){root.append(el("p",empty,"blank"));return;}
+  const box=el("table"), body=box.createTBody();
+  const row=(tr,values,type)=>{
+    values.forEach((v,i)=>{
+      const cell=el(type,null,numeric.includes(i)?"num":"");
+      cell.append(v);tr.append(cell);
+    });
+  };
+  row(box.createTHead().insertRow(),columns,"th");
+  for(const {cells,id} of rows){
+    const tr=body.insertRow();row(tr,cells,"td");
+    if(id){
+      tr.dataset.id=id;
+      tr.onclick=()=>openEvent(id,0,true);
+    }
+  }
+  root.append(box);
+}
+async function get(path){
+  const res=await fetch(path,{cache:"no-store"});
+  if(!res.ok)throw Error(String(res.status));
+  return res.json();
+}
+function stats(s){
+  $("draws").textContent="累計 "+number(s.draws)+" 次有效抽獎 · 不含逾時及未記錄獎品的場次";
+  $("rates").replaceChildren();
+  for(const id of [4146,2234,2235,2615]){
+    const count=s.counts[id], ratio=s.draws?count/s.draws:0;
+    const div=el("div",null,"rate"),track=el("div",null,"track"),bar=el("div");
+    bar.style.width=100*ratio+"%";track.append(bar);
+    div.append(el("span",item(id)),el("strong",s.draws?rate(ratio):"—"),track,el("small",number(count)+" 次"));$("rates").append(div);
+  }
+  $("streak").textContent="連續未出卡 "+s.streak+" 場　最長 "+s.longest+" 場　上次出卡 "+when(s.lastCardAt)+(s.unknown?"　獎品不明 "+s.unknown+" 場":"");
+}
+let mode="recent",offset=0,selected=null,first=0,seq=0,detailSeq=0;
+const size=24;
+function showPage(pager,prev,next,start,count,more){
+  $(prev).disabled=!start;$(next).disabled=!more;
+  $(pager).textContent=count?(start+1)+"–"+(start+count):"尚無紀錄";
+}
+function hideEvent(){
+  detailSeq++;selected=null;$("detail").hidden=true;
+  for(const tr of $("list").querySelectorAll("tr.selected"))tr.classList.remove("selected");
+}
+function error(){ $("status").textContent="暫時無法讀取紀錄，請按「重新整理」再試。"; }
+async function load(reset=false){
+  const token=++seq;
+  if(reset)offset=0;
+  const id=reset?null:selected;
+  hideEvent();$("status").textContent="";
+  const board=mode==="board";
+  $("recent").setAttribute("aria-pressed",!board);$("board").setAttribute("aria-pressed",board);
+  $("filters").hidden=!board;
+  try{
+    const [history,ranked]=await Promise.all([get("history?limit="+size+"&offset="+(board?0:offset)),board?get("leaderboard?"+new URLSearchParams({limit:size,offset,by:$("by").value,days:$("days").value})):null]);
+    if(token!==seq)return;
+    stats(history.lastHitStats);
+    if(board){
+      const rows=ranked.ranking.map(p=>({cells:["#"+p.rank,hero(p),number(p.points),number(p.pooled),number(p.hunts),number(p.lastHits),number(p.cards)]}));
+      table($("list"),["名次","玩家","討伐點","實際扣血","參戰場次","尾刀次數","蟻后卡片"],rows,[2,3,4,5,6],"這段期間還沒有符合條件的紀錄。");
+      showPage("page","prev","next",offset,rows.length,ranked.hasMore);
+    }else{
+      const rows=history.events.map(e=>({id:e.id,cells:[el("button",when(e.startsAt)),el("span",e.result==="defeated"?"擊敗":"逾時",e.result==="defeated"?"badge":""),
+        duration(e),number(e.players),number(e.max),e.lastHit?hero(e.lastHit):"—",
+        e.lastHit?.rank?"#"+e.lastHit.rank:"—",e.result==="defeated"?el("span",item(e.lastHit?.reward),e.lastHit?.reward===4146?"card":""):"—"]}));
+      table($("list"),["開場時間","結果","耗時","參戰","總血量","最後一擊","尾刀排名","伺服器獎品"],rows,[3,4],"目前沒有已結束的討伐。");
+      showPage("page","prev","next",offset,rows.length,offset+rows.length<history.total);
+      if(id&&rows.some(r=>r.id===id))await openEvent(id,first,false);
+    }
+  }catch{if(token===seq)error();}
+}
+function describe(items){
+  return items.map(x=>[quality[x.quality],item(x.id),x.count>1?"×"+x.count:""].filter(Boolean).join(" ")).join("、")||"—";
+}
+async function openEvent(id,start,scroll){
+  const token=++detailSeq;
+  $("status").textContent="";
+  try{
+    const data=await get("history/"+encodeURIComponent(id)+"?limit="+size+"&offset="+start);
+    if(token!==detailSeq)return;
+    const e=data.event,c=data.clientLoot;
+    selected=e.id;first=start;
+    for(const tr of $("list").querySelectorAll("[data-id]"))tr.classList.toggle("selected",tr.dataset.id===id);
+    $("detail").hidden=false;$("title").textContent=when(e.startsAt)+" · 個人貢獻";
+    $("outcome").textContent="剩餘血量 "+number(Math.round(e.left))+" / "+number(e.max)+"　下一場 "+number(e.nextPool)+"　前端結算回報 "+c.reported+" / "+c.registered+" 次登記";
+    $("loot").replaceChildren();
+    for(const [title,value] of [
+      ["最後一擊",e.lastHit?e.lastHit.name+" · "+item(e.lastHit.reward)+(c.lastHitReported?"（前端已回報）":"（未確認入帳）"):"—"],
+      ["鑽地掉落",c.reported?c.burrows+" 次鑽地 · "+describe(c.drops):"無回報"],
+      ["個人拾取",c.reported?describe(c.picked):"無回報"],
+      ["參與獎",c.reported?describe(c.participation):"無回報"],
+      ["貢獻獎",c.reported?describe(c.rank):"無回報"]
+    ])$("loot").append(el("dt",title),el("dd",value));
+    const rows=data.ranking.map(p=>{
+      const l=p.clientLoot, known=l?.reported, missing="無回報";
+      return {cells:["#"+p.rank,hero(p),number(p.points),number(p.pooled),rate(p.share),known?describe(l.drops):missing,known?describe(l.picked):missing,known?describe(l.participation):missing,known?describe(l.rank):missing]};
+    });
+    table($("scores"),["名次","玩家","討伐點","實際扣血","扣血佔比","主機掉落","拾取","參與獎","貢獻獎"],rows,[2,3,4],"這場沒有玩家取得討伐點。");
+    showPage("range","earlier","later",start,rows.length,start+rows.length<e.players);
+    if(scroll)$("detail").scrollIntoView({block:"start"});
+  }catch{if(token===detailSeq)error();}
+}
+$("recent").onclick=()=>{mode="recent";load(true)};
+$("board").onclick=()=>{mode="board";load(true)};
+$("days").onchange=$("by").onchange=()=>load(true);
+$("refresh").onclick=()=>load();
+$("prev").onclick=()=>{offset=Math.max(0,offset-size);load()};
+$("next").onclick=()=>{offset+=size;load()};
+$("earlier").onclick=()=>openEvent(selected,Math.max(0,first-size),true);
+$("later").onclick=()=>openEvent(selected,first+size,true);
+$("close").onclick=()=>{$("list").querySelector("tr.selected button")?.focus();hideEvent()};
+load();
+</script>
+</body>
+</html>

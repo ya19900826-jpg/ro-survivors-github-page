@@ -12,23 +12,26 @@ const stamp=new Intl.DateTimeFormat("zh-TW",{timeZone:"Asia/Taipei",year:"numeri
 const clock=new Intl.DateTimeFormat("zh-TW",{timeZone:"Asia/Taipei",hour:"2-digit",minute:"2-digit",
   second:"2-digit",hourCycle:"h23"});
 let client, view="pending", page=1, rows=[], selected, decision, generation=0;
-let searchTimer, busy=false, signedIn=false, warUrl, bossUrl;
+let searchTimer, busy=false, signedIn=false, warUrl, bossUrls={};
 const war=warDashboard({rpc,denied:()=>logout("戰鬥管理權限已變更，請重新登入。")});
-function section(isWar,boss=false) {
+// boss: "world" (世界王), "dungeon" (副本王) or null for the guild war.
+function section(isWar,boss=null) {
   clearTimeout(searchTimer);
   generation++;
   setBusy(false);
   byId("emblems-page").setAttribute("aria-pressed",String(!isWar));
   byId("war-page").setAttribute("aria-pressed",String(isWar&&!boss));
-  byId("boss-page").setAttribute("aria-pressed",String(boss));
+  byId("shared-boss-page").setAttribute("aria-pressed",String(boss==="world"));
+  byId("boss-page").setAttribute("aria-pressed",String(boss==="dungeon"));
   desk.hidden=isWar;
   byId("war").hidden=!isWar;
-  if(isWar)war.open(boss?bossUrl:warUrl,boss);
+  if(isWar)war.open(boss?bossUrls[boss]:warUrl,boss);
   else {war.close();void refresh();}
 }
 byId("emblems-page").onclick=()=>section(false);
 byId("war-page").onclick=()=>section(true);
-byId("boss-page").onclick=()=>section(true,true);
+byId("shared-boss-page").onclick=()=>section(true,"world");
+byId("boss-page").onclick=()=>section(true,"dungeon");
 async function enterAdmin(){
   const identity=await rpc("ro_war_admin_identity",{});
   if (!identity?.war && !identity?.emblems) return logout("此帳號沒有會徽審核權限或公會戰管理權限。");
@@ -39,7 +42,7 @@ async function enterAdmin(){
   byId("handle").textContent=identity.handle;
   byId("sections").hidden=!identity.war;
   byId("emblems-page").hidden=!identity.emblems;
-  byId("war-page").hidden=byId("boss-page").hidden=!identity.war;
+  byId("war-page").hidden=byId("shared-boss-page").hidden=byId("boss-page").hidden=!identity.war;
   section(!identity.emblems);
 }
 const storageKey="ro-emblem-admin-v1";
@@ -344,7 +347,7 @@ async function init(){
     const config=await (await fetch("./config.json",{cache:"no-store"})).json();
     const {supabaseUrl,publishableKey}=config;
     warUrl=config.warUrl;
-    bossUrl=config.bossUrl;
+    bossUrls={world:config.sharedBossUrl,dungeon:config.bossUrl};
     client=createClient(supabaseUrl,publishableKey,{
       auth:{storage:sessionStorage,storageKey,persistSession:true,detectSessionInUrl:false,autoRefreshToken:true},
       global:{fetch:(url,options)=>fetch(url,{...options,cache:"no-store",signal:AbortSignal.timeout(15000)})},

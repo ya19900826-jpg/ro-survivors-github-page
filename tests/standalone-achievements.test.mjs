@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
+import { hallChronicle, hallClearIds, KNIGHTS_STAGE } from "../ro-survivors-frontend-2026-12-02/standalone-glast-heim.js";
 
 const main = readFileSync(new URL("../ro-survivors-frontend-2026-12-02/build/main-B5fPZH1M.js", import.meta.url), "utf8");
 function extract(start, end) {
@@ -14,16 +15,17 @@ function extract(start, end) {
 function fixture({ saved = null, mvps = [], record = {} } = {}) {
   let achievements = structuredClone(saved);
   let hero = { id: "hero", job: "knight", promotion: "knight", level: 60, exp: 0, jobLevel: 20, jobExp: 0,
-    mvpsDefeated: mvps, inventory: [], cards: {}, record: {
+    mvpsDefeated: hallClearIds(mvps), inventory: [], cards: {}, record: {
       runs: 0, wins: 0, totalKills: 0, bestKills: 0, bestLevel: 0, bestTime: 0, ...record,
     } };
   const notifications = [];
   const context = {
+    hallChronicle,
     js: () => [structuredClone(hero)], aC: () => structuredClone(achievements),
     ad: state => { achievements = structuredClone(state); },
     oC: state => notifications.push(structuredClone(state)), syncStandaloneShadowDye() {},
     isStandaloneGame: () => true, _e: () => ({ rank: 2 }),
-    pt: { pyramid: { bosses: [{ id: "ghostring" }, { id: "deviling" }, { id: "osiris" }] } },
+    pt: { pyramid: { bosses: [{ id: "ghostring" }, { id: "deviling" }, { id: "osiris" }] }, gl_knt01: KNIGHTS_STAGE },
     Qu: (level, exp, gain) => [level, exp + gain], Wi: () => 50,
     kh: 99, Zr() {}, xh() {}, YI() {}, hB() {}, z_() {}, $o: n => n, hk: n => n,
     io: character => { hero = structuredClone(character); },
@@ -57,6 +59,17 @@ test("the tenth Osiris kill reaches ten exactly and preserves existing rewards a
   assert.equal(f.state().kills.osiris, 10);
   assert.deepEqual([f.state().totalKills, f.state().runs, f.state().wins], [73, 7, 5]);
   assert.deepEqual(f.state().dyes, ["Shadow"]);
+});
+
+test("a Dark Illusion clear continues Chivalry achievement progress without duplicate credit", () => {
+  const f = fixture({ mvps: ["abyss_commander"], saved: { kills: { abyss_commander: 9 }, seen: ["mvp_abyss_commander_1"] } });
+  const result = { stage: "gl_knt01", mvps: ["dark_illusion"], killsBy: { dark_illusion: 1 }, kills: 1 };
+  f.settle(result);
+  assert.deepEqual(f.state().kills, { dark_illusion: 10 });
+  assert.deepEqual(f.state().seen, ["mvp_dark_illusion_1"]);
+  assert.deepEqual(f.hero().mvpsDefeated, ["dark_illusion"]);
+  f.settle(result);
+  assert.deepEqual(f.state().kills, { dark_illusion: 11 });
 });
 
 test("legacy character records are imported before adding the current run exactly once", () => {

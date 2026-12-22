@@ -80,7 +80,7 @@ try{
  for(const p of people)await p.page.waitForFunction(()=>window.__duelTest.world()?.coop?.started,null,{timeout:20000});
  report.checks.push('one ready player cannot start; the server starts after both are ready and a three-second countdown');
  for(const p of people)assert.equal(await p.page.evaluate(()=>window.__duelTest.world().enemies.length),1,'the only target is the opposing character');
- await b.page.evaluate(()=>{const g=window.__duelTest.world();g.updateRunWeapons=()=>{};g.damageEnemy=()=>{};g.killEnemy=()=>{};g.updateEnemies=()=>{};});
+ await b.page.evaluate(()=>{const g=window.__duelTest.world();window.__duelDamage=g.damageEnemy;g.updateRunWeapons=()=>{};g.damageEnemy=()=>{};g.killEnemy=()=>{};g.updateEnemies=()=>{};});
  const before=room.pvp.view().players.find(p=>p.team===1).hp;
  await a.page.evaluate(()=>{const g=window.__duelTest.world(),e=g.enemies[0];g.player.x=e.x-35;g.player.y=e.y;});
  await a.page.waitForFunction(()=>{const g=window.__duelTest.world();return g.dmgLog.size>0;},null,{timeout:15000});
@@ -107,6 +107,25 @@ try{
   const damaged=room.pvp.view().players[1].hp;await b.page.evaluate(()=>window.__duelTest.world().healPlayer(8));
   for(let i=0;i<100&&room.pvp.view().players[1].hp<=damaged;i++)await a.page.waitForTimeout(20);
   assert.ok(Math.abs(room.pvp.view().players[1].hp-damaged-4)<.01,'native healing has one half-strength server receipt');
+  // Phendark's card treats the opposing player as Demi-Human.
+  const strike=async drain=>{
+    const [enemy,own]=room.pvp.view().players.map(p=>p.hp);
+    await b.page.evaluate(drain=>{
+      const g=window.__duelTest.world();
+      g.stats.lifesteal=0;g.stats.ext.hunterFlyChance=0;g.stats.ext.humanDrain=drain;
+      window.__duelDamage(g.enemies[0],400,{src:'atk_sword'});
+    },drain);
+    for(let i=0;i<100&&room.pvp.view().players[0].hp>=enemy;i++)await a.page.waitForTimeout(20);
+    // The heal follows the hit on the same socket. Allow it to arrive before comparing.
+    await a.page.waitForTimeout(200);
+    const [hit,healed]=room.pvp.view().players.map(p=>p.hp);
+    return {hit:enemy-hit,healed:healed-own};
+  };
+  const plain=await strike(0),drained=await strike(.01);
+  assert.ok(plain.hit>0&&drained.hit>0,JSON.stringify({plain,drained}));
+  assert.equal(plain.healed,0);
+  assert.ok(drained.healed>0,JSON.stringify({plain,drained}));
+  report.checks.push('Phendark drains HP from a melee hit on the opposing player through the server');
   report.checks.push('native Bastion absorbs damage without losing HP, High Orc reflects once through the journal, and native Heal receives exactly one scaled acknowledgement');
  }
 

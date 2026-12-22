@@ -61,6 +61,7 @@ GitHub 不允許 workflow 的內建權杖推送改到 `.github/workflows/` 的�
 | `scripts/ci-policy.mjs` | 哪些 job 要跑（`ciRouting`）、要不要完整測試與部署（`ciPolicy`） |
 | `scripts/ci-validate.mjs` | Validate 的內容比對、維護 PR 檢查、發布前快轉檢查，輸出 `full_tests`、`deploy`、`game_changed` |
 | `scripts/stage-pages.mjs` | 把遊戲資料夾（`GAME_DIRECTORY`）複製到 Pages 暫存區，並填入 `sw.js` 的快取版本 |
+| `scripts/custom-assets.mjs` | 部署時把 fork 的 `custom-assets/` 套用到暫存區，並修正引用舊素材的圖包。主專案只在這個資料夾保留 `README.md`，之後也不要修改或加入檔案，避免下游合併衝突。[使用說明](custom-assets.md) |
 | `scripts/precache.py` | 依實際檔案計算 `sw.js` 的 `SHELL`、`ASSETS`、`PRECACHE`；本機伺服器與部署共用，改它也會觸發重新發布 |
 | `scripts/auto-sync.mjs` | Auto Sync 的 `plan`、`waiting`、`sync`、`finish` 四個步驟，彼此用 `RUNNER_TEMP` 裡的狀態檔傳遞 |
 

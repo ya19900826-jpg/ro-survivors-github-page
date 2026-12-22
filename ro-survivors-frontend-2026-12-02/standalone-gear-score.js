@@ -1,4 +1,5 @@
-import { BLEED_ON_HIT, HIT_DRAIN_FRACTION, METEOR_ON_HIT, NIGHTMARE_CURSE, createTriggeredSkill } from "./standalone-card-triggers.js";
+import { BLEED_ON_HIT, HIT_DRAIN_FRACTION, METEOR_ON_HIT, NIGHTMARE_CURSE, SONIC_BLOW_ON_HIT, createTriggeredSkill } from "./standalone-card-triggers.js";
+import { GIANT_WHISPER, PRISON_SLEEP, PRISON_STUN } from "./standalone-glast-heim.js";
 import { PUNK, TIMEHOLDER } from "./standalone-clock-tower-cards.js";
 import { COOKIE_FEAST, MARIN_CHILL, PUMPKIN, ICE_TITAN_GUARD, ANTONIO_GIFT, GOBLIN_SNOWBALL, STORM_GUST, GARM_HOWL } from "./standalone-xmas-cards.js";
 
@@ -16,7 +17,7 @@ const HEAL_SHARE = 0.25; // healed max HP per minute, valued against max HP %
 // hits, or use the wearer's build to determine the value of the card itself.
 export function scoreTriggeredSkill(chance, skill, weights) {
   const { cfg, level, dmgScale } = skill;
-  const impacts = Math.round(cfg.ticks?.(level) ?? 1);
+  const impacts = Math.round(cfg.ticks?.(level) ?? cfg.burst?.() ?? 1);
   if (chance <= 0 || impacts <= 0) return 0;
   const damage = cfg.dmg(level) * dmgScale * impacts;
   const spread = cfg.scatter === false ? 0 : cfg.area?.(level) ?? 0;
@@ -41,25 +42,34 @@ export function scoreTriggeredSkill(chance, skill, weights) {
 function extendedScore(ext, weights, skills) {
   const {
     orcArcherChance = 0, orcDamage = 0, neutralResist = 0, demonResist = 0,
+    aliceGuard = 0, darkIllusion = 0, giantWhisper = 0,
     physicalBossDamage = 0, magicBossDamage = 0, physicalMobDamage = 0,
     punkSpeed = 0, clockGuard = 0, alarmHp = 0, timeholderMatk = 0,
     meleeReflect = 0, hunterFlyChance = 0,
     killerMantisChance = 0, darkLordMeteorChance = 0, mayaCounter = 0,
     basicAttackSpeed = 0, killExpBonus = 0, extraDamageTaken = 0, nightmareCurseChance = 0,
     silenceResist = 0, nightmareSlowResist = 0,
+    performerDamage = 0, sonicBlowChance = 0, counterStunChance = 0, counterSleepChance = 0, undeadExp = 0, humanDrain = 0,
     xmasCookieHeal = 0, xmasChillChance = 0, xmasFrozenDamage = 0, xmasRangedPhysicalDamage = 0, xmasPumpkin = 0,
     xmasIceGuard = 0, xmasGiftHeal = 0, xmasSnowball = 0, xmasLowHpGuard = 0, xmasStormGust = 0, xmasHowl = 0,
   } = ext;
   // All monsters grant this bonus. Keep its damage cost outside the limited-target discount.
   const killExpScore = killExpBonus * weights.expMult / (1 + extraDamageTaken);
   const limited = orcArcherChance * weights.expMult
+    + aliceGuard * weights.damageReduction / (1 + aliceGuard)
+    + giantWhisper * (GIANT_WHISPER.atk * (weights.atk ?? 0) + GIANT_WHISPER.hp * (weights.maxHpPct ?? 0)
+      + GIANT_WHISPER.crit * (weights.critChance ?? 0))
     + (silenceResist + nightmareSlowResist) * weights.stunChance * CONTROL_SHARE
-    + (orcDamage + physicalMobDamage + xmasFrozenDamage + xmasRangedPhysicalDamage) * weights.damageMult
+    + undeadExp * weights.expMult + humanDrain * (weights.lifesteal ?? 0)
+    + (performerDamage + orcDamage + physicalMobDamage + xmasFrozenDamage + xmasRangedPhysicalDamage) * weights.damageMult
     + (neutralResist + demonResist + clockGuard + xmasLowHpGuard) * weights.damageReduction
     // The pumpkin repeats one critical hit on the enemies around the target.
     + (xmasPumpkin ? xmasPumpkin * (weights.areaMult ?? 0) * PUMPKIN.radius / (RANGE_UNIT + PUMPKIN.radius) : 0);
   const triggered = darkLordMeteorChance
     ? scoreTriggeredSkill(darkLordMeteorChance, createTriggeredSkill(skills, METEOR_ON_HIT), weights)
+    : 0;
+  const sonic = sonicBlowChance
+    ? scoreTriggeredSkill(sonicBlowChance, createTriggeredSkill(skills, SONIC_BLOW_ON_HIT), weights)
     : 0;
   // HP-based damage is measured in multiples of max HP, avoiding a GS
   // feedback loop when other equipment or buffs change the player's HP.
@@ -69,7 +79,11 @@ function extendedScore(ext, weights, skills) {
     NIGHTMARE_CURSE.mark * NIGHTMARE_CURSE.markTime * weights.damageMult
     + .5 * NIGHTMARE_CURSE.slow * weights.stunChance * CONTROL_SHARE
   );
-  return limited * LIMITED_TARGET_SHARE + killExpScore + curse
+  // Damage ends a sleep early, so count half of its duration.
+  const counter = (counterStunChance * PRISON_STUN.seconds + counterSleepChance * PRISON_SLEEP.seconds * .5)
+    * weights.stunChance * CONTROL_SHARE;
+  return limited * LIMITED_TARGET_SHARE + killExpScore + curse + sonic + counter
+    + darkIllusion * (weights.castHaste ?? 0)
     + basicAttackSpeed * (weights.basicAttackSpeed ?? 0)
     + (physicalBossDamage + magicBossDamage) * weights.bossEliteMult
     + alarmHp * (weights.maxHpPct ?? 0)

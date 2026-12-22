@@ -23,7 +23,7 @@ export async function buildEmblemAdmin(out) {
   const policy="default-src 'none'; base-uri 'none'; form-action 'none'; script-src 'self'; "+
     "style-src 'self'; img-src 'self' data:; connect-src 'self' "+endpoint.origin+" "+war.origin;
   await writeFile(join(out,"index.html"),html.replace("__ADMIN_CSP__",policy));
-  await writeFile(join(out,"config.json"),JSON.stringify({supabaseUrl:endpoint.origin,publishableKey,warUrl:war.href,bossUrl:new URL("world-boss/control",serverUrl).href}));
+  await writeFile(join(out,"config.json"),JSON.stringify({supabaseUrl:endpoint.origin,publishableKey,warUrl:war.href,sharedBossUrl:new URL("shared-boss/control",serverUrl).href,bossUrl:new URL("world-boss/control",serverUrl).href}));
   await writeFile(join(out,"_headers"),"/*\n  X-Content-Type-Options: nosniff\n  X-Frame-Options: DENY\n"+
     "  Referrer-Policy: no-referrer\n  Cache-Control: no-store\n  Content-Security-Policy: "+policy+"; frame-ancestors 'none'\n");
 }

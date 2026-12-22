@@ -14,11 +14,12 @@ function extract(start,end){
 const native=vm.createContext({
   H:{play(){},music(){}},ns:{kill:[]},
   checkpointImportantRun(game){game.checkpoint=Array.from(game.runBalls);},
+  jr:{zombie_prisoner:{race:"undead"},rybio:{race:"demon"}},
   sR:{dancing_dragon:0,rice_cake_boy:0,spring_rabbit:0,bacsojin:1,dark_snake_lord:2},
 });
 vm.runInContext(`class FestivalWorld {
   ${extract("netKill(e){","netZenyDrop(")}
-  ${extract("monsterCardExp() {","reflectHighOrcHit(")}
+  ${extract("monsterCardExp(enemy) {","reflectHighOrcHit(")}
   ${extract("payKill(e){","replicaDeath(")}
   ${extract("replicaDeath(e){","damageMultiplier(")}
   ${extract("seasonBall(enemy){","\ndropPickup(e,t")}
@@ -43,6 +44,18 @@ function fixture(){
   return {game,drops,enemy};
 }
 const balls=game=>Array.from(game.runBalls);
+
+test("Undead EXP cards raise each member's own EXP for local and shared kills",()=>{
+  for(const shared of [false,true])for(const [id,expected] of [["zombie_prisoner",130],["rybio",120]]){
+    const f=fixture(),gained=[];
+    Object.assign(f.game,{script:{},charExp:{kill:(level,exp)=>gained.push(Math.round(exp))},
+      stats:{ext:{killExpBonus:.2,undeadExp:.1}}});
+    const mob=f.enemy(id);
+    mob.def={id,level:70,exp:100};
+    if(shared)f.game.netKill(mob);else f.game.killEnemy(mob);
+    assert.deepEqual(gained,[expected],id);
+  }
+});
 
 test("a solo festival checkpoint includes the awarded ball",()=>{
   const f=fixture();

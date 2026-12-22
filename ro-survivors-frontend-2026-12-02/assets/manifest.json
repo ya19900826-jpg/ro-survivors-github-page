@@ -322,7 +322,22 @@
     "xmas_orc": "sprites/xmas/xmas_orc.json",
     "knight_of_windstorm": "sprites/xmas/knight_of_windstorm.json",
     "garm": "sprites/xmas/garm.json",
-    "npc_santa": "sprites/xmas/npc_santa.json"
+    "npc_santa": "sprites/xmas/npc_santa.json",
+    "raydric": "sprites/gl_knt01/raydric.json",
+    "raydric_archer": "sprites/gl_knt01/raydric_archer.json",
+    "alice": "sprites/gl_knt01/alice.json",
+    "whisper_boss": "sprites/gl_knt01/whisper_boss.json",
+    "alice_pet": "sprites/alice_pet.json",
+    "aliza_pet": "sprites/aliza_pet.json",
+    "dark_illusion": "sprites/gl_knt01/dark_illusion.json",
+    "skel_prisoner": "sprites/gl_prison1/skel_prisoner.json",
+    "zombie_prisoner": "sprites/gl_prison1/zombie_prisoner.json",
+    "injustice": "sprites/gl_prison1/injustice.json",
+    "rybio": "sprites/gl_prison1/rybio.json",
+    "phendark": "sprites/gl_prison1/phendark.json",
+    "zealotus": "sprites/gl_prison1/zealotus.json",
+    "fx_sleep": "sprites/fx_sleep.json",
+    "zealotus_pet": "sprites/zealotus_pet.json"
   },
   "icons": {
     "job_knight": "icons/job_knight.png",
@@ -2413,7 +2428,34 @@
     "xmas_garm_stand": "sounds/xmas/xmas_garm_stand.wav",
     "xmas_garm_move1": "sounds/xmas/xmas_garm_move1.wav",
     "xmas_garm_move2": "sounds/xmas/xmas_garm_move2.wav",
-    "xmas_garm_attack": "sounds/xmas/xmas_garm_attack.wav"
+    "xmas_garm_attack": "sounds/xmas/xmas_garm_attack.wav",
+    "gl_knt01_raydric_move": "sounds/gl_knt01/gl_knt01_raydric_move.wav",
+    "gl_knt01_raydric_attack": "sounds/gl_knt01/gl_knt01_raydric_attack.wav",
+    "gl_knt01_raydric_damage": "sounds/gl_knt01/gl_knt01_raydric_damage.wav",
+    "gl_knt01_raydric_die": "sounds/gl_knt01/gl_knt01_raydric_die.wav",
+    "gl_knt01_attack_bow1": "sounds/gl_knt01/gl_knt01_attack_bow1.wav",
+    "gl_knt01_attack_bow2": "sounds/gl_knt01/gl_knt01_attack_bow2.wav",
+    "pets_alice_stand": "sounds/pets/pets_alice_stand.wav",
+    "pets_alice_move1": "sounds/pets/pets_alice_move1.wav",
+    "pets_alice_move2": "sounds/pets/pets_alice_move2.wav",
+    "gl_prison1_skel_prisoner_stand": "sounds/gl_prison1/gl_prison1_skel_prisoner_stand.wav",
+    "gl_prison1_zombie_prisoner_move2": "sounds/gl_prison1/gl_prison1_zombie_prisoner_move2.wav",
+    "gl_prison1_zombie_prisoner_move1": "sounds/gl_prison1/gl_prison1_zombie_prisoner_move1.wav",
+    "gl_prison1_monster_skelton": "sounds/monster_skelton.wav",
+    "gl_prison1_skel_prisoner_die": "sounds/gl_prison1/gl_prison1_skel_prisoner_die.wav",
+    "gl_prison1_zombie_prisoner_stand": "sounds/gl_prison1/gl_prison1_skel_prisoner_stand.wav",
+    "gl_prison1_zombie_prisoner_attack": "sounds/gl_prison1/gl_prison1_zombie_prisoner_attack.wav",
+    "gl_prison1_monster_zombie": "sounds/glast_heim/glast_heim_monster_zombie.wav",
+    "gl_prison1_zombie_prisoner_die": "sounds/gl_prison1/gl_prison1_zombie_prisoner_die.wav",
+    "gl_prison1_injustice_move": "sounds/gl_prison1/gl_prison1_injustice_move.wav",
+    "gl_prison1_injustice_attack": "sounds/gl_prison1/gl_prison1_injustice_attack.wav",
+    "gl_prison1_monster_flesh": "sounds/monster_flesh.wav",
+    "gl_prison1_injustice_die": "sounds/gl_prison1/gl_prison1_injustice_die.wav",
+    "gl_prison1_libio_stand": "sounds/gl_prison1/gl_prison1_libio_stand.wav",
+    "gl_prison1_libio_attack": "sounds/gl_prison1/gl_prison1_libio_attack.wav",
+    "gl_prison1_pendalk_stand": "sounds/gl_prison1/gl_prison1_pendalk_stand.wav",
+    "gl_prison1_whip": "sounds/gl_prison1/gl_prison1_whip.wav",
+    "gl_prison1_chain": "sounds/gl_prison1/gl_prison1_chain.wav"
   },
   "bgm": {
     "field": "bgm/field.mp3",
@@ -2467,7 +2509,9 @@
     "c_tower2": "maps/c_tower2/map.json",
     "lhz_dun01": "maps/lhz_dun01/map.json",
     "lhz_dun01_arena": "maps/lhz_dun01/arena/map.json",
-    "xmas_fild01": "maps/xmas_fild01/map.json"
+    "xmas_fild01": "maps/xmas_fild01/map.json",
+    "gl_knt01": "maps/gl_knt01/map.json",
+    "gl_prison1": "maps/gl_prison1/map.json"
   },
   "characters": {
     "bodies": {
@@ -13297,6 +13341,36 @@
         "_______________________",
         "Weight: 0"
       ]
+    },
+    "9027": {
+      "name": "Alice Egg",
+      "slots": 0,
+      "icon": "items/9004.png",
+      "art": "items/9027_art.png",
+      "description": [
+        "Alice's egg hatches at the end of the expedition.",
+        "Type: Monster Egg"
+      ]
+    },
+    "9120": {
+      "name": "Aliza Egg",
+      "slots": 0,
+      "icon": "items/9004.png",
+      "art": "items/9027_art.png",
+      "description": [
+        "Aliza evolves from Alice at the Pet Keeper.",
+        "Type: Monster Egg"
+      ]
+    },
+    "9026": {
+      "name": "Zealotus Egg",
+      "slots": 0,
+      "icon": "items/9004.png",
+      "art": "items/9027_art.png",
+      "description": [
+        "Zealotus's egg hatches at the end of the expedition.",
+        "Type: Monster Egg"
+      ]
     }
   },
   "cards": {
@@ -14975,9 +15049,8 @@
       "name": "Rideword Card",
       "image": "cards/4185.png",
       "description": [
-        "INT +2.",
+        "INT +1.",
         "Acolyte classes gain an additional 1 INT and 1 Armor.",
-        "Does not stack with another copy of this card.",
         "_______________________",
         "Type: Card",
         "Compound on: Headgear",
@@ -15224,6 +15297,137 @@
         "_______________________",
         "Type: Card",
         "Compound on: Accessory",
+        "Weight: 1"
+      ]
+    },
+    "4133": {
+      "name": "Raydric Card",
+      "image": "cards/4133.png",
+      "description": [
+        "Take 20% less damage from Neutral monsters.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Garment",
+        "Weight: 1"
+      ]
+    },
+    "4187": {
+      "name": "Raydric Archer Card",
+      "image": "cards/4187.png",
+      "description": [
+        "DEX +2.",
+        "Basic attack speed +5%.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Accessory",
+        "Weight: 1"
+      ]
+    },
+    "4253": {
+      "name": "Alice Card",
+      "image": "cards/4253.png",
+      "description": [
+        "Take 40% less physical damage from minibosses and MVPs.",
+        "Take 40% more physical damage from normal and elite monsters.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Shield",
+        "Weight: 1"
+      ]
+    },
+    "4303": {
+      "name": "Giant Whisper Card",
+      "image": "cards/4303.png",
+      "description": [
+        "Dodge +2%.",
+        "Base STR 80 or higher grants ATK +20.",
+        "Base VIT 80 or higher grants Max HP +3%.",
+        "Base LUK 80 or higher grants Critical Chance +3%.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Garment",
+        "Weight: 1"
+      ]
+    },
+    "4169": {
+      "name": "Dark Illusion Card",
+      "image": "cards/4169.png",
+      "description": [
+        "Cast time -20%.",
+        "With Dark Lord Card, Max HP +10%.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Headgear",
+        "Weight: 1"
+      ]
+    },
+    "4194": {
+      "name": "Rybio Card",
+      "image": "cards/4194.png",
+      "description": [
+        "3% chance when physically hit to stun the attacker for 2 seconds.",
+        "Base DEX 77 or higher raises the chance to 9%.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Armor",
+        "Weight: 1"
+      ]
+    },
+    "4222": {
+      "name": "Skeleton Prisoner Card",
+      "image": "cards/4222.png",
+      "description": [
+        "3% chance when physically hit to put the attacker to sleep for 3 seconds.",
+        "Any damage wakes it.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Armor",
+        "Weight: 1"
+      ]
+    },
+    "4268": {
+      "name": "Injustice Card",
+      "image": "cards/4268.png",
+      "description": [
+        "8% chance on a physical hit to cast Level 1 Sonic Blow on that enemy.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Weapon",
+        "Weight: 1"
+      ]
+    },
+    "4275": {
+      "name": "Zombie Prisoner Card",
+      "image": "cards/4275.png",
+      "description": [
+        "EXP from Undead monsters +10%.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Shoes",
+        "Weight: 1"
+      ]
+    },
+    "4277": {
+      "name": "Zealotus Card",
+      "image": "cards/4277.png",
+      "description": [
+        "LUK +2.",
+        "Arrow Vulcan and Dissonance damage +10%.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Shield",
+        "Weight: 1"
+      ]
+    },
+    "4329": {
+      "name": "Phendark Card",
+      "image": "cards/4329.png",
+      "description": [
+        "Melee physical attacks absorb 1% of the damage dealt to Demi-Human monsters and players as HP.",
+        "Shares the lifesteal cap.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Weapon",
         "Weight: 1"
       ]
     }
@@ -21238,6 +21442,7 @@
     "tex_fury_super2": "fxtex/tex_fury_super2.png",
     "tex_fury_super3": "fxtex/tex_fury_super3.png",
     "tex_fury_super4": "fxtex/tex_fury_super4.png",
-    "tex_fury_super5": "fxtex/tex_fury_super5.png"
+    "tex_fury_super5": "fxtex/tex_fury_super5.png",
+    "tex_prison_chain": "fxtex/tex_prison_chain.png"
   }
 }

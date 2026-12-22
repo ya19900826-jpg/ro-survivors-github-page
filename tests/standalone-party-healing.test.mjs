@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {hasInjuredPartyMate,partyPotionTarget,applyPartyPotion,consumePartySupport,sharePartyHealPulse,sharePartyHealingZone} from "../ro-survivors-frontend-2026-12-02/standalone-party-healing.js";
+import {supportTeam,hasInjuredPartyMate,partyPotionTarget,applyPartyPotion,consumePartySupport,sharePartyHealPulse,sharePartyHealingZone} from "../ro-survivors-frontend-2026-12-02/standalone-party-healing.js";
 import {validateBattleData} from "../ro-survivors-frontend-2026-12-02/standalone-party-protocol.js";
 
 function game() {
@@ -64,4 +64,19 @@ test("self potions keep the existing healing cap and buff, while regular support
   assert.equal(g.hp,100);assert.equal(packets.length,0);assert.deepEqual(buffs,[['regen',2,5,'potion_pitcher']]);
   const legacy={src:'heal',heal:100};assert.equal(consumePartySupport(g,legacy),legacy);
   for(const amount of [NaN,Infinity,-1,0]){applyPartyPotion(g,{self:false,mid:2},amount);assert.equal(packets.length,0);}
+});
+
+test("a party on the shared world boss map shares support without a party battle",()=>{
+  const {game:g,packets,mate}=game();delete g.coop;delete g.standaloneParty;
+  g.huntTeam={me:4,started:true,link:{online:true},mates:new Map([[0,{...mate(.5,1),name:"友"}]])};
+  assert.equal(supportTeam(g),g.huntTeam);
+  assert.equal(hasInjuredPartyMate(g),true);
+  // HP arrives as a share of 1, which is all the target choice needs. Seat 0 is a real one.
+  assert.deepEqual(partyPotionTarget(g),{mid:0,self:false,hp:.5,maxHp:1});
+  applyPartyPotion(g,partyPotionTarget(g),25);sharePartyHealPulse(g,100);sharePartyHealingZone(g,"sanctuary",1,2,3,4);
+  assert.deepEqual(packets.map(p=>p.src),["potion_pitcher","heal","sanctuary"]);
+  const {game:friend}=game();delete friend.coop;delete friend.standaloneParty;friend.huntTeam={me:0};
+  assert.equal(consumePartySupport(friend,packets[0]).heal,25);
+  g.huntTeam.link.online=false;assert.equal(hasInjuredPartyMate(g),false);
+  delete g.huntTeam;sharePartyHealPulse(g,100);assert.equal(packets.length,3,"alone, nothing is sent");
 });

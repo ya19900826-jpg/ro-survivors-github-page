@@ -43,7 +43,7 @@ const url = await new Promise((resolve, reject) => {
 });
 
 const hook = `
-window.__wbTest={st,io,OI,II,_e,An,Xe,Bc,Pt,Ca,jt,Zt,dg,Lh,ig,vb,yg,
+window.__wbTest={stageEnemyDamage,st,io,OI,II,_e,An,Xe,Bc,Pt,Ca,jt,Zt,dg,Lh,ig,vb,yg,
  make(job,id='wb-test'){const c={...OI(job),id,name:'世界王測試',slot:0,job,look:{gender:'m',hair:1,hairColor:0,cloth:0},
   record:II(),createdAt:Date.now(),level:50,jobLevel:50};if((_e(job).rank??1)===2)c.promotion=job;io(c);return st(id);},
  app:Es,getWorld:()=>W,close:cl,start:Zi,hideSplash:()=>Gt.hide(),openSpecialDungeons,
@@ -105,7 +105,7 @@ try {
   });
   assert.match(sync.messages[0], /連線中斷/);
   assert.match(sync.messages[1], /請求逾時/);
-  assert.match(sync.messages[2], /世界王服務暫時無法使用/);
+  assert.match(sync.messages[2], /討伐服務暫時無法使用/);
   assert.match(sync.messages[3], /伺服器限流.*0:10.*重試/);
   assert.doesNotMatch(sync.messages.join(" "), /待確認|待補送/);
   assert.deepEqual(sync.messages.slice(4), ["", ""]);
@@ -123,7 +123,7 @@ try {
     window.fetch = original;
     const state = { world: !!document.querySelector("#sd-detail [data-world]"), mode: !!document.querySelector("[data-nest]"),
       disabled:document.querySelector("#sd-go").disabled,
-      asked: asked.filter(url => url.includes("world-boss")).length };
+      asked: asked.filter(url => /world-boss|shared-boss/.test(url)).length };
     document.querySelector("#sd-close").click();
     return state;
   });
@@ -246,7 +246,7 @@ try {
     document.querySelector('#sd-list .stg-card[data-stage="ant_nest"]').click();
     for (let i = 0; i < 100 && !document.querySelector("#sd-detail .wb-head"); i++) await new Promise(r => setTimeout(r, 50));
     if (document.querySelector("[data-nest]") || document.querySelector("#sd-go").disabled ||
-        document.querySelector("#sd-detail .stg-banner-text b").textContent !== "螞蟻地獄")
+        document.querySelector("#sd-detail .stg-banner-text b").textContent !== "副本王：蟻后")
       throw Error("Ant Hell should have one direct departure");
     const note = document.querySelector('#sd-detail [data-out="nest"]').textContent;
     const card = document.querySelector('#sd-detail .stg-boss[data-mob="maya"] small').textContent;
@@ -289,7 +289,7 @@ try {
     t.run(w, 1);
     state.eliteEvery = w.eliteEvery;
     const maya = w.bosses.find(b => b.def.id === "maya");
-    state.queen = maya ? { at: Math.round(w.time), fromSpot: Math.round(Math.hypot(maya.x - mvp.x, maya.y - mvp.y)), scale: maya.def.scale, radius: maya.def.radius,
+    state.queen = maya ? { at: Math.round(w.time), fromSpot: Math.round(Math.hypot(maya.x - mvp.x, maya.y - mvp.y)), scale: maya.def.scale, radius: maya.def.radius, drawn: maya.sprite.scale.x, attack: maya.damage / t.stageEnemyDamage(w, { def: maya.def, damage: maya.def.damage }),
       fromPlayer: Math.round(Math.hypot(maya.x - w.player.x, maya.y - w.player.y)), hud: !!document.querySelector("#wb-hud") } : null;
     // Unlike a stage's final MVP, the queen does not stop the waves: ants keep coming to level on.
     t.run(w, 300);
@@ -304,7 +304,7 @@ try {
     throw Error("World boss entry did not start at the standard difficulty: " + JSON.stringify(entry));
   console.log("Blocked states:", JSON.stringify(blocked));
   const L = entry.layout, Q = entry.queen;
-  if (L.bossAt !== 0 || L.fromStart > 64 || L.mapCentre > 20 || !Q || Q.fromSpot > 120 || Q.scale !== 2 || Q.radius !== 72 || !Q.hud)
+  if (L.bossAt !== 0 || L.fromStart > 64 || L.mapCentre > 20 || !Q || Q.fromSpot > 120 || Q.scale !== 2 || Q.radius !== 72 || Q.drawn !== 2 || Q.attack !== 1 || !Q.hud)
     throw Error("World layout: " + JSON.stringify({ L, Q }));
   if (entry.eliteEvery !== 15 || entry.afterQueen < 15)
     throw Error("The ant waves stopped during the hunt");

@@ -1,4 +1,4 @@
-import {isProgressKey, progressStorage} from "./save-storage.js";
+import {isProgressKey, mailKey, validMailState, progressStorage} from "./save-storage.js";
 import {maxFileBytes} from "./save-code.js";
 import {saveHistory} from "./save-history.js";
 import {guestPrefix, savePrefix, writeSaveJSON} from "./save-slots.js";
@@ -112,6 +112,7 @@ function readSave(text, rules) {
   for (const [key, value] of Object.entries(data)) {
     if (key === charactersKey) continue;
     if (!isProgressKey(key)) throw new Error("Unknown save entry");
+    if (key === mailKey && !validMailState(value)) throw new Error("Invalid mail status");
     if (key === accountKey && !validAccount(value)) throw new Error("Invalid inventory");
     if (key === petsKey && (!isRecord(value) || !isRecord(value.pets))) throw new Error("Invalid pets");
     if (key === achievementsKey && !isRecord(value)) throw new Error("Invalid achievements");

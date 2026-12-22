@@ -35,8 +35,8 @@ test("Ant Hell is a special dungeon, not an expedition stage or Ms008 boss", () 
   assert.equal(ANT_NEST_WORLD_LAYOUT.keepWaves, true);
   assert.equal(ANT_NEST_SCRIPT.map, "anthell02");
   assert.equal(ANT_NEST_SCRIPT.bgm, "ant_hell");
-  // The special dungeon panel offers both runs, and the south gate launches whichever is chosen.
-  assert.match(main, /data-stage="\$\{ANT_NEST_STAGE\}"/);
+  // The special dungeon panel offers Ms008 and both boss events, and the south gate launches whichever is chosen.
+  assert.match(main, /huntModes=\{shared_boss:"world",\[ANT_NEST_STAGE\]:"dungeon"\}/);
   assert.match(main, /openSpecialDungeons\(characterId, \(_, stage = Ou\) => solo\(specialDungeonNpcName\(\), guard => launchSouthGateStage\(characterId, onBack, guard, stage, specialDungeonNpcName\(\)\)\), getParty\)/);
   assert.match(main, /function specialDungeonGo\(a,stage=Ou\)\{if\(stage===Ou\)return HV\(a\);/);
   assert.equal(antHellText("zh-TW","Nido de hormigas"), "螞蟻地獄");

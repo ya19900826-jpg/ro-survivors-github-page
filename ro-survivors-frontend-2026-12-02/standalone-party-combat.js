@@ -6,10 +6,24 @@ import {FESTIVAL_BALLS, validPartyJewels} from "./standalone-party-protocol.js";
 // Keep summon power at index 7. A negative burst time means phase one,
 // zero means the boss is enraged and the invulnerable part has ended.
 export function partySpawnExtras(game, enemy) {
+  // The wave and its scaling are fixed when the host spawns a mob. A client
+  // joining later can't recover those values from the current battle clock.
+  // Send the damage before temporary totem / revenge buffs.
+  if (game.script?.syncWaveStats && !enemy.def.boss && !enemy.def.t3)
+    return [enemy.summonPower ?? 1, enemy.t3Dmg || enemy.damage, enemy.gemMult];
   if (!enemy.tierFury && !enemy.def.bossMelee) return summonPowerRow(enemy);
   const timers = captureBossFury(game, enemy);
   return [enemy.summonPower ?? 1, timers.furyLeft ?? -1, timers.frenzyCooldownLeft ?? 0,
     timers.frenzyLeft ?? 0, timers.meleeCooldown ?? 0];
+}
+
+export function restorePartyWaveStats(game, enemy, row) {
+  if (!game.script?.syncWaveStats || enemy.def.boss || enemy.def.t3 || row?.length !== 10) return;
+  const damage = row[8], gemMult = row[9];
+  if (Number.isSafeInteger(damage) && damage > 0 && Number.isFinite(gemMult) && gemMult > 0) {
+    enemy.damage = damage;
+    enemy.gemMult = gemMult;
+  }
 }
 
 export function partyBossTimers(row) {
@@ -64,8 +78,8 @@ export function partyExtraGemChance(stats, mates) {
 // per-run lock because the host sees the pickup before its receipt arrives.
 export function createPartyEggs(game, pets) {
   const owned = new Set([...game.noEgg].map(id => pets[id]?.egg));
-  const {waves, bosses, rare} = game.script;
-  const monsters = new Set([...waves.flatMap(w => w.pool), ...bosses.map(b => b.id), rare?.id]);
+  const {waves, bosses, rare, rareMob} = game.script;
+  const monsters = new Set([...waves.flatMap(w => w.pool), ...bosses.map(b => b.id), rare?.id, rareMob?.id]);
   const needed = [];
   for (const id of monsters) {
     const pet = pets[id];

@@ -35,6 +35,8 @@ export function guildDatabase(accounts,channels,reviewer,warAdmin) {
     pg("","-f","server/guild-directory.sql");
     pg("","-f","server/guild-request-names.sql");
     pg("","-f","server/guild-application-chat.sql");
+    pg("","-f","server/guild-last-online.sql");
+    pg("","-f","server/guild-rename.sql");
     pg("","-f","tests/guilds.sql");
     pg("","-f","tests/guild-directory.sql");
     pg("","-f","tests/guild-emblem-admin.sql");
@@ -43,6 +45,7 @@ export function guildDatabase(accounts,channels,reviewer,warAdmin) {
     pg("","-f","tests/guild-research.sql");
     pg("","-f","tests/guild-members.sql");
     pg("","-f","tests/guild-application-chat.sql");
+    pg("","-f","tests/guild-rename.sql");
     pg("","-f","tests/chat-history.sql");
     for(const a of accounts) {
       sessions.set(a,{sub:a.id,session_id:randomUUID()});
@@ -104,7 +107,7 @@ export function guildDatabase(accounts,channels,reviewer,warAdmin) {
     // enough for the other acceptance to contend for the same guild row.
     const guild = randomUUID();
     const players = Array.from({length:13},()=>randomUUID());
-    pg("insert into ro_guard.guilds(id,name,emblem) values(:'id','南門先鋒隊',0);" +
+    pg("insert into ro_guard.guilds(id,name,emblem) values(:'id','南門籌備隊',0);" +
       "insert into ro_guard.guild_roles values(:'id',0,'Master',true,true,true),(:'id',3,'Member',false,false,false);",
       "-v","id="+guild);
     const jobs=[];
@@ -148,7 +151,14 @@ export function guildDatabase(accounts,channels,reviewer,warAdmin) {
     assert.equal(pg("select points from ro_guard.guild_benefits where id=:'id';","-v","id="+guild),"1");
     // Keep the 12-seat fixture full regardless of which upgrade won the race.
     pg("update ro_guard.guilds set research=array_replace(research,'expand','recall') where id=:'id';","-v","id="+guild);
-    console.log("SQL authorization, chat history, concurrent seat, research point and crystal upgrade checks passed.");
+    // Only one of two simultaneous submissions may start the guild's cooldown.
+    const rename=()=>promisify(execFile)("psql",[...options,"-c",
+      "begin;set local role authenticated;set local request.jwt.claims='"+claims+"';"+
+      "select ro_guild_action('rename',jsonb_build_object('member_id','"+member+"','value','南門先鋒隊'));"+
+      "select pg_sleep(0.2);commit;"]);
+    const renames=await Promise.all([rename(),rename()]);
+    assert.deepEqual(renames.map(r=>r.stdout.trim()).sort(),["ok","rename_cooldown"]);
+    console.log("SQL authorization, chat history, concurrent seat, research, crystal upgrade and rename checks passed.");
   }
   const redeem=token=>JSON.parse(pg("set role anon;select coalesce(ro_redeem_guild_war_pass(:'token'),'null'::jsonb);","-v","token="+token));
   const redeemAdmin=token=>pg("set role anon;select ro_redeem_war_admin_pass(:'token'::uuid);","-v","token="+token);
@@ -166,7 +176,8 @@ export function guildDatabase(accounts,channels,reviewer,warAdmin) {
     notifyGuilds();
   }
   function setOffline(account,offline) {
-    pg("update public.ro_cloud_leases set expires_at=now()+:'duration'::interval where owner_id=:'id';",
+    return pg("update public.ro_cloud_leases set expires_at=now()+:'duration'::interval where owner_id=:'id' "+
+      "returning to_char(expires_at at time zone 'Asia/Taipei','YYYY/MM/DD HH24:MI');",
       "-v","id="+account.id,"-v","duration="+(offline?"-1 second":"60 seconds"));
   }
   function warProgress(account,captures,kills){

@@ -11,6 +11,7 @@ await mkdir(results, { recursive: true });
 const server = spawn("python3", ["serve_local.py", "--no-browser", "--port", "0"], { cwd: fileURLToPath(root) });
 const chars = "ro-survivors.characters.v1";
 const account = "ro-survivors.account.v1";
+const mail = "ro-survivors.mail.v1";
 let browser, page;
 try {
   const url = await new Promise((resolve, reject) => {
@@ -92,6 +93,7 @@ try {
   };
   await enter();
   await page.evaluate(() => window.makeSaveFixture());
+  await page.evaluate(key => window.testProgress.setItem(key, JSON.stringify({welcome:"read",festival:"deleted"})), mail);
   await checkTitleButtons();
   await page.screenshot({path:results+"/select.png"});
   assert.deepEqual(await history(), []);
@@ -104,6 +106,7 @@ try {
   await confirm();
   const original = JSON.parse(await readFile(await (await file).path(), "utf8"));
   assert.equal(original.data[chars][0].level, 12);
+  assert.deepEqual(original.data[mail], {welcome:"read",festival:"deleted"});
   const downloads = [];
   page.on("download", item => downloads.push(item.suggestedFilename()));
   const confirmImport = async previousLevel => {
@@ -134,6 +137,7 @@ try {
   await close();
 
   await setLevel(15);
+  await page.evaluate(key => window.testProgress.removeItem(key), mail);
   await click("#save-paste-code");
   await area.fill("not a code");
   await click(".save-panel button.primary");
@@ -153,6 +157,7 @@ try {
   await page.locator("#npc-options .primary").waitFor();
   await confirmImport(15);
   assert.equal(await current(), 12);
+  assert.deepEqual(await page.evaluate(key => JSON.parse(window.testProgress.getItem(key)), mail), original.data[mail]);
   assert.match((await history())[0], /匯入前.*Lv.15/);
   await close();
 
@@ -163,6 +168,9 @@ try {
     });
   };
   await loadFile({...original, data:{...original.data, invalid:1}});
+  await page.locator("#npc-text").filter({hasText:"相容"}).waitFor();
+  await close();
+  await loadFile({...original, data:{...original.data, [mail]:{notice:"invalid"}}});
   await page.locator("#npc-text").filter({hasText:"相容"}).waitFor();
   await close();
   const otherJob = structuredClone(original);

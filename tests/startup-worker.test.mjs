@@ -153,3 +153,63 @@ test("a damaged optional module is discarded and only the deployed bytes may rep
   assert.equal((await load("reload")).type, "error", "offline must never serve damaged bytes");
   assert.equal(stored, null);
 });
+
+test("new public letters arrive without a worker update and survive an offline visit", async () => {
+  const source = (await readFile(new URL("../ro-survivors-frontend-2026-12-02/sw.js", import.meta.url), "utf8"))
+    .replace("JSON.parse(atob('__PRECACHE__'))", "[]");
+  const scope = "https://game.test/fork/";
+  const self = {registration:{scope}, addEventListener(name, handler) { this[name] = handler; }};
+  let cached = "[]", response = '[{"id":"event"}]';
+  vm.runInNewContext(source, {
+    self, URL, Response, AbortController, setTimeout, clearTimeout, caches:{open:async () => ({
+      match:async () => new Response(cached),
+      put:async (_, res) => { cached = await res.text(); },
+    })},
+    fetch:async () => {
+      if (!response) throw Error("offline");
+      return new Response(response);
+    },
+  });
+  async function load() {
+    let result;
+    self.fetch({request:new Request(new URL("mail.json",scope)),respondWith:value => { result = value; }});
+    return (await result).text();
+  }
+  const expected = response;
+  assert.equal(await load(),expected);
+  response = "<html>error</html>";
+  assert.equal(await load(),expected);
+  response = null;
+  assert.equal(await load(),expected);
+});
+
+test("a stalled network cannot hold up files that are already cached", async () => {
+  const { createHash } = await import("node:crypto");
+  const hash = createHash("sha256").update("fresh").digest("hex");
+  const source = (await readFile(new URL("../ro-survivors-frontend-2026-12-02/sw.js", import.meta.url), "utf8"))
+    .replace("JSON.parse(atob('__PRECACHE__'))", JSON.stringify([["assets/manifest.json", 5, hash]]));
+  const scope = "https://game.test/fork/";
+  const self = {registration: {scope}, addEventListener(name, handler) { this[name] = handler; }};
+  let body = "fresh", requests = 0;
+  const waits = [];
+  vm.runInNewContext(source, {
+    self, URL, Response, crypto, AbortController, clearTimeout,
+    setTimeout: (callback, ms) => { waits.push(ms); return setTimeout(callback, 0); },
+    caches: {open: async () => ({match: async () => new Response(body), put: async () => {}})},
+    fetch: (_, {signal}) => {
+      requests++;
+      return new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason)));
+    },
+  });
+  async function load(file) {
+    let result;
+    self.fetch({request: new Request(new URL(file, scope)), respondWith: value => { result = value; }});
+    return (await result).text();
+  }
+  assert.equal(await load("assets/manifest.json"), "fresh");
+  assert.equal(requests, 0, "a verified manifest needs no request");
+  body = "[]";
+  assert.equal(await load("mail.json"), "[]");
+  assert.equal(requests, 1);
+  assert.deepEqual(waits, [3000]);
+});

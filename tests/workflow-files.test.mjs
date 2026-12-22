@@ -48,7 +48,7 @@ test("conditions read script outputs instead of repeating repository or branch n
 
 test("every CI test file is part of the Validate routing check",()=>{
   const list=JSON.parse(readFileSync(new URL("package.json",root),"utf8")).scripts["test:ci"];
-  for(const file of ["ci-policy","game-content","release-channel","auto-sync","workflow-files"]){
+  for(const file of ["ci-policy","game-content","release-channel","auto-sync","workflow-files","custom-assets"]){
     assert.ok(list.includes(`tests/${file}.test.mjs`),file);
     assert.ok(existsSync(fileURLToPath(new URL(`tests/${file}.test.mjs`,root))),file);
   }

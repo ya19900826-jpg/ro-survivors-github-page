@@ -31,8 +31,15 @@ function ordered(modules) {
 export function createRegistry(modules, report = console.error) {
   const list = ordered(modules);
   const monsters = new Map(), translations = new Map(), additions = new Map();
+  const groundCoverage = new Map();
   const listeners = new Map(events.map(name => [name, []]));
   for (const mod of list) {
+    for (const [skill, cover] of Object.entries(mod.groundCoverage ?? {})) {
+      if (!validId(skill) || groundCoverage.has(skill) || !Number.isFinite(cover) || cover < 0 || cover > 1) {
+        throw Error(`Invalid or duplicate ground coverage: ${skill} (${mod.id})`);
+      }
+      groundCoverage.set(skill, cover);
+    }
     const own = new Set();
     for (const mob of mod.monsters ?? []) {
       if (!validId(mob?.id) || monsters.has(mob.id) || typeof mob.name !== "string" || !mob.name ||
@@ -88,6 +95,11 @@ export function createRegistry(modules, report = console.error) {
   const registry = {
     ids: Object.freeze(list.map(mod => mod.id)),
     translate: (lang, key) => translations.get(lang)?.get(key),
+    // Zero keeps the original hit circle at the random impact point.
+    groundHitRadius(skill, area, tickRadius) {
+      const cover = groundCoverage.get(skill);
+      return cover ? Math.max(tickRadius, (area + tickRadius) * cover) : 0;
+    },
     validateContent(stages, sprites) {
       for (const [id, mob] of monsters) {
         if (!Object.hasOwn(sprites, mob.sprite ?? id)) throw Error(`Missing sprite for monster: ${id}`);
