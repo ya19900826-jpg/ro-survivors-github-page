@@ -1,0 +1,64 @@
+#ro-market {
+  width: min(560px, calc(100vw - 24px));
+  max-height: calc(100vh - 48px);
+  border: 2px solid #8a6d3b;
+  border-radius: 12px;
+  background: #fffdf4;
+  color: #33302a;
+  padding: 14px 16px;
+  font-family: inherit;
+}
+#ro-market::backdrop { background: rgba(0, 0, 0, .45); }
+#ro-market .market-head {
+  display: flex; align-items: center; gap: 12px;
+  border-bottom: 1px solid #e3d5ae; padding-bottom: 8px;
+}
+#ro-market .market-head strong { font-size: 20px; }
+#market-kafra { margin-left: auto; font-weight: 700; color: #8a6d3b; }
+#market-close {
+  border: none; background: none; font-size: 22px; cursor: pointer; line-height: 1;
+}
+#ro-market .market-tabs { display: flex; gap: 8px; margin: 10px 0 4px; }
+#ro-market .market-tabs button {
+  flex: 1; padding: 8px; border-radius: 8px; cursor: pointer;
+  border: 1px solid #cbbd8f; background: #f6eed3; font-weight: 700;
+}
+#ro-market .market-tabs button[aria-selected="true"] {
+  background: #8a6d3b; color: #fff;
+}
+#market-status { min-height: 1.4em; margin: 6px 0; color: #6b5a2a; }
+#market-list { overflow-y: auto; max-height: 52vh; }
+#ro-market .market-row {
+  display: flex; align-items: center; gap: 10px;
+  padding: 7px 4px; border-bottom: 1px solid #efe6c8;
+}
+#ro-market .market-row img { image-rendering: pixelated; flex: none; }
+#ro-market .market-row-main { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+#ro-market .market-row-main small { color: #7a7263; }
+#ro-market .market-price { font-weight: 700; white-space: nowrap; }
+#ro-market .market-row button, #ro-market .market-actions button {
+  padding: 6px 14px; border-radius: 8px; cursor: pointer;
+  border: 1px solid #cbbd8f; background: #fff8e6; font-weight: 700;
+}
+#ro-market button:disabled { opacity: .45; cursor: not-allowed; }
+#market-confirm {
+  margin-top: 10px; padding: 10px; border: 1px solid #cbbd8f;
+  border-radius: 8px; background: #fff8e6;
+}
+#market-confirm .market-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px; }
+#ro-market .market-primary { background: #8a6d3b !important; color: #fff; }
+#market-qty { width: 72px; padding: 4px 6px; }
+#ro-market .market-note { font-size: 12px; color: #7a7263; margin: 10px 0 0; }
+#ro-market .market-section { margin: 14px 0 4px; font-size: 15px; color: #8a6d3b; }
+#ro-market .market-input { padding: 5px 7px; border: 1px solid #cbbd8f; border-radius: 6px; min-width: 0; }
+#ro-market .market-price-input { width: 84px; flex: none; }
+#ro-market select.market-input { flex: none; }
+#ro-market .market-chips {
+  display: flex; gap: 6px; overflow-x: auto; padding: 6px 0 2px;
+  scrollbar-width: thin; -webkit-overflow-scrolling: touch;
+}
+#ro-market .market-chip {
+  flex: none; padding: 4px 12px; border-radius: 999px; cursor: pointer;
+  border: 1px solid #cbbd8f; background: #f6eed3; font-weight: 700; white-space: nowrap;
+}
+#ro-market .market-chip.active { background: #8a6d3b; color: #fff; border-color: #8a6d3b; }
