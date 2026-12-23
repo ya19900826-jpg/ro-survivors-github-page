@@ -1,3 +1,4 @@
+import {uiText} from "./standalone-pt-br.js";
 import {PARTY_LIMIT, RAID_LIMIT} from "./standalone-party-protocol.js";
 
 // This script is built per run and never registered in the expedition catalogue.
@@ -40,18 +41,18 @@ export function darkLordStage(members, mid) {
 
 export function raidTankOption(checked = false, locked = false) {
   return `<label class="raid-tank-option"><input type="checkbox" data-raid-tank${checked ? " checked" : ""}${locked ? " disabled" : ""}>
-    <b>坦克姿態</b><small>傷害 −20% · 承傷 −15% · 仇恨 ×5</small></label>`;
+    <b>${uiText("坦克姿態")}</b><small>${uiText("傷害 −20% · 承傷 −15% · 仇恨 ×5")}</small></label>`;
 }
 
 export function raidJobHint(character) {
   const job = character?.promotion ?? character?.job;
-  if (job === "crusader") return "挑釁鎖定 5 秒。持盾時，自動防禦格擋成功可增加仇恨。";
-  if (swordJobs.has(job)) return "挑釁鎖定 5 秒，霸體期間仇恨 ×3。";
-  if (job === "blacksmith") return "大聲吶喊鎖定 5 秒，仇恨 ×3。負重量上升減傷時 ×5。";
-  if (job === "monk") return "連環全身掌和猛龍誇強命中時仇恨 ×3。";
-  if (job === "acolyte" || job === "priest") return "開場帶治癒術，靠近隊友可一起補血。";
-  if (job === "alchemist") return "開場帶藥水投擲，留意隊友血量。";
-  return "全職業皆可開啟坦克姿態，讓王更容易鎖定你。";
+  if (job === "crusader") return uiText("挑釁鎖定 5 秒。持盾時，自動防禦格擋成功可增加仇恨。");
+  if (swordJobs.has(job)) return uiText("挑釁鎖定 5 秒，霸體期間仇恨 ×3。");
+  if (job === "blacksmith") return uiText("大聲吶喊鎖定 5 秒，仇恨 ×3。負重量上升減傷時 ×5。");
+  if (job === "monk") return uiText("連環全身掌和猛龍誇強命中時仇恨 ×3。");
+  if (job === "acolyte" || job === "priest") return uiText("開場帶治癒術，靠近隊友可一起補血。");
+  if (job === "alchemist") return uiText("開場帶藥水投擲，留意隊友血量。");
+  return uiText("全職業皆可開啟坦克姿態，讓王更容易鎖定你。");
 }
 
 export function raidSkills(job, shield = false) {
@@ -111,18 +112,18 @@ export class DarkLordRaid {
       row.innerHTML = '<b></b><small></small><span></span><i role="progressbar"></i>';
       const [name, role, status, fill] = row.children;
       name.textContent = avatar.name;
-      role.textContent = this.tanks.has(avatar.id) ? "坦克" : job;
+      role.textContent = this.tanks.has(avatar.id) ? uiText("坦克") : job;
       row.title = avatar.name + " · " + job;
       mate.raidRow = {status, fill};
     }
     const {status, fill} = mate.raidRow;
     const percent = Math.round(parseFloat(width));
-    const value = down ? "救援 " + percent + "%" : mate.busy ? "選卡中" : "";
+    const value = down ? uiText("救援 ") + percent + "%" : mate.busy ? uiText("選卡中") : "";
     if (status.textContent !== value) status.textContent = value;
     const health = down ? "down" : mate.hp <= mate.mhp * .3 ? "low" : mate.hp <= mate.mhp * .6 ? "wounded" : "healthy";
     if (row.dataset.health !== health) {
       row.dataset.health = avatar.label.dataset.health = health;
-      fill.setAttribute("aria-label", avatar.name + (down ? "救援進度" : "血量"));
+      fill.setAttribute("aria-label", avatar.name + (down ? uiText("救援進度") : uiText("血量")));
     }
     if (mate.raidRow.percent !== percent) {
       mate.raidRow.percent = percent;
@@ -322,32 +323,32 @@ export class DarkLordRaid {
     this.applyImpact();
     this.render();
   }
-  nameOf(id) { return id === this.me ? "你" : this.game.coop?.mates.get(id)?.avatar.name ?? "隊友"; }
+  nameOf(id) { return id === this.me ? uiText("你") : this.game.coop?.mates.get(id)?.avatar.name ?? uiText("隊友"); }
   render() {
     const s = this.state;
     if (!this.boss || !this.effects.status) return;
     const name = id => this.nameOf(id);
-    const left = end => Math.max(0,end - s.time).toFixed(1) + " 秒";
-    const lock = s.shout ? "吶喊" : "挑釁";
-    const threat = "仇恨  " + name(s.target) + (s.until > s.time ? " · " + lock + " " + left(s.until) : "");
+    const left = end => Math.max(0,end - s.time).toFixed(1) + uiText(" 秒");
+    const lock = uiText(s.shout ? "吶喊" : "挑釁");
+    const threat = uiText("仇恨  ") + name(s.target) + (s.until > s.time ? " · " + lock + " " + left(s.until) : "");
     let label = "", kind = "normal", fill = 0;
     if (s.shield) {
       kind = "shield";
       fill = s.shield / SHIELD_HP;
-      label = "擊破護盾  " + Math.ceil(s.shield).toLocaleString() + " · " + left(s.expires);
+      label = uiText("擊破護盾  ") + Math.ceil(s.shield).toLocaleString() + " · " + left(s.expires);
     } else if (s.stun > s.time) {
       kind = "stun";
       fill = (s.stun - s.time) / 5;
-      label = "破盾成功！暈眩 " + left(s.stun);
+      label = uiText("破盾成功！暈眩 ") + left(s.stun);
     } else if (s.cast) {
       kind = "danger";
       fill = 1 - (s.at - s.time) / WINDUP;
-      label = (s.cast === "heavy" ? "重擊 → " + name(s.victim) : "全場震波") + " · " + left(s.at);
+      label = (s.cast === "heavy" ? uiText("重擊") + " → " + name(s.victim) : uiText("全場震波")) + " · " + left(s.at);
     } else if (s.hit && s.time - s.hitAt < 1.4) {
       kind = "danger";
-      label = attacks[s.attack]?.name ?? "";
+      label = uiText(attacks[s.attack]?.name ?? "");
     } else {
-      label = "下次護盾 " + left(s.barrier);
+      label = uiText("下次護盾 ") + left(s.barrier);
     }
     this.effects.status(threat, label, kind, fill, this.boss, this.tank);
   }
@@ -413,7 +414,7 @@ export function raidBattle(Game, nextExp, effects) {
       super.step(dt);
       if (this.coop?.started && !this.nextBoss && !this.pendingLevelUps && !this.waitingForRaid) {
         this.waitingForRaid = true;
-        this.events.onAnnounce("等待隊友選完升級卡");
+        this.events.onAnnounce(uiText("等待隊友選完升級卡"));
       }
     }
     spawn(dt) {
@@ -450,7 +451,7 @@ export function raidBattle(Game, nextExp, effects) {
     netVictory(seconds) {
       this.lootUntil = this.time + seconds;
       this.raid.effects.destroy();
-      this.events.onAnnounce("討伐成功！黑暗之王已倒下");
+      this.events.onAnnounce(uiText("討伐成功！黑暗之王已倒下"));
     }
     dropGem() {}
     dropPickup() {}
@@ -460,11 +461,11 @@ export function raidBattle(Game, nextExp, effects) {
   };
 }
 
-export function raidHud(name = () => "黑暗之王") {
+export function raidHud(name = () => uiText("黑暗之王")) {
   const root = document.createElement("div");
   root.id = "dark-lord-raid";
   root.hidden = true;
-  root.innerHTML = '<header><b>黑暗之王</b><progress max="1" aria-label="頭目 HP"></progress><small></small></header><div><span></span><strong></strong></div><progress max="1"></progress>';
+  root.innerHTML = `<header><b>${uiText("黑暗之王")}</b><progress max="1" aria-label="${uiText("頭目 HP")}"></progress><small></small></header><div><span></span><strong></strong></div><progress max="1"></progress>`;
   document.getElementById("hud").append(root);
   const title = root.querySelector("b");
   const threat = root.querySelector("span"), warning = root.querySelector("strong"), bar = root.querySelector(":scope > progress");
@@ -474,7 +475,7 @@ export function raidHud(name = () => "黑暗之王") {
     destroy: () => root.remove(),
     status(text, label, kind, fill, boss, tank) {
       root.hidden = false;
-      const heading = name(boss) + (tank ? " · 坦克姿態" : "");
+      const heading = name(boss) + (tank ? uiText(" · 坦克姿態") : "");
       if (title.textContent !== heading) title.textContent = heading;
       if (root.dataset.phase !== kind) root.dataset.phase = kind;
       if (threat.textContent !== text) threat.textContent = text;

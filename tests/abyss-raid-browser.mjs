@@ -126,7 +126,7 @@ try {
     return [g.stageId, g.raid.scale.boss, g.raid.state.floor, g.raid.tank, g.difficulty.hp, g.raid.compactRoster,
       g.difficulty.pace, g.raid.loot, Math.round(g.mobDmg / .7 * 100) / 100];
   });
-  assert.deepEqual(setup, pages.map(page => ["abyss_03", 9.4, 0, page === leader, 1, true, 2, 3, 1.6]));
+  assert.deepEqual(setup, pages.map(page => ["abyss_03", 18.8, 0, page === leader, 1, true, 2, 3, 3.2]));
 
   const positions = () => each(() => {
     const g = window.raidTest.world(), cell = g.raid.effects.cell;

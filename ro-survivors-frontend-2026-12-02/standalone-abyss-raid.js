@@ -1,3 +1,4 @@
+import {uiText} from "./standalone-pt-br.js";
 import {DarkLordRaid, threatBattle} from "./standalone-dark-lord-raid.js";
 import {ABYSS_FLOORS, abyssLevel} from "./standalone-abyss-lake.js";
 
@@ -90,27 +91,27 @@ export class AbyssRaid extends DarkLordRaid {
     this.enterFloor();
   }
   render() {
-    const s = this.state, name = ABYSS_FLOORS[s.floor].title;
+    const s = this.state, name = uiText(ABYSS_FLOORS[s.floor].title);
     if (!this.effects.status) return;
-    const left = end => Math.max(0, end - s.time).toFixed(1) + " 秒";
+    const left = end => Math.max(0, end - s.time).toFixed(1) + uiText(" 秒");
     const boss = this.boss;
     if (!boss) {
       const cleared = this.game.nextBoss > s.floor, spawn = s.floorAt + FLOOR_SECS;
-      return this.effects.status(name, s.moveAt ? "前往下一層 " + left(s.moveAt)
-        : cleared ? "討伐成功！" : "頭目出現 " + left(spawn), cleared ? "stun" : "normal",
+      return this.effects.status(name, s.moveAt ? uiText("前往下一層 ") + left(s.moveAt)
+        : cleared ? uiText("討伐成功！") : uiText("頭目出現 ") + left(spawn), cleared ? "stun" : "normal",
         cleared ? 1 : this.floorTime / FLOOR_SECS, null, this.tank);
     }
     const locked = s.until > s.time;
-    const threat = "仇恨  " + this.nameOf(s.target) + (locked ? " · " + (s.shout ? "吶喊 " : "挑釁 ") + left(s.until) : "");
+    const threat = uiText("仇恨  ") + this.nameOf(s.target) + (locked ? " · " + uiText(s.shout ? "吶喊" : "挑釁") + " " + left(s.until) : "");
     if (s.shield) {
       const shield = Math.ceil(s.shield).toLocaleString();
-      this.effects.status(threat, "擊破護盾  " + shield + " · " + left(s.expires), "shield", s.shield / this.shieldHp, boss, this.tank);
+      this.effects.status(threat, uiText("擊破護盾  ") + shield + " · " + left(s.expires), "shield", s.shield / this.shieldHp, boss, this.tank);
     } else if (s.stun > s.time) {
-      this.effects.status(threat, "破盾成功！暈眩 " + left(s.stun), "stun", (s.stun - s.time) / SHIELD.stun, boss, this.tank);
+      this.effects.status(threat, uiText("破盾成功！暈眩 ") + left(s.stun), "stun", (s.stun - s.time) / SHIELD.stun, boss, this.tank);
     } else if (s.hit && s.time - s.hitAt < 1.4) {
-      this.effects.status(threat, "破盾失敗・深淵爆發", "danger", 1, boss, this.tank);
+      this.effects.status(threat, uiText("破盾失敗・深淵爆發"), "danger", 1, boss, this.tank);
     } else {
-      this.effects.status(threat, "下次護盾 " + left(s.barrier), "normal", 0, boss, this.tank);
+      this.effects.status(threat, uiText("下次護盾 ") + left(s.barrier), "normal", 0, boss, this.tank);
     }
   }
 }
@@ -164,7 +165,7 @@ export function abyssBattle(Game, effects) {
       this.meteorsOn = false;
       this.fadeMobs();
       this.vacuum();
-      this.events.onAnnounce("頭目已倒下！" + FLOOR_BREAK + " 秒後前往下一層");
+      this.events.onAnnounce(uiText("頭目已倒下！{0} 秒後前往下一層", FLOOR_BREAK));
     }
     enterFloor({title, start}) {
       const {cell} = this.raid.effects, {player} = this;
@@ -186,7 +187,7 @@ export function abyssBattle(Game, effects) {
         this.openingDue = true;
       }
       this.raid.effects.arrive?.(player);
-      this.events.onAnnounce(title);
+      this.events.onAnnounce(uiText(title));
     }
     // Hits reported by teammates keep their sender for the threat list.
     fromMate(id, run) {

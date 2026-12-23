@@ -15,17 +15,19 @@ export const ABYSS_FLOORS = Object.freeze([
 ].map(({ size, ...floor }) => Object.freeze({ ...floor, x1: floor.x0 + size, y1: floor.y0 + size })));
 
 // The ordinary party table grows from x1 to x2.75 monsters, x2.25 mob HP and x4
-// boss HP for three players. Five players keep the same share per head, but the
-// extra strength goes to HP so the screen never holds more than a trio's horde.
-// Hits are a quarter stronger, like those of the Dark Lord raid.
-// The easy level is what a trio meets on an ordinary expedition. Every level keeps
-// the same number of monsters; "loot" multiplies the drop rates and "rolls" adds
-// chances at boss gear, which is all but certain from the standard level up.
+// boss HP for three players. The same share per head for five is x2.5 monsters,
+// x4.1 mob HP and x6.7 boss HP. The easy level is a fifth above that, standard twice
+// and hard almost three times as strong. The extra strength goes to HP and hits, so
+// the screen never holds more than a trio's horde: every level keeps the same number
+// of monsters. "loot" multiplies the drop rates and "rolls" adds chances at boss
+// gear, which is all but certain from the standard level up.
 export const ABYSS_LEVELS = Object.freeze([
-  { name: "簡單", note: "約三人強度", count: 2.5, hp: 2.5, boss: 4, damage: 1, loot: 1 },
-  { name: "標準", note: "五人強度", count: 2.5, hp: 4.1, boss: 6.7, damage: 1.25, loot: 2 },
-  { name: "困難", note: "超越五人強度", count: 2.5, hp: 5.8, boss: 9.4, damage: 1.6, loot: 3, rolls: 1 },
+  { name: "簡單", note: "略高於五人強度", count: 2.5, hp: 5, boss: 8, damage: 2, loot: 1 },
+  { name: "標準", note: "約五人強度的 2 倍", count: 2.5, hp: 8.2, boss: 13.4, damage: 2.5, loot: 2 },
+  { name: "困難", note: "約五人強度的 3 倍", count: 2.5, hp: 11.6, boss: 18.8, damage: 3.2, loot: 3, rolls: 1 },
 ].map(Object.freeze));
+// Floor bosses hit this much harder than the damage of the level.
+export const ABYSS_BOSS_HIT = 2;
 export const abyssLevel = diff => ABYSS_LEVELS[diff?.raid] ?? ABYSS_LEVELS[1];
 
 export const ABYSS_MONSTERS = [
@@ -66,6 +68,7 @@ export const ABYSS_STAGE = {
     { from: 450, to: 720, pool: ["ferus", "ferus_green", "acidus_silver", "novus", "ferus_green", "dragon_egg"], perSecond: 4.5, maxAlive: 230 },
   ],
   bosses: [{ t: 180, id: "acidus" }, { t: 360, id: "hydrolancer" }, { t: 540, id: "detale" }],
+  bossDmg: { acidus: ABYSS_BOSS_HIT, hydrolancer: ABYSS_BOSS_HIT, detale: ABYSS_BOSS_HIT },
   mobCurve: { like: "payon_cave", mult: 1.3 * 1.15 * 1.1 * 1.12 ** 10, hpMult: 1.4641 },
   ramp: { hp: .104, damage: .3, gems: .25, full: 450, early: { hp: .24, until: 60 } },
   climb: 2.059, hpClimb: 2.091, mobHp: .791, mobAtk: .857, mobDmg: .75, gemExp: 1.38,

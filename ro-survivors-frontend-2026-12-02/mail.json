@@ -1,5 +1,23 @@
 [
   {
+    "id": "update-2-8-0",
+    "date": "2026-12-23",
+    "title": {
+      "zh-TW": "2.8.0 更新｜大型遠征・深淵湖地下洞穴",
+      "en": "2.8.0 · Large expedition: Abyss Lake Underground Cave",
+      "es": "2.8.0 · Gran expedición: Cueva subterránea del Lago del Abismo",
+      "pt-BR": "2.8.0 · Grande expedição: Caverna Subterrânea do Lago do Abismo",
+      "ja": "2.8.0 更新｜大型遠征・アビスレイク地下洞窟"
+    },
+    "body": {
+      "zh-TW": "冒險者，深淵湖地下洞穴開放了！\n\n到「特殊副本」選「大型遠征」，可以獨自出發。想組隊就到南門，由隊長設定目標，最多 5 人同行。三層樓各有一位頭目，最後等著你的是迪塔勒泰晤勒斯。看到龍蛋，記得在孵化前先打破！\n\n遠征中途不會存檔，打完前請不要關閉網頁。\n\n其他改動請見首頁「最新消息」。",
+      "en": "The Abyss Lake Underground Cave is open!\n\nVisit Special Dungeon and choose the large expedition to go alone. To bring a party of up to 5, have the leader set it as the target at the South Gate. Each of the three floors has its own boss, and Detardeurus waits at the end. Break the dragon eggs before they hatch!\n\nProgress is not saved during the expedition, so keep the page open until you finish.\n\nCheck the news for the other changes.",
+      "es": "¡Ya puedes explorar la Cueva subterránea del Lago del Abismo!\n\nVisita Mazmorra especial y elige la gran expedición para ir a solas. Para llevar un grupo de hasta 5 jugadores, el líder debe fijarla como objetivo en la Puerta Sur. Cada una de las tres plantas tiene su jefe, y Detardeurus espera al final. ¡Rompe los huevos de dragón antes de que eclosionen!\n\nEl progreso no se guarda durante la expedición, así que no cierres la página hasta terminar.\n\nConsulta las noticias para ver los demás cambios.",
+      "pt-BR": "A Caverna Subterrânea do Lago do Abismo está aberta!\n\nVisite Masmorra especial e escolha a grande expedição para ir a sós. Para levar um grupo de até 5 jogadores, o líder deve defini-la como objetivo no Portão Sul. Cada um dos três andares tem um chefe, e Detardeurus espera no final. Quebre os ovos de dragão antes que choquem!\n\nO progresso não é salvo durante a expedição, então mantenha a página aberta até terminar.\n\nConfira as outras mudanças nas notícias.",
+      "ja": "アビスレイク地下洞窟が開放されました！\n\n「特殊ダンジョン」で大型遠征を選ぶと、ソロで出発できます。パーティーで挑む場合は、南門でリーダーが目標に設定すると最大 5 人まで参加できます。3 つの階にはそれぞれボスがいて、最後にデタルデウルスが待ち構えています。竜の卵は孵化する前に壊しましょう！\n\n遠征の途中ではセーブされません。終わるまでページを閉じないでください。\n\nその他の変更点はお知らせをご覧ください。"
+    }
+  },
+  {
     "id": "update-2-7-0",
     "date": "2026-12-23",
     "title": {

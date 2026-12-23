@@ -647,6 +647,10 @@ body:not(.in-standalone-party-battle) #hud.has-battle-controls #speed-btn { disp
 }
 #sd-list .stg-face { background: radial-gradient(circle at 50% 60%, #fff, #f1c8ca); }
 #sd-list .stg-card-info b { color: #7d3d41; text-wrap: balance; }
+@media (max-width: 700px) {
+  #sd-list:lang(pt-BR) .stg-card { width: min(248px, 90%); }
+  #sd-list:lang(pt-BR) .stg-card-info { min-width: 0; }
+}
 #sd-list .stg-card.open .stg-state { color: #8f4b4f; border-color: #ebbfc1; }
 #sd-list .stg-card.cleared .stg-state { background: #9e5f62; border-color: #7d3d41; }
 #sd-detail .stg-banner-lv { background: #9e5f62; text-shadow: 1px 1px 0 #461e20; }

@@ -20,7 +20,7 @@ import { BIOLAB_AURA } from "../standalone-biolab-aura.js";
 import { DOPPELGANGER_FRENZY, expireDoppelgangerFrenzy, activateBossFury, bossAttackRate, captureBossFury, restoreBossFury, limitFuryDamage as nativeFuryLimit, inFuryBurst } from "../standalone-boss-fury.js";
 import { TIME_STOP, startTimeStop, updateClockCast, releaseTimeStop, captureTimeStop, restoreTimeStop } from "../standalone-time-stop.js";
 import { BIOLAB_ID, BIOLAB_NAME, BIOLAB_PREREQUISITE, BIOLAB_STORY_ID, BIOLAB_TRAITS, createLabHeal, resumeBiolab, spawnBiolabPair } from "../standalone-biolab.js";
-import { ABYSS_FLOORS, ABYSS_LEVELS, abyssLevel, ABYSS_RAID_NAME, ABYSS_ID, ABYSS_NAME, ABYSS_TRAITS, ABYSS_HINT, FIRE_BREATH, DARK_BREATH, DRAGON_FEAR, HEADS, headAngles, pushProgress, abyssCardDamage, abyssMagicWard, abyssCardCounter } from "../standalone-abyss-lake.js";
+import { ABYSS_FLOORS, ABYSS_LEVELS, ABYSS_BOSS_HIT, abyssLevel, ABYSS_RAID_NAME, ABYSS_ID, ABYSS_NAME, ABYSS_TRAITS, ABYSS_HINT, FIRE_BREATH, DARK_BREATH, DRAGON_FEAR, HEADS, headAngles, pushProgress, abyssCardDamage, abyssMagicWard, abyssCardCounter } from "../standalone-abyss-lake.js";
 import { PRISON_ID, PRISON_NAME, PRISON_TRAITS, PRISON_HINT, KNIGHTS_ID, KNIGHTS_NAME, KNIGHTS_TRAITS, KNIGHTS_HINT, ALICE_EGG, ALICE_PET, ALIZA_EGG, ALIZA_PET, ZEALOTUS_EGG, ZEALOTUS_PET, lanceFormation, hallClearIds, hallChronicle, resumeKnightsHall, applyKnightsCardStats, prisonCardDamage, prisonCardHit, prisonCardCounter, variableCastFactor, aliceHitFactor, isMagicBurst, WHIP, whipSwing, CHAINS, chainAngles, darkWaveAngles } from "../standalone-glast-heim.js";
 import { createBiolabStory } from "../standalone-biolab-story.js";
 import { CLOCK_TOWER_ID, CLOCK_TOWER_NAME, CLOCK_TOWER_TRAITS } from "../standalone-clock-tower.js";
@@ -9612,7 +9612,7 @@ const worldBossRunMinutes = WORLD_BOSS_RUN_SECS / 60;
 function standalonePartyTripSummary(characterId, trip) {
   if (trip?.stage === PARTY_SHARED_BOSS_STAGE) return `<strong>${worldBossTripName(trip.stage)}</strong><br><small>${S(`Todo el grupo entra en el mismo mapa compartido · velocidad ×2 · ${worldBossRunMinutes} minutos por partida · cada uno suma sus puntos`,`The whole party enters the same shared map · 2× speed · ${worldBossRunMinutes} minutes a run · everyone scores their own points`,`整隊進入同一張多人地圖 · 固定 2 倍速 · 一場 ${worldBossRunMinutes} 分鐘 · 每人各自計點`,`O grupo inteiro entra no mesmo mapa compartilhado · velocidade 2× · ${worldBossRunMinutes} minutos por partida · cada um soma seus pontos`,`パーティ全員が同じ共有マップに入場 · 2倍速固定 · 1回${worldBossRunMinutes}分 · ポイントは各自で加算`)}</small>`;
   if (trip?.stage === DARK_LORD_RAID) return `<strong>${RAID_NAME}</strong><br><small>固定五人難度 · 1 倍速 · 選 ${RAID_CARDS} 張卡 · 無掉落與進度</small><br><small>${raidJobHint(st(characterId))}</small>`;
-  if (trip?.stage === ABYSS_RAID) return `<strong>${ABYSS_RAID_NAME}</strong><br><small>${abyssLevel(trip.diff).name}（${abyssLevel(trip.diff).note}） · ${trip.diff.pace} 倍速 · ${ABYSS_FLOORS.length} 層樓 · 會掉寶，陣亡也能保留</small><br><small>${raidJobHint(st(characterId))}</small>`;
+  if (trip?.stage === ABYSS_RAID) return `<strong>${uiText(ABYSS_RAID_NAME)}</strong><br><small>${uiText("{0}（{1}） · {2} 倍速 · {3} 層樓 · 會掉寶，陣亡也能保留",uiText(abyssLevel(trip.diff).name),uiText(abyssLevel(trip.diff).note),trip.diff.pace,ABYSS_FLOORS.length)}</small><br><small>${raidJobHint(st(characterId))}</small>`;
   if (trip?.stage === ANT_NEST_STAGE) return `<strong>${worldBossTripName()}</strong><br><small>${S(`Dificultad estándar fija a velocidad ×2 · Maya aparece al entrar · ${worldBossRunMinutes} minutos por partida · cada uno suma sus puntos`,`Fixed standard difficulty at 2× speed · Maya appears on entry · ${worldBossRunMinutes} minutes a run · everyone scores their own points`,`固定標準難度與 2 倍速 · 進場即迎戰蟻后 · 一場 ${worldBossRunMinutes} 分鐘 · 每人各自計點`,`Dificuldade padrão fixa em velocidade 2× · Maya aparece ao entrar · ${worldBossRunMinutes} minutos por partida · cada um soma seus pontos`,`難易度は標準・2倍速で固定 · 入場と同時にマヤー出現 · 1回${worldBossRunMinutes}分 · ポイントは各自`)}</small>`;
   try { return GV(characterId, trip, true); } catch { return null; }
 }
@@ -10125,7 +10125,7 @@ const DarkLordBattle = raidBattle(Is, ay, game=>raidEffects(game));
 let AbyssBattle;
 // Only this expedition needs its rules, so the title screen never downloads them.
 const loadAbyssBattle = async () => AbyssBattle ??= (await import("../standalone-abyss-raid.js")).abyssBattle(Is, game=>({
-  ...raidEffects(game, boss=>boss ? d(boss.def.name) : "大型遠征"),
+  ...raidEffects(game, boss=>boss ? d(boss.def.name) : uiText("大型遠征")),
   cell: dt/2,
   arrive(player){ Kn(game,player,120,0x8ecbff,500); H.play("ef_teleportation",.5); },
 }));
@@ -10156,7 +10156,7 @@ function offerPractice(characterId) {
 // The tower defense mini-game is its own scene: no expedition, no rewards, and
 // characters are only read to work out their stats and appearance.
 const TOWER_DEFENSE_STAGE = "goblin_defense";
-const towerDefenseName = () => glastText("Goblin Camp Defense", "哥布靈營地防衛戰");
+const towerDefenseName = () => glastText("Goblin Camp Defense", "哥布靈營地防衛戰", "Defesa do Acampamento Goblin");
 let towerDefense = null, towerDefenseOpening = false, towerDefenseImportFailures = 0;
 async function loadTowerDefenseModule() {
   try {
@@ -10192,7 +10192,7 @@ const towerDefenseRoster = () => js().filter(character => !character.dev).map(ch
 async function openTowerDefense(characterId, back, blocked = () => null) {
   if (!isStandaloneGame() || !ce || W || X0 || towerDefense || towerDefenseOpening || standalonePartyLaunch || cloudPlayBlocked) return;
   const refuse = message => qe(towerDefenseName(), message, [{ label: d("Vale"), primary: true }]);
-  const reason = () => blocked() || (ce?.inParty() ? glastText("Leave the party first.", "請先離開隊伍再進行單人挑戰。") : null);
+  const reason = () => blocked() || (ce?.inParty() ? glastText("Leave the party first.", "請先離開隊伍再進行單人挑戰。", "Saia do grupo antes de iniciar o desafio solo.") : null);
   if (reason()) return refuse(reason());
   const town = ce;
   towerDefenseOpening = true;
@@ -10206,7 +10206,7 @@ async function openTowerDefense(characterId, back, blocked = () => null) {
     });
   } catch (error) {
     console.error("Tower defense failed to open", error);
-    if (ce === town) refuse(glastText("Couldn't load the stage. Check your connection.", "無法載入關卡，請檢查網路後再試。"));
+    if (ce === town) refuse(glastText("Couldn't load the stage. Check your connection.", "無法載入關卡，請檢查網路後再試。", "Não foi possível carregar a fase. Confira sua conexão e tente de novo."));
   } finally {
     towerDefenseOpening = false;
   }
@@ -10226,7 +10226,7 @@ async function startTowerDefense(module, squad, back) {
     Ws();
     Gt.hide();
     r5();
-    document.querySelector("#loading .loading-text").textContent = glastText("Marching to the goblin camp…", "正在前往哥布靈營地…");
+    document.querySelector("#loading .loading-text").textContent = glastText("Marching to the goblin camp…", "正在前往哥布靈營地…", "A caminho do Acampamento Goblin…");
     gt("loading");
     re.releaseScene([module.DEFENSE_MAP_ID, Hf]);
     re.parkMap(Hf);
@@ -10239,7 +10239,7 @@ async function startTowerDefense(module, squad, back) {
     scene?.destroy();
     ve("loading");
     await back();
-    qe(towerDefenseName(), glastText("Couldn't load the stage. Check your connection.", "無法載入關卡，請檢查網路後再試。"), [{ label: d("Vale"), primary: true }]);
+    qe(towerDefenseName(), glastText("Couldn't load the stage. Check your connection.", "無法載入關卡，請檢查網路後再試。", "Não foi possível carregar a fase. Confira sua conexão e tente de novo."), [{ label: d("Vale"), primary: true }]);
   } finally {
     X0 = false;
   }
@@ -10681,38 +10681,42 @@ function openSpecialDungeons(a,go=specialDungeonGo,getParty=null){
   const faceImg=Tt(face),nestFace=Tt("maya");
   const huntModes={shared_boss:"world",[ANT_NEST_STAGE]:"dungeon"},nestEndpoints={};
   const defenseFace=Tt("goblin_leader");
-  const defenseCard=`<button class="stg-card open" data-i="3" data-stage="${TOWER_DEFENSE_STAGE}"><span class="stg-face">${defenseFace?`<img src="${defenseFace}" alt="">`:"?"}</span><span class="stg-card-info"><b>${towerDefenseName()}</b><small>${glastText("Tower defense","塔防小遊戲")}</small></span><span class="stg-state">${d("Disponible")}</span></button>`;
+  const defenseCard=`<button class="stg-card open" data-i="3" data-stage="${TOWER_DEFENSE_STAGE}"><span class="stg-face">${defenseFace?`<img src="${defenseFace}" alt="">`:"?"}</span><span class="stg-card-info"><b>${towerDefenseName()}</b><small>${glastText("Tower defense","塔防小遊戲", "Defesa de torres")}</small></span><span class="stg-state">${d("Disponible")}</span></button>`;
   let chosen=Ou;const nestPid=online?worldBossPlayerId(ds):null;
   g("sd-list").innerHTML=`<button class="stg-card ${state.cls} sel" data-i="0" data-stage="${Ou}"><span class="stg-face">${faceImg?`<img src="${faceImg}" alt="">`:"?"}</span><span class="stg-card-info"><b>${d("Desafío de Ms008")}</b><small>${d("Jefes")} ${count}</small></span><span class="stg-state">${state.text}</span></button>${Object.entries(huntModes).map(([stage,mode],i)=>`<button class="stg-card" data-i="${i+1}" data-stage="${stage}"><span class="stg-face">${nestFace?`<img src="${nestFace}" alt="">`:"?"}</span><span class="stg-card-info"><b>${bossTitle(mode,S)}</b><small>${mode==="world"?S("Todos en el mismo mapa","Everyone on one map","多人同圖","Todos no mesmo mapa","全員が同じマップ"):S("A solas o en grupo","Solo or party","單人或組隊","A sós ou em grupo","ソロ・パーティ")}</small></span><span class="stg-state"></span></button>`).join("")}${defenseCard}`;
   const raidFace=Tt("dark_lord");
   if(RAID_OPEN)g("sd-list").insertAdjacentHTML("beforeend",`<button class="stg-card open" data-i="4" data-stage="${DARK_LORD_RAID}"><span class="stg-face">${raidFace?`<img src="${raidFace}" alt="">`:""}</span><span class="stg-card-info"><b>大型遠征</b><small>黑暗之王 · 1～${RAID_LIMIT} 人</small></span><span class="stg-state">測試</span></button>`);
   const abyss=We.find(stage=>stage.id===ABYSS_RAID),abyssFace=Tt(abyss.mvp.id);
   const abyssOpen=expeditionStageRequirements(st(a),We.indexOf(abyss),undefined,true);
-  g("sd-list").insertAdjacentHTML("beforeend",`<button class="stg-card ${abyssOpen.cleared?"cleared":"open"}" data-i="5" data-stage="${ABYSS_RAID}"><span class="stg-face">${abyssFace?`<img src="${abyssFace}" alt="">`:""}</span><span class="stg-card-info"><b>大型遠征</b><small>${d(abyss.name)} · 1～${RAID_LIMIT} 人</small></span><span class="stg-state">${abyssOpen.cleared?"✓ "+d("Superado"):d("Disponible")}</span></button>`);
+  g("sd-list").insertAdjacentHTML("beforeend",`<button class="stg-card ${abyssOpen.cleared?"cleared":"open"}" data-i="5" data-stage="${ABYSS_RAID}"><span class="stg-face">${abyssFace?`<img src="${abyssFace}" alt="">`:""}</span><span class="stg-card-info"><b>${uiText("大型遠征")}</b><small>${d(abyss.name)} · ${uiText("1～{0} 人",RAID_LIMIT)}</small></span><span class="stg-state">${abyssOpen.cleared?"✓ "+d("Superado"):d("Disponible")}</span></button>`);
   const showAbyss=()=>{
     const group=partyRoom();
     // Start from the party's current goal when there is one.
     if(group?.room.trip?.stage===ABYSS_RAID){const {pace,raid}=group.room.trip.diff;abyssPick={pace,raid};}
-    const levelNote=()=>{const {note,hp,boss,damage,loot,rolls}=ABYSS_LEVELS[abyssPick.raid];return `${note} · 小怪 HP ×${hp} · 頭目 HP ×${boss} · 傷害 ×${damage} · 掉率 ×${loot}${rolls?` · 頭目多判定 ${rolls} 次掉寶`:""}`;};
+    const levelNote=()=>{
+      const {note,hp,boss,damage,loot,rolls}=ABYSS_LEVELS[abyssPick.raid];
+      return uiText("{0} · 小怪 HP ×{1} · 頭目 HP ×{2} · 小怪傷害 ×{3} · 頭目傷害 ×{4} · 掉率 ×{5}",uiText(note),hp,boss,damage,damage*ABYSS_BOSS_HIT,loot)
+        + (rolls?uiText(" · 頭目多判定 {0} 次掉寶",rolls):"");
+    };
     const choices=(key,values)=>`<div class="diff-bank"><div class="seg">${values.map(([value,label])=>`<button type="button" class="ro-btn small${abyssPick[key]===value?" active":""}" aria-pressed="${abyssPick[key]===value}" data-raid-${key}="${value}">${label}</button>`).join("")}</div></div>`;
     const loot=xG(abyss),portrait=Tt(abyss.mvp.id,2);
-    const floorBoss=(id,floor)=>{const img=Tt(id);return `<div class="stg-boss${id===abyss.mvp.id?" mvp":""}" data-mob="${id}"><span class="stg-boss-face">${img?`<img src="${img}" alt="">`:"?"}</span><b>${jo(uu(id))}</b><small>${floor} 樓${id===abyss.mvp.id?" · MVP":""}</small></div>`;};
+    const floorBoss=(id,floor)=>{const img=Tt(id);return `<div class="stg-boss${id===abyss.mvp.id?" mvp":""}" data-mob="${id}"><span class="stg-boss-face">${img?`<img src="${img}" alt="">`:"?"}</span><b>${jo(uu(id))}</b><small>${uiText("{0} 樓",floor)}${id===abyss.mvp.id?" · MVP":""}</small></div>`;};
     goButton.disabled=false;
-    goButton.textContent=group?"設為隊伍目標":"單人出發";
+    goButton.textContent=group?uiText("設為隊伍目標"):uiText("單人出發");
     g("sd-detail").innerHTML=`<div class="stg-banner" style="--art:url('${menuBanner(ABYSS_RAID)}')">
-      <span class="stg-banner-lv">T${abyss.tier} · ${stageLevelLabel(abyss)}</span><span class="stg-banner-state open">1～${RAID_LIMIT} 人</span>
+      <span class="stg-banner-lv">T${abyss.tier} · ${stageLevelLabel(abyss)}</span><span class="stg-banner-state open">${uiText("1～{0} 人",RAID_LIMIT)}</span>
       <span class="stg-banner-mvp" data-mvp="${abyss.mvp.id}">${portrait?`<img src="${portrait}" alt="">`:""}</span>
-      <div class="stg-banner-text"><b>${ABYSS_RAID_NAME}</b><small>${ABYSS_FLOORS.length} 層樓 · 三種難度 · 1～3 倍速</small></div>
+      <div class="stg-banner-text"><b>${uiText(ABYSS_RAID_NAME)}</b><small>${uiText("{0} 層樓 · 三種難度 · 1～3 倍速",ABYSS_FLOORS.length)}</small></div>
     </div>
-    ${sec("難度",choices("raid",ABYSS_LEVELS.map(({name},value)=>[value,name]))+`<small class="diff-note" data-out="raid">${levelNote()}</small>`)}
-    ${sec(d("Velocidad"),choices("pace",hh.map(value=>[value,"x"+value]))+(group?'<small class="diff-note">全隊使用相同難度與速度。</small>':""))}
+    ${sec(uiText("難度"),choices("raid",ABYSS_LEVELS.map(({name},value)=>[value,uiText(name)]))+`<small class="diff-note" data-out="raid">${levelNote()}</small>`)}
+    ${sec(d("Velocidad"),choices("pace",hh.map(value=>[value,"x"+value]))+(group?`<small class="diff-note">${uiText("全隊使用相同難度與速度。")}</small>`:""))}
     ${group?"":raidTankOption()}
     ${sec(d("Jefes"),`<div class="stg-bosses">${[...abyss.minis,abyss.mvp].map((boss,i)=>floorBoss(boss.id,i+1)).join("")}</div>`)}
-    ${sec("遠征規則",`<ul class="sd-rules"><li>每層先清 3 分鐘小怪，再打該層頭目。擊敗頭目 8 秒後，全隊一起前往下一層。</li>
-      <li>難度不會隨人數改變，單人也能出發。${group?"可在組隊視窗勾選坦克姿態後按準備。":"隊長在南門組隊後來此設定目標，最多可邀請 4 名隊友。"}</li>
-      <li>每位頭目限時 5 分鐘。每隔一段時間會張開護盾，10 秒內擊破可暈眩 5 秒，失敗則全隊受到重擊。</li>
+    ${sec(uiText("遠征規則"),`<ul class="sd-rules"><li>${uiText("每層先清 3 分鐘小怪，再打該層頭目。擊敗頭目 8 秒後，全隊一起前往下一層。")}</li>
+      <li>${uiText("難度不會隨人數改變，單人也能出發。")}${group?uiText("可在組隊視窗勾選坦克姿態後按準備。"):uiText("隊長在南門組隊後來此設定目標，最多可邀請 4 名隊友。")}</li>
+      <li>${uiText("每位頭目限時 5 分鐘。每隔一段時間會張開護盾，10 秒內擊破可暈眩 5 秒，失敗則全隊受到重擊。")}</li>
       <li>${raidJobHint(st(a))}</li>
-      <li>會掉寶，也有經驗。中途陣亡或結束，已拿到的寶物和經驗都會保留。中途不存檔，關閉網頁會失去這次收穫。</li></ul>`)}
+      <li>${uiText("會掉寶，也有經驗。中途陣亡或結束，已拿到的寶物和經驗都會保留。中途不存檔，關閉網頁會失去這次收穫。")}</li></ul>`)}
     ${sec(d("Monstruos"),`<div class="stg-mobs">${abyss.monsters.map(id=>{const img=Tt(id);return `<span class="stg-mob" data-mob="${id}">${img?`<img src="${img}" alt="${jo(uu(id))}">`:"?"}</span>`;}).join("")}</div>`)}
     ${sec(d("Botín de los jefes"),`<div class="stg-loots">${loot.gear.map(id=>`<span class="stg-loot" data-gear="${id}"><img src="${Ee(id)}" alt="${jo(to(id,""))}"></span>`).join("")}${loot.cards.map(id=>`<span class="stg-loot card" data-card="${id}"><img src="${menuCard(id)}" alt="${jo(jt(id))}"></span>`).join("")}</div>`)}`;
     for(const key of ["raid","pace"])for(const button of g("sd-detail").querySelectorAll(`[data-raid-${key}]`))button.onclick=()=>{
@@ -10761,22 +10765,22 @@ function openSpecialDungeons(a,go=specialDungeonGo,getParty=null){
   for(const u of g("sd-detail").querySelectorAll("[data-bank]"))u.onclick=()=>{bank=u.dataset.bank==="1"?1:0;for(const h of g("sd-detail").querySelectorAll("[data-bank]"))h.classList.toggle("active",h===u);g("sd-detail").querySelector('[data-out="bank"]').textContent=note()};};
   const showDefense=()=>{
     goButton.disabled=false;
-    goButton.textContent=glastText("Choose squad","編隊");
+    goButton.textContent=glastText("Choose squad","編隊", "Montar equipe");
     resetHunts();
     const big=Tt("goblin_leader",2),rules=[
-      glastText("Goblins attack along two roads. Hold the camp for about five minutes.","哥布靈從兩條路進攻，守住營地約五分鐘。"),
-      glastText("Bring up to eight fighters from every character on this save. Attributes, equipment, refinement, cards and talents all count.","可帶此存檔的任何角色，最多八名。素質、裝備、精煉、卡片與天賦都會套用。"),
-      glastText("Mercenaries with fixed stats fill the missing jobs.","缺少的職業由固定數值的傭兵補上。"),
-      glastText("Drag a card onto the field, then choose its direction. Fighters block the road; archers, mages and healers stand on high ground.","把卡片拖到場上，再選擇朝向。近戰在道路上擋人，弓箭手、法師與補師站高台。"),
-      glastText("Skills are released by hand. Allies can retreat and come back.","技能由你手動施放，隊友可以撤退後再部署。"),
-      glastText("Up to three stars. No loot or character EXP. The best result is kept on this device.","最高三星。沒有掉落物與角色經驗，最佳紀錄保存在此裝置。"),
+      glastText("Goblins attack along two roads. Hold the camp for about five minutes.","哥布靈從兩條路進攻，守住營地約五分鐘。", "Os goblins atacam por duas estradas. Defenda o acampamento por cerca de cinco minutos."),
+      glastText("Bring up to eight fighters from every character on this save. Attributes, equipment, refinement, cards and talents all count.","可帶此存檔的任何角色，最多八名。素質、裝備、精煉、卡片與天賦都會套用。", "Escolha até oito personagens deste jogo salvo. Atributos, equipamentos, refinos, cartas e talentos contam."),
+      glastText("Mercenaries with fixed stats fill the missing jobs.","缺少的職業由固定數值的傭兵補上。", "Mercenários com atributos fixos podem completar sua equipe com as classes que faltam."),
+      glastText("Drag a card onto the field, then choose its direction. Fighters block the road; archers, mages and healers stand on high ground.","把卡片拖到場上，再選擇朝向。近戰在道路上擋人，弓箭手、法師與補師站高台。", "Arraste uma carta para o campo e escolha a direção. Use combatentes corpo a corpo para bloquear as estradas e coloque arqueiros, magos e curandeiros nos pontos altos."),
+      glastText("Skills are released by hand. Allies can retreat and come back.","技能由你手動施放，隊友可以撤退後再部署。", "Ative as habilidades manualmente. Você pode recuar e reposicionar os aliados."),
+      glastText("Up to three stars. No loot or character EXP. The best result is kept on this device.","最高三星。沒有掉落物與角色經驗，最佳紀錄保存在此裝置。", "Ganhe até três estrelas. Esta fase não dá itens nem EXP de personagem. Seu melhor resultado fica salvo neste dispositivo."),
     ];
     g("sd-detail").innerHTML=`
     <div class="stg-banner" style="--art:url('${menuBanner("goblin_camp")}')">
-      <span class="stg-banner-lv">${glastText("Tower defense","塔防")}</span>
+      <span class="stg-banner-lv">${glastText("Tower defense","塔防", "Defesa de torres")}</span>
       <span class="stg-banner-state open">${d("Disponible")}</span>
       <span class="stg-banner-mvp" data-mvp="goblin_leader">${big?`<img src="${big}" alt="">`:""}</span>
-      <div class="stg-banner-text"><b>${towerDefenseName()}</b><small>${glastText("Your characters stand guard over the camp.","讓你的角色一起守住營地。")}</small></div>
+      <div class="stg-banner-text"><b>${towerDefenseName()}</b><small>${glastText("Your characters stand guard over the camp.","讓你的角色一起守住營地。", "Reúna seus personagens para defender o acampamento.")}</small></div>
     </div>
     ${sec(S("Reglas","Rules","挑戰規則","Regras","ルール"),`<ul class="sd-rules">${rules.map(rule=>`<li>${rule}</li>`).join("")}</ul>`)}`;
   };
@@ -10923,11 +10927,11 @@ function openSpecialDungeons(a,go=specialDungeonGo,getParty=null){
     if(chosen===TOWER_DEFENSE_STAGE){close();return go(a,TOWER_DEFENSE_STAGE);}
     if(isRaidStage(chosen)){
       const group=partyRoom(),stage=chosen;
-      const info=message=>qe(stage===ABYSS_RAID?ABYSS_RAID_NAME:RAID_NAME,message,[{label:"確定",primary:true}]);
-      if(group && group.room.leader!==group.party.me)return info("請由隊長設定大型遠征目標。");
+      const info=message=>qe(stage===ABYSS_RAID?uiText(ABYSS_RAID_NAME):RAID_NAME,message,[{label:uiText("確定"),primary:true}]);
+      if(group && group.room.leader!==group.party.me)return info(uiText("請由隊長設定大型遠征目標。"));
       disarmWorldBossRun();close();
       if(!group)return go(a,stage);
-      if(!group.party.setTrip(validatePartyTrip(raidTrip(stage,abyssPick)),"可獨自出發，也可邀請隊友。全員準備後即可出發。"))info("設定失敗，請確認隊伍連線後再試。");
+      if(!group.party.setTrip(validatePartyTrip(raidTrip(stage,abyssPick)),uiText("可獨自出發，也可邀請隊友。全員準備後即可出發。")))info(uiText("設定失敗，請確認隊伍連線後再試。"));
       return;
     }
     disarmWorldBossRun();close();OT({...Nr(),bank});go(a,Ou);
@@ -11069,7 +11073,7 @@ async function Zi(...a){if(!X0){X0=!0;try{await YV(...a)}finally{X0=!1}}}let X0=
   if (s === ABYSS_RAID) try { await loadAbyssBattle(); } catch (error) {
     console.error(error);
     ve("loading");
-    qe(ABYSS_RAID_NAME, "載入失敗，請確認連線後重新整理頁面。", [{label:d("Recargar"),primary:true,run:()=>location.reload()}]);
+    qe(uiText(ABYSS_RAID_NAME), uiText("載入失敗，請確認連線後重新整理頁面。"), [{label:d("Recargar"),primary:true,run:()=>location.reload()}]);
     return void os(a.id);
   }
   const g=n?Xf:null;Xf=null;const y=!!m.story||!!m.arena,p=!standalone&&!a.dev&&a.id!=="dev"&&!c?await Z4(s,!!e,y?1:DT(Sn((e==null?void 0:e.difficulty)??t,!n)),(e==null?void 0:e.time)??0,a.id,zv(a)&&!y,g??"",!y&&((e==null?void 0:e.difficulty)??t).easy===1,n||y?1:Sn((e==null?void 0:e.difficulty)??t,!0).pace??1,y||xn(s)<Oi?0:kN(Sn((e==null?void 0:e.difficulty)??t,!n))):{ok:!0,sl:!1};if(!p.ok)return ve("loading"),p.old?(FC(),qe(d("Versión nueva"),"<p>"+d("Hay una versión nueva del juego. Recarga la página para ponerla: se descarga en la portada y vuelves a entrar.")+"</p>",[{label:d("Recargar"),primary:!0,run:()=>location.reload()}]),void os(a.id)):(qe(d("Sin conexión"),"<p>"+d("Sin conexión con el servidor no se puede empezar una partida. Comprueba tu conexión e inténtalo de nuevo.")+"</p>",[{label:d("Vale"),primary:!0}]),void os(a.id));const b=p.sl;!a.dev&&a.id!=="dev"&&PD(),W||(re.releaseScene([m.map,Hf]),re.parkMap(Hf));const v=Zn(a);

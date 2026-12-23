@@ -117,3 +117,10 @@ body.in-tower-defense #wiki-btn { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .tower-defense.breached .td-stat.lives { animation: none; background: rgb(190 30 30 / 92%); }
 }
+
+/* Keep the Portuguese role and cost side by side in the scrollable deck. */
+:lang(pt-BR).td-card { width: 96px; }
+@media (max-width: 360px) {
+  :lang(pt-BR).td-controls .ro-btn { min-width: 36px; padding-inline: 6px; }
+  :lang(pt-BR).td-squad-grid { grid-template-columns: 1fr; }
+}

@@ -184,7 +184,14 @@ try {
     await shot("phone-squad");
     await begin(page);
     await page.evaluate(()=>{ window.defenseTest.scene().battle.points = 99; });
-    await page.locator('.td-card[data-id="hero:strong"]').tap();
+    const fighter = page.locator('.td-card[data-id="hero:strong"]');
+    const placing = () => page.evaluate(() => window.defenseTest.scene().placing?.id);
+    await fighter.press("Enter");
+    assert.equal(await placing(), "hero:strong", "keyboard activation selects the card");
+    await fighter.press("Enter");
+    assert.equal(await placing(), undefined, "a second activation cancels placement");
+    await fighter.tap();
+    assert.equal(await placing(), "hero:strong", "one touch must keep the card selected");
     const tile = await spot(page,7,3);
     await page.touchscreen.tap(tile.x,tile.y);
     await page.waitForTimeout(150);
