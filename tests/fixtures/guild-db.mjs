@@ -37,10 +37,12 @@ export function guildDatabase(accounts,channels,reviewer,warAdmin) {
     pg("","-f","server/guild-application-chat.sql");
     pg("","-f","server/guild-last-online.sql");
     pg("","-f","server/guild-rename.sql");
+    pg("","-f","server/guild-admin-overview.sql");
     pg("","-f","tests/guilds.sql");
     pg("","-f","tests/guild-directory.sql");
     pg("","-f","tests/guild-emblem-admin.sql");
     pg("","-f","tests/guild-war-admin.sql");
+    pg("","-f","tests/guild-admin-overview.sql");
     pg("","-f","tests/guild-levels.sql");
     pg("","-f","tests/guild-research.sql");
     pg("","-f","tests/guild-members.sql");
@@ -71,6 +73,8 @@ export function guildDatabase(accounts,channels,reviewer,warAdmin) {
     ro_war_admin_identity:"ro_war_admin_identity()",
     ro_war_admin_pass:"ro_war_admin_pass()",
     ro_guild_snapshot:"ro_guild_snapshot()",
+    ro_guild_admin_list:"ro_guild_admin_list(j->>'p_search',j->>'p_sort',(j->>'p_page')::int)",
+    ro_guild_admin_detail:"ro_guild_admin_detail((j->>'p_guild')::uuid)",
     ro_guild_directory:"ro_guild_directory(j->>'p_sort',(j->>'p_page')::int)",
     ro_emblem_admin_list:"ro_emblem_admin_list(j->>'p_view',j->>'p_search',(j->>'p_page')::int)",
     ro_emblem_admin_action:"ro_emblem_admin_action(j->>'p_action',(j->>'p_id')::uuid,j->>'p_reason')",

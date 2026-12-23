@@ -14,7 +14,7 @@ export async function buildEmblemAdmin(out) {
   if (endpoint.protocol!=="https:" || endpoint.username || endpoint.password ||
       !publishableKey?.startsWith("sb_publishable_")) throw Error("Invalid public game configuration");
   await mkdir(out,{recursive:true});
-  for(const file of ["admin.css","admin.js","war.css","war.js"]) await copyFile(new URL(file,admin),join(out,file));
+  for(const file of ["admin.css","admin.js","guilds.css","guilds.js","war.css","war.js"]) await copyFile(new URL(file,admin),join(out,file));
   for(const file of ["vendor/supabase-client.js","vendor/supabase.LICENSE.txt","standalone-guild-war-emblem.js",
     "app-icons/favicon-ro-64.png","splash/geffen.jpg","splash/phone/poring.png"]) {
     await copyFile(new URL(file,game),join(out,file.split("/").at(-1)));

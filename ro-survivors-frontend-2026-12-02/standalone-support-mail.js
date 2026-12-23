@@ -1,5 +1,26 @@
 import {playerMailbox} from "./cloud-save.js";
 
+// Only translate the published admin gift. Keep custom replies, player mail,
+// URLs, reward data and the original message used by the API intact.
+const giftLines = new Map([
+  ["冒險者，你好！", "Olá, aventureiro!"],
+  ["謝謝你一路支持 RO Survivors。不管是第一次走出南門，還是和隊友一起挑戰古城，都很高興有你同行。",
+    "Obrigado por apoiar o RO Survivors! Desde os primeiros passos pelo Portão Sul até as batalhas em grupo em Glast Heim, é uma alegria ter você conosco."],
+  ["隨信送上黑暗之王卡片一張。按下「領取獎勵」就能收下，這張卡片可以鑲嵌在鞋子上。",
+    "Enviamos uma Carta Senhor das Trevas de presente. Toque em “Receber” para resgatar a carta. Você pode equipá-la nos calçados."],
+  ["如果遇到問題，歡迎到南門找郵差，選「管理員信箱 → 寫信給管理員」，也可以點下方邀請連結，加入 Discord（DC）群的一般討論。",
+    "Se tiver algum problema, procure o Carteiro no Portão Sul e escolha “Contato → Escrever”. Você também pode usar o convite abaixo para participar do canal geral no Discord."],
+  ["祝你冒險順利，南門見！", "Boa aventura! Até mais no Portão Sul!"],
+  ["RO Survivors 遊戲管理員", "Administração do RO Survivors"],
+]);
+
+export function localizedAdminGift(row, language) {
+  if (language !== "pt-BR" || !row.from_admin || row.subject !== "謝謝你陪我們冒險！"
+      || row.reward?.[4168] !== 1 || typeof row.reply !== "string") return row;
+  return { ...row, subject: "Obrigado por se aventurar conosco!",
+    reply: row.reply.split(/\r?\n/).map(line => giftLines.get(line.trim()) ?? line).join("\n") };
+}
+
 function node(tag, text, className) {
   const el = document.createElement(tag);
   if (text) el.textContent = text;
@@ -46,6 +67,7 @@ export function createSupportMailbox({panel, translate:t, language, alert, onPub
   if (language === "zh-TW") Object.assign(rewards, {
     984:"神之金屬",985:"鋁",7620:"濃縮神之金屬",7619:"濃縮鋁",
   });
+  if (language === "pt-BR") Object.assign(rewards, {7620:"Oridecon Enriquecido", 7619:"Elunium Enriquecido"});
   rewards.kafra = t("Puntos Kafra","Kafra Points","卡普拉點數","Pontos Kafra","カプラポイント");
   let page = 1, waiting = 0, generation = 0, checking = false, destroyed = false;
   function update(count) {
@@ -113,7 +135,8 @@ export function createSupportMailbox({panel, translate:t, language, alert, onPub
       update(data.waiting);
       if (sent) status.textContent = t("Enviado.","Message sent.","信件已寄出。","Enviado.","送信しました。");
       if (!data.total) content.append(node("p",t("Sin cartas.","No messages yet.","目前沒有信件。","Sem cartas.","まだ手紙はありません。")));
-      for (const row of data.items) {
+      for (const message of data.items) {
+        const row = localizedAdminGift(message, language);
         const item = node("button", "", "chr-ach mb-row");
         item.type = "button";
         const info = node("span", "", "chr-info");

@@ -14,7 +14,7 @@ export function validDuelCast(row){
   if("e"in shot)return Array.isArray(shot.e)&&shot.e.length<=12&&shot.e.every(id=>Number.isSafeInteger(id)&&id>0);
   return duelNumber(shot.r,30000)&&(!("x"in shot)||duelNumber(shot.x,30000)&&duelNumber(shot.y,30000));
 }
-export function duelDamage(raw,defender){
+export function duelDamage(raw,defender,magic=false){
   if(raw<=0||defender.immune)return 0;
-  return Math.min(defender.mhp*.15,Math.max(1,raw*.2-(defender.armor??0))*(1-Math.min(.75,defender.reduction??0)));
+  return Math.min(defender.mhp*.15,Math.max(1,raw*.2-(defender.armor??0))*(1-Math.min(.75,defender.reduction??0))*(magic?1-(defender.magicResist??0):1));
 }

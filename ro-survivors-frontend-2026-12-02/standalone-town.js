@@ -1,3 +1,4 @@
+import { uiText } from "./standalone-pt-br.js";
 import {DUEL_UI_ENABLED} from "./standalone-duel-protocol.js";
 import {createTownPvpChallenges} from "./standalone-town-pvp.js";
 import {mountTownPvpChallengeView} from "./standalone-town-pvp-ui.js";
@@ -86,25 +87,25 @@ function fitMobileChat(town, chat) {
 function createUI(lobby, area, onExit, onCharacter, onRetry, chatUI) {
   const root = document.createElement("div");
   root.id = "south-gate-town";
-  root.lang = "zh-Hant";
+  root.lang = uiText("zh-Hant");
   root.innerHTML = `
     <div class="town-heading ro-window">
-      <div class="ro-title" role="heading" aria-level="1">普隆德拉南門</div>
+      <div class="ro-title" role="heading" aria-level="1">${uiText("普隆德拉南門")}</div>
       <div class="town-place-body">
-        <strong>南門入口廣場</strong>
+        <strong>${uiText("南門入口廣場")}</strong>
         <span id="town-connection" role="status">
-          <span><span id="town-link">正在連線…</span><span id="town-account"></span></span>
+          <span><span id="town-link">${uiText("正在連線…")}</span><span id="town-account"></span></span>
           <span id="town-player-id" hidden></span>
         </span>
-        <button class="ro-btn small" id="town-retry" type="button" hidden>重新連線</button>
+        <button class="ro-btn small" id="town-retry" type="button" hidden>${uiText("重新連線")}</button>
         <div class="town-heading-tools"></div>
       </div>
     </div>
-    <div class="town-quick-actions"><button class="ro-btn" id="town-quick" type="button" hidden>快速組隊</button></div>
-    <div class="town-actions"><button class="ro-btn" id="town-character" type="button" aria-keyshortcuts="C">人物 <kbd class="desktop-only">C</kbd></button><button class="ro-btn" id="town-friends" type="button">好友</button><button class="ro-btn" id="town-exit" type="button">離開<span class="town-long">廣場</span></button></div>
-    <aside class="town-minimap ro-window" aria-label="南門活動範圍小地圖">
-      <div class="ro-title" id="town-count" title="在線包含南門與組隊出團的連線玩家"><span>在線 <span id="town-online">—</span></span><span class="town-divider"> / </span><span>南門 <span id="town-local">—</span> 人</span></div>
-      <div class="town-minimap-image"><img src="assets/maps/prt_fild08/minimap.png" alt="普隆德拉南門地圖" draggable="false"><span class="town-map-bounds"></span><i class="town-map-self"></i></div>
+    <div class="town-quick-actions"><button class="ro-btn" id="town-quick" type="button" hidden>${uiText("快速組隊")}</button></div>
+    <div class="town-actions"><button class="ro-btn" id="town-character" type="button" aria-keyshortcuts="C">${uiText("人物")} <kbd class="desktop-only">C</kbd></button><button class="ro-btn" id="town-friends" type="button">${uiText("好友")}</button><button class="ro-btn" id="town-exit" type="button">${uiText("離開")}<span class="town-long">${uiText("廣場")}</span></button></div>
+    <aside class="town-minimap ro-window" aria-label="${uiText("南門活動範圍小地圖")}">
+      <div class="ro-title" id="town-count" title="${uiText("在線包含南門與組隊出團的連線玩家")}"><span>${uiText("在線")} <span id="town-online">—</span></span><span class="town-divider"> / </span><span>${uiText("南門")} <span id="town-local">—</span> ${uiText("人")}</span></div>
+      <div class="town-minimap-image"><img src="assets/maps/prt_fild08/minimap.png" alt="${uiText("普隆德拉南門地圖")}" draggable="false"><span class="town-map-bounds"></span><i class="town-map-self"></i></div>
       <span id="town-coordinates" class="town-coordinates"></span>
     </aside>`;
   document.getElementById("lobby-ui").append(root);
@@ -116,7 +117,7 @@ function createUI(lobby, area, onExit, onCharacter, onRetry, chatUI) {
   });
   $("#town-retry").addEventListener("click", onRetry);
   const unwatchProfile = watchLocalProfile(({signedIn, playerId}) => {
-    $("#town-account").textContent = signedIn ? " · 已登入" : " · 訪客";
+    $("#town-account").textContent = signedIn ? uiText(" · 已登入") : uiText(" · 訪客");
     $("#town-player-id").textContent = playerId ? `ID：${playerId}` : "";
     $("#town-player-id").hidden = !playerId;
   });
@@ -145,7 +146,7 @@ function createUI(lobby, area, onExit, onCharacter, onRetry, chatUI) {
     status(value) {
       root.dataset.connection = value;
       renderCounts();
-      $("#town-link").textContent = ({ online: "已連線", connecting: "正在連線…", reconnecting: "連線中斷，正在重連…", error: "暫時無法連線" })[value] ?? "已離線";
+      $("#town-link").textContent = ({ online: uiText("已連線"), connecting: uiText("正在連線…"), reconnecting: uiText("連線中斷，正在重連…"), error: uiText("暫時無法連線") })[value] ?? uiText("已離線");
       $("#town-retry").hidden = !["error", "reconnecting"].includes(value);
       chatUI.status(value === "online");
     },
@@ -219,7 +220,7 @@ export async function mountSouthGateTown({ lobby, area, three, camera, tileSize,
   };
   const interactionBlocked=(allowFriends=false)=>Boolean(document.querySelector("#game-guild[open], #cloud-save[open]"))||(!allowFriends&&Boolean(document.getElementById("game-friends")?.open))||[...document.querySelectorAll('.overlay:not(.hidden)')].some(node=>node.id!=='loading'&&!(node.id==='npc-dialog'&&node.querySelector('.standalone-party')));
   if(PVP_FAIR_UI_ENABLED&&party?.pvpBuild){
-    const configure=document.createElement("button");configure.id="town-pvp-build";configure.type="button";configure.className="ro-btn";configure.textContent="PVP 配置";
+    const configure=document.createElement("button");configure.id="town-pvp-build";configure.type="button";configure.className="ro-btn";configure.textContent=uiText("PVP 配置");
     configure.onclick=()=>{lobby.keys.clear();lobby.movePath=null;if(partyUI)partyUI.configurePvp();else party.pvpBuild.open({onApply:()=>{},onClose:()=>{}});};
     const actions=ui.root.querySelector(".town-actions");
     actions.insertBefore(configure,actions.querySelector("#town-exit"));
@@ -234,10 +235,10 @@ export async function mountSouthGateTown({ lobby, area, three, camera, tileSize,
     onStart:(client,room)=>{if(quickParty?.owns(room))markQuickPartyClient(client);party.onStart(client,room);},
     onHunt:party.onHunt&&((client,hunt)=>{if(quickParty?.owns(client.room))markQuickPartyClient(client);party.onHunt(client,hunt);})}).then(controller => {
     if (disposed) controller?.destroy(); else partyUI = controller;
-    if (!disposed && quickEnded) chatUI.system("快速組隊的戰鬥結束，隊伍已解散。想再出發可以再次快速組隊。");
-    else if (!disposed && controller?.room && party.resume) chatUI.system("戰鬥結束，隊伍仍保留。全員準備後，隊長可以再次出發；不想繼續可在組隊視窗離開隊伍。");
+    if (!disposed && quickEnded) chatUI.system(uiText("快速組隊的戰鬥結束，隊伍已解散。想再出發可以再次快速組隊。"));
+    else if (!disposed && controller?.room && party.resume) chatUI.system(uiText("戰鬥結束，隊伍仍保留。全員準備後，隊長可以再次出發；不想繼續可在組隊視窗離開隊伍。"));
   }).catch(error => { party.resume?.close(); console.warn("[party] Could not mount", error.name); }) : Promise.resolve();
-  chatUI.system("歡迎來到南門入口廣場。請在小地圖標示的範圍內活動。");
+  chatUI.system(uiText("歡迎來到南門入口廣場。請在小地圖標示的範圍內活動。"));
   const makeMotion = () => {
     const p = lobby.player;
     const base = { x: p.x, y: p.y, at: Date.now(), seq, f: encodeFacing(p) };
@@ -287,7 +288,7 @@ export async function mountSouthGateTown({ lobby, area, three, camera, tileSize,
     paintGuildBadge(avatar.label, peer.guild);
     avatar.label.setAttribute("role", "button");
     avatar.label.setAttribute("tabindex", "0");
-    avatar.label.setAttribute("aria-label", `選擇玩家 ${peer.name}`);
+    avatar.label.setAttribute("aria-label", uiText("選擇玩家 {0}", peer.name));
     avatar.label.dataset.peerId = peer.id;
     avatar.label.addEventListener("click", choose);
     avatar.label.addEventListener("keydown", choose);
@@ -344,7 +345,7 @@ export async function mountSouthGateTown({ lobby, area, three, camera, tileSize,
       motionGate.reset();
     } catch (error) {
       if (disposed || generation !== bootGeneration) return;
-      ui.status("error"); chatUI.system("無法加入廣場，請按「重新連線」再試一次。");
+      ui.status("error"); chatUI.system(uiText("無法加入廣場，請按「重新連線」再試一次。"));
       console.warn("[south-gate] Could not connect", error.name);
     }
   }
@@ -436,10 +437,10 @@ export async function mountSouthGateTown({ lobby, area, three, camera, tileSize,
     if(entry)entry.hidden=disposed||!quickParty||quickParty.seeking||!!partyUI?.room;
   }
   // Quick party from the captain: pick only the map, then match here.
-  const startQuick=trip=>{const blocked=quickParty?quickParty.start(trip):"組隊功能目前無法使用。";if(blocked)chatUI.system(blocked);return blocked;};
+  const startQuick=trip=>{const blocked=quickParty?quickParty.start(trip):uiText("組隊功能目前無法使用。");if(blocked)chatUI.system(blocked);return blocked;};
   const chooseQuick=()=>{
-    if(!quickParty||!party.chooseQuickTrip){chatUI.system("組隊功能目前無法使用。");return;}
-    if(quickParty.seeking){chatUI.system("正在快速組隊中，可在「快速組隊」視窗取消。");return;}
+    if(!quickParty||!party.chooseQuickTrip){chatUI.system(uiText("組隊功能目前無法使用。"));return;}
+    if(quickParty.seeking){chatUI.system(uiText("正在快速組隊中，可在「快速組隊」視窗取消。"));return;}
     party.chooseQuickTrip(trip=>{startQuick(trip);},()=>{});
   };
   // The same quick party, one click away at the top centre of the screen.

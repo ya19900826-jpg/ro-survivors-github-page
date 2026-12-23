@@ -175,3 +175,34 @@ test("invalid random values and persistence failures do not mutate the source st
   assert.throws(() => f.jeweler.craft("g.str"), /storage failed/);
   assert.deepEqual(f.read(), before);
 });
+
+test("a batch charges every gem, rolls each quality and saves once", () => {
+  const rolls = [0, 0.35, 0.965, 0];
+  const f = fixture({ jewels: { "g.str.0": 2 } }, { random: () => rolls.shift() });
+  const previous = structuredClone(f.read());
+  assert.deepEqual(f.jeweler.craftMany("g.str", undefined, 4), [
+    "g.str.0", "g.str.1", "g.str.4", "g.str.0",
+  ]);
+  assert.equal(f.read().dust, 600);
+  assert.equal(f.read().kafra, 6000);
+  assert.deepEqual(f.read().jewels, { "g.str.0": 4, "g.str.1": 1, "g.str.4": 1 });
+  assert.deepEqual(f.read().inventory, previous.inventory);
+  assert.equal(f.writes(), 1);
+});
+
+test("a batch that cannot complete changes nothing", () => {
+  const rolls = [0, 0, Number.NaN];
+  for (const [f, count] of [
+    [fixture(), 11],
+    [fixture({ kafra: 2999 }), 3],
+    [fixture({}, { random: () => rolls.shift() }), 3],
+    [fixture(), 0],
+    [fixture(), 1.5],
+    [fixture(), 10_000],
+  ]) {
+    const before = structuredClone(f.read());
+    assert.throws(() => f.jeweler.craftMany("g.str", undefined, count));
+    assert.deepEqual(f.read(), before);
+    assert.equal(f.writes(), 0);
+  }
+});

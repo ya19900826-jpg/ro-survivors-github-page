@@ -38,7 +38,9 @@
       // above the modules: it must still work when one of them fails or stalls.
       window.roBoot = (() => {
         const key = "ro-survivors.boot-retry", slow = 12000, stalled = 30000, grace = 3000;
-        const zh = navigator.language.startsWith("zh"), arrived = new Set();
+        let language = navigator.language;
+        try { language = JSON.parse(localStorage.getItem("ro-survivors:settings"))?.lang || language; } catch {}
+        const pt = /^pt/i.test(language), zh = /^zh/i.test(language), arrived = new Set();
         let progress = Date.now(), tick = progress, failed = 0, waiting = true, finished = false, busy = false, notice, observer;
         function show(text, color) {
           if (!notice) {
@@ -47,7 +49,7 @@
             notice.setAttribute("role", "alert");
             const button = document.createElement("button");
             button.type = "button";
-            button.textContent = zh ? "重新載入" : "Reload";
+            button.textContent = pt ? "Recarregar" : zh ? "重新載入" : "Reload";
             button.style.cssText = "margin-left:12px;padding:8px 16px;font:inherit";
             button.onclick = () => { stop(); void recover(1, false); };
             notice.append(document.createElement("span"), button);
@@ -86,7 +88,7 @@
         async function recover(tries, automatic) {
           if (busy) return;
           busy = true;
-          show(zh ? "網路連線不穩，正在重新下載遊戲…" : "Unstable connection. Downloading the game again…", "#24407c");
+          show(pt ? "Conexão instável. Baixando o jogo novamente…" : zh ? "網路連線不穩，正在重新下載遊戲…" : "Unstable connection. Downloading the game again…", "#24407c");
           for (let i = 0; i < tries && !finished; i++) {
             if (i) await new Promise(resolve => setTimeout(resolve, 5000));
             if (!await refetch()) continue;
@@ -94,7 +96,7 @@
             break;
           }
           busy = false;
-          if (!finished) show(zh ? "遊戲載入失敗，請檢查網路連線後重新載入。" : "The game could not load. Check your connection and reload.", "#802419");
+          if (!finished) show(pt ? "Falha ao carregar o jogo. Verifique a conexão e recarregue a página." : zh ? "遊戲載入失敗，請檢查網路連線後重新載入。" : "The game could not load. Check your connection and reload.", "#802419");
         }
         const timer = setInterval(() => {
           const now = Date.now();
@@ -106,7 +108,7 @@
             stop();
             void recover(3, true);
           } else if (idle > slow) {
-            show(zh ? "網路連線緩慢，仍在載入遊戲…" : "Slow connection. Still loading the game…", "#24407c");
+            show(pt ? "Conexão lenta. O jogo ainda está carregando…" : zh ? "網路連線緩慢，仍在載入遊戲…" : "Slow connection. Still loading the game…", "#24407c");
           } else if (!failed) clear();
         }, 1000);
         function stop() {
@@ -178,6 +180,7 @@
     <link data-startup-module rel="modulepreload" crossorigin href="./save-slots.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./save-storage.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./save-transfer.js" />
+    <link data-startup-module rel="modulepreload" crossorigin href="./standalone-abyss-lake.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-advanced-outfits.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-advanced-progression.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-advanced-skill-names.js" />
@@ -188,6 +191,7 @@
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-awakening.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-battle-controls.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-battle-effects.js" />
+    <link data-startup-module rel="modulepreload" crossorigin href="./standalone-battle-pace.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-biolab-aura.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-biolab-story.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-biolab.js" />
@@ -199,6 +203,7 @@
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-clock-tower.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-collision.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-content.js" />
+    <link data-startup-module rel="modulepreload" crossorigin href="./standalone-dark-lord-raid.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-duel-protocol.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-duel.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-entry-media.js" />
@@ -228,6 +233,7 @@
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-party-protocol.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-party-ui.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-presets.js" />
+    <link data-startup-module rel="modulepreload" crossorigin href="./standalone-pt-br.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-pvp-balance.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-pvp-build-access.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-pvp-build-ui.js" />
@@ -257,9 +263,9 @@
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-world-boss.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-xmas-cards.js" />
     <link data-startup-module rel="modulepreload" crossorigin href="./standalone-xmas.js" />
-    <link data-startup-pack rel="preload" as="fetch" fetchpriority="low" crossorigin href="./assets/packs/startup-f37ada66db9f5fc6.bin" />
-    <link data-startup-pack rel="preload" as="fetch" fetchpriority="low" crossorigin href="./assets/packs/startup-9018ae3bf207542e.bin" />
-    <link data-startup-pack rel="preload" as="fetch" fetchpriority="low" crossorigin href="./assets/packs/startup-a5fa81448671c3fd.bin" />
+    <link data-startup-pack rel="preload" as="fetch" fetchpriority="low" crossorigin href="./assets/packs/startup-af0de1b5169b8314.bin" />
+    <link data-startup-pack rel="preload" as="fetch" fetchpriority="low" crossorigin href="./assets/packs/startup-07b9b77a3fd672e1.bin" />
+    <link data-startup-pack rel="preload" as="fetch" fetchpriority="low" crossorigin href="./assets/packs/startup-708775fbdc6412e4.bin" />
   </head>
   <body>
     <!-- Cloudflare no cifra los correos de la página (su script no corre en la ventana del aviso legal del juego) -->

@@ -1,18 +1,18 @@
 const ADVANCEMENTS = Object.freeze({
-  knight: { id: "lord_knight", en: "Lord Knight", zh: "騎士領主" },
-  crusader: { id: "paladin", en: "Paladin", zh: "聖殿十字軍" },
-  wizard: { id: "high_wizard", en: "High Wizard", zh: "超魔導師" },
-  sage: { id: "professor", en: "Professor", zh: "智者" },
-  hunter: { id: "sniper", en: "Sniper", zh: "神射手" },
-  bard: { id: "clown", en: "Clown", zh: "搞笑藝人" },
-  priest: { id: "high_priest", en: "High Priest", zh: "神官" },
-  monk: { id: "champion", en: "Champion", zh: "武術宗師" },
-  assassin: { id: "assassin_cross", en: "Assassin Cross", zh: "十字刺客" },
-  rogue: { id: "stalker", en: "Stalker", zh: "神行太保" },
-  blacksmith: { id: "whitesmith", en: "Mastersmith", zh: "神工匠" },
-  alchemist: { id: "creator", en: "Biochemist", zh: "創造者" },
+  knight: { id: "lord_knight", en: "Lord Knight", zh: "騎士領主", pt: "Lorde" },
+  crusader: { id: "paladin", en: "Paladin", zh: "聖殿十字軍", pt: "Paladino" },
+  wizard: { id: "high_wizard", en: "High Wizard", zh: "超魔導師", pt: "Arquimago" },
+  sage: { id: "professor", en: "Professor", zh: "智者", pt: "Professor" },
+  hunter: { id: "sniper", en: "Sniper", zh: "神射手", pt: "Atirador de Elite" },
+  bard: { id: "clown", en: "Clown", zh: "搞笑藝人", pt: "Menestrel" },
+  priest: { id: "high_priest", en: "High Priest", zh: "神官", pt: "Sumo Sacerdote" },
+  monk: { id: "champion", en: "Champion", zh: "武術宗師", pt: "Mestre" },
+  assassin: { id: "assassin_cross", en: "Assassin Cross", zh: "十字刺客", pt: "Algoz" },
+  rogue: { id: "stalker", en: "Stalker", zh: "神行太保", pt: "Desordeiro" },
+  blacksmith: { id: "whitesmith", en: "Mastersmith", zh: "神工匠", pt: "Mestre-Ferreiro" },
+  alchemist: { id: "creator", en: "Biochemist", zh: "創造者", pt: "Criador" },
 });
-const gypsy = { id: "gypsy", en: "Gypsy", zh: "冷豔舞姬" };
+const gypsy = { id: "gypsy", en: "Gypsy", zh: "冷豔舞姬", pt: "Cigana" };
 
 export function glastAdvancement(character) {
   if (character.dev || !Object.hasOwn(ADVANCEMENTS, character.job)) return null;
@@ -58,8 +58,8 @@ export function createGlastHeimStory(Base, { text, cell, actor, sound, enterThro
         lain: { name: "Lain", color: "#e68baa", actor: () => this.lain },
         haru: { name: "Haru", color: "#84baf4", actor: () => this.haru },
         selene: { name: "Selene", color: "#be9ce8", actor: () => this.selene },
-        princess: { name: text("Princess", "公主"), color: "#e68baa", sprite: GLAST_PRINCESS_SPRITE },
-        darkLord: { name: text("Dark Lord", "黑暗之王"), color: "#ec8a83", sprite: "dark_lord" },
+        princess: { name: text("Princess", "公主", "Princesa"), color: "#e68baa", sprite: GLAST_PRINCESS_SPRITE },
+        darkLord: { name: text("Dark Lord", "黑暗之王", "Senhor das Trevas"), color: "#ec8a83", sprite: "dark_lord" },
       };
       this.sheets = assets;
       if (snapshot?.time > 0) {
@@ -143,15 +143,18 @@ export function createGlastHeimStory(Base, { text, cell, actor, sound, enterThro
       await this.say("haru", text(
         "We found the transfer order in the Orc Village. It says they brought the princess here, to Glast Heim.",
         "我們在獸人村找到押送令。上面寫得很清楚，公主被押到克雷斯特漢姆古城了。",
+          "Encontramos a ordem de transferência na Vila dos Orcs. Diz que trouxeram a princesa para cá, para Glast Heim.",
       ));
       this.lain.face(gate.x, gate.y);
       await this.say("lain", text(
         "Look at the wheel tracks. They go straight through the south gate. The wagon must still be inside.",
         "地上的車轍一路進了南門。囚車應該還在裡面。",
+          "Olhe as marcas das rodas. Passam direto pelo portão sul. A carroça ainda deve estar lá dentro.",
       ));
       await this.say("selene", text(
         "Haru, Lain, go with our friend and find the princess. I'll hold the gate so you have a way out.",
         "Haru、Lain，你們跟冒險者進去找公主。我守在門外，替你們留一條退路。",
+          "Haru, Lain, acompanhem nosso amigo e encontrem a princesa. Vou guardar o portão para garantir a saída de vocês.",
       ));
       this.hush();
     }
@@ -170,7 +173,7 @@ export function createGlastHeimStory(Base, { text, cell, actor, sound, enterThro
       await this.pan(distant, close, 0.9);
       await this.say("princess", text(
         "You made it. Keep your voices down. Every time that bell rings, more of the dead rise.",
-        "你們找到這裡了。小聲一點，鐘每響一次，就有更多亡兵從墓裡爬起來。",
+        "你們找到這裡了。小聲一點，鐘每響一次，就有更多亡兵從墓裡爬起來。", "Vocês conseguiram! Falem baixo. A cada badalada, mais mortos se levantam.",
       ));
       this.hush();
       sound("bell_toll");
@@ -185,6 +188,7 @@ export function createGlastHeimStory(Base, { text, cell, actor, sound, enterThro
       await this.say("lain", text(
         "Cover us while we open the wagon. Then lead the princess south. We'll go on ahead and clear the way to Selene.",
         "掩護我們開門，你再帶公主往南走。我和 Haru 先去找 Selene，替你們探路。",
+          "Dê cobertura enquanto abrimos a carroça. Depois, leve a princesa para o sul. Vamos na frente abrir caminho até Selene.",
       ));
     }
 
@@ -199,7 +203,7 @@ export function createGlastHeimStory(Base, { text, cell, actor, sound, enterThro
 
     startWagonSearch() {
       this.phase = "wagon";
-      this.quest(text("Reach the wagon and free the princess", "靠近囚車，救出公主"), this.prison);
+      this.quest(text("Reach the wagon and free the princess", "靠近囚車，救出公主", "Alcance a carroça e liberte a princesa"), this.prison);
       this.end();
     }
 
@@ -218,7 +222,7 @@ export function createGlastHeimStory(Base, { text, cell, actor, sound, enterThro
           this.g.bosses.some(boss => boss.def.id === "dark_lord")) {
         this.phase = "duel";
         this.g.bossArena = true;
-        this.quest(text("Defeat Dark Lord", "擊敗黑暗之王"));
+        this.quest(text("Defeat Dark Lord", "擊敗黑暗之王", "Derrote o Senhor das Trevas"));
         return;
       }
       if (route?.phase === "escort") {
@@ -230,7 +234,7 @@ export function createGlastHeimStory(Base, { text, cell, actor, sound, enterThro
       if (route?.phase !== "wagon") this.placePlayer(this.entry, this.prison);
       this.stageWagon();
       this.phase = "wagon";
-      this.quest(text("Reach the wagon and free the princess", "靠近囚車，救出公主"), this.prison);
+      this.quest(text("Reach the wagon and free the princess", "靠近囚車，救出公主", "Alcance a carroça e liberte a princesa"), this.prison);
     }
 
     step(dt, cutscene) {
@@ -304,7 +308,7 @@ export function createGlastHeimStory(Base, { text, cell, actor, sound, enterThro
       ring.mesh.renderOrder = 10;
       ring.setTint(0.38, 0.88, 1);
       ring.progress = 1;
-      this.quest(text("Escort the princess into the south gate ring within 3 minutes", "三分鐘內護送公主踏進南門光圈"), this.escortGoal);
+      this.quest(text("Escort the princess into the south gate ring within 3 minutes", "三分鐘內護送公主踏進南門光圈", "Leve a princesa até o círculo do portão sul em 3 minutos"), this.escortGoal);
     }
 
     clearEscortRing() {
@@ -322,10 +326,11 @@ export function createGlastHeimStory(Base, { text, cell, actor, sound, enterThro
       await this.say("darkLord", text(
         "A pity. I wanted to see if the king would give up the crown of Prontera to bring his daughter home safely.",
         "可惜。我還想看看，國王肯不肯拿普隆德拉的王冠，換他女兒平安回家。",
+          "Que pena. Queria ver se o rei abriria mão da coroa de Prontera para ter a filha de volta em segurança.",
       ));
       this.hush();
       this.target = null;
-      this.quest(text("Defeat Dark Lord", "擊敗黑暗之王"));
+      this.quest(text("Defeat Dark Lord", "擊敗黑暗之王", "Derrote o Senhor das Trevas"));
       await this.backToPlayer(0.6);
       this.phase = "duel";
       this.end();
@@ -375,16 +380,17 @@ export function createGlastHeimStory(Base, { text, cell, actor, sound, enterThro
       this.cut(this.view(gate, true));
       await this.say("haru", text(
         "The princess is here. Selene, can you take her?",
-        "公主平安到南門了。Selene，麻煩妳帶她離開。",
+        "公主平安到南門了。Selene，麻煩妳帶她離開。", "A princesa chegou. Selene, pode levá-la?",
       ));
       await this.say("princess", text(
         "We're almost out. Come with us.",
-        "就快出去了。你也跟我們一起走吧。",
+        "就快出去了。你也跟我們一起走吧。", "Estamos quase lá. Venha conosco.",
       ));
       sound("bell_toll");
       await this.say("lain", text(
         "Watch out! It's the Dark Lord! You're staying to hold him off? We'll get the princess out. Come back to us.",
         "不好，是黑暗之王！你要留下斷後？好，我們先護送公主出去。你一定要回來。",
+          "Cuidado! É o Senhor das Trevas! Você vai ficar para detê-lo? Vamos tirar a princesa daqui. Volte para nós!",
       ));
       this.hush();
       await Promise.all([
@@ -473,17 +479,19 @@ export function createGlastHeimStory(Base, { text, cell, actor, sound, enterThro
       await this.blackout(0, 0.65);
       await this.say("haru", text(
         "The princess, Lain, Selene... and you're back too. That's everyone.",
-        "公主、Lain、Selene……你也回來了。人都到齊了。",
+        "公主、Lain、Selene……你也回來了。人都到齊了。", "A princesa, Lain, Selene… e você também voltou. Estamos todos aqui.",
       ));
       await this.say("princess", text(
         "Thank you for bringing me home. One of the guards dropped the original transfer order. It bears the royal counterseal that went missing the night of the wedding. I'll find out who used it to let the wagons through.",
         "謝謝你救我回來。我撿到了守衛掉下的押送令正本，上面蓋著婚禮那晚失竊的王室副印。我會查清楚是誰用它替押送隊放行。",
+          "Obrigada por me trazer de volta. Um dos guardas deixou cair a ordem original de transferência. Ela traz o contrasselo real que sumiu na noite do casamento. Vou descobrir quem o usou para liberar a passagem das carroças.",
       ));
       const next = glastAdvancement(this.character);
       if (next && !hasGlastAdvancement(this.character)) {
         await this.say("selene", text(
           "Adventurer, you brought the princess home and kept the team together, even after the last bell. Hold out your hand. Let's see how far you can take the power you've earned.",
           "冒險者，最後一聲鐘響過後，你帶回了公主，也讓隊伍平安撤離。把手伸出來，讓我看看你能把現在的力量推到哪一步。",
+            "Aventureiro, você trouxe a princesa para casa e manteve o grupo unido, mesmo após a última badalada. Estenda a mão. Vamos ver até onde você pode chegar com o poder que conquistou.",
         ));
         this.hush();
         document.getElementById("story").classList.add("hidden");
@@ -493,9 +501,9 @@ export function createGlastHeimStory(Base, { text, cell, actor, sound, enterThro
         await glow(this.g, this.character, this.advanceTo);
         if (this.disposed) return;
         await this.wait(0.9);
-        await this.say("selene", text(`Rise, ${next.en}.`, `起身吧，${next.zh}。`));
+        await this.say("selene", text(`Rise, ${next.en}.`, `起身吧，${next.zh}。`, `Levante-se, ${next.pt}.`));
       } else {
-        await this.say("selene", text("You brought the princess home. I'll see that she gets safely to the king.", "你把公主帶回來了。我會護送她去見國王。"));
+        await this.say("selene", text("You brought the princess home. I'll see that she gets safely to the king.", "你把公主帶回來了。我會護送她去見國王。", "Você trouxe a princesa de volta. Vou garantir que ela chegue ao rei em segurança."));
       }
       this.hush();
     }

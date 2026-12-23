@@ -163,6 +163,26 @@ try {
   await page.locator(".sp-today-list li").first().click();
   assert.ok(await page.locator("#charselect").evaluate(node => node.classList.contains("hidden")));
   report.completeHistoryOpensByKeyboard = true;
+  // Switch in game without reloading, with a non-Portuguese browser locale.
+  const chooseLanguage = async name => {
+    await page.locator(".sp-lang-btn").click();
+    await page.locator(".sp-lang-list").getByText(name).click();
+  };
+  await chooseLanguage("Português (BR)");
+  assert.equal(await page.locator("#sp-today").getAttribute("lang"), "pt-BR");
+  assert.equal(await page.locator("#sp-today-title").innerText(), "Novidades de hoje");
+  assert.equal(await page.locator("#sp-town").textContent(), "Portão Sul");
+  if (release.translations?.["pt-BR"]) {
+    assert.doesNotMatch(await page.locator("#sp-today").innerText(), /\p{Script=Han}/u);
+    await page.locator("#sp-today-more").click();
+    assert.equal(await page.locator("#news-body h3").innerText(), "Novidades");
+    assert.doesNotMatch(await page.locator("#news-body").innerText(), /\p{Script=Han}/u);
+    assert.equal(await page.locator("#news-body li").count(), release.changes.length);
+    await page.keyboard.press("Escape");
+  }
+  await chooseLanguage("繁體中文");
+  assert.equal(await page.locator("#sp-today-title").innerText(), "今日更新");
+  assert.equal(requests, 1, "changing language reuses cached release data");
   for (const state of ["menu", "sp-updating", "sp-checking"]) {
     await page.evaluate(value => document.querySelector("#splash").classList.add(value), state);
     assert.equal(await page.locator("#sp-today").isVisible(), false, `preview leaks into ${state}`);

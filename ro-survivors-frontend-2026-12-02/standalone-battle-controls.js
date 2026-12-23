@@ -91,7 +91,7 @@ export function canSimplifyBattleDrop(drop) {
 export function battleControlKeys(game) {
   // Party runs and world boss runs keep a fixed speed: no speed button.
   if (game.standaloneParty?.room?.pvpRules === "duel") return [];
-  return game.standaloneParty || game.script?.worldRun || game.script?.guildWar ? ["autoPick", "autoChest", "autoDeity", "autoSell"] : ["speed", "compact", "autoPick", "autoChest", "autoDeity", "autoSell"];
+  return game.standaloneParty || game.script?.worldRun || game.script?.raid || game.script?.guildWar ? ["autoPick", "autoChest", "autoDeity", "autoSell"] : ["speed", "compact", "autoPick", "autoChest", "autoDeity", "autoSell"];
 }
 
 // The tower has a minimap even though it doesn't use the battle shortcuts.

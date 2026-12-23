@@ -16,7 +16,7 @@ import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
 import { WebSocketServer, WebSocket } from "ws";
-import { PARTY_VERSION, PARTY_LIMIT, PARTY_MAX_PACKET, PARTY_DEFAULT_TRIP, PARTY_HOST_MESSAGES, PARTY_TO_HOST, PARTY_WORLD_BOSS_STAGE, PARTY_SHARED_BOSS_STAGE, partyDecider,
+import { isRaidStage, partyRoomLimit, partyRoomMinimum, PARTY_VERSION, PARTY_LIMIT, PARTY_MAX_PACKET, PARTY_DEFAULT_TRIP, PARTY_HOST_MESSAGES, PARTY_TO_HOST, PARTY_WORLD_BOSS_STAGE, PARTY_SHARED_BOSS_STAGE, partyDecider,
   validatePartyProfile, validatePartyTrip, validateBattleData, validateSharedPartyLoot, validRoomCode, partyText } from "../ro-survivors-frontend-2026-12-02/standalone-party-protocol.js";
 
 // An allowed origin is exact ("https://ro.example.com") or wildcards only its
@@ -85,7 +85,8 @@ export function createPartyServer({guildWar=null,worldBoss=null,sharedBoss=null,
     return true;
   }
   const view = room => ({id:room.monitorId,v:room.version,code:room.code,phase:room.phase,leader:room.leader,host:room.host,
-    trip:room.trip,run:room.run,...room.warWaiting?{warWaiting:true}:{},...room.quickQueue?{quickQueue:room.quickQueue}:{},...room.quick?{quick:true}:{},...room.mode==="pvp"?{mode:"pvp",pvpRulesVersion:PVP_RULES_VERSION,pvpRules:pvpRules(room),teamSize:pvpTeamSize(room),hosts:room.hosts,pvp:room.pvp?.view()}: {},members:[...room.members.values()].map(member => ({...memberView(member),online:live(member),ready:member.ready,...member.hunting?{hunting:true}:{}}))});
+    trip:room.trip,run:room.run,...room.warWaiting?{warWaiting:true}:{},...room.quickQueue?{quickQueue:room.quickQueue}:{},...room.quick?{quick:true}:{},...room.mode==="pvp"?{mode:"pvp",pvpRulesVersion:PVP_RULES_VERSION,pvpRules:pvpRules(room),teamSize:pvpTeamSize(room),hosts:room.hosts,pvp:room.pvp?.view()}: {},members:[...room.members.values()].map(member => ({...memberView(member),online:live(member),ready:member.ready,...member.hunting?{hunting:true}:{},
+      ...isRaidStage(room.trip.stage) && member.raidTank && (member.ready || room.phase==="running") ? {raidTank:true} : {}}))});
   const broadcast = (room,message,except=0) => {for(const member of room.members.values())if(member.mid!==except)send(member,message);};
   const announce = room => broadcast(room,{t:"room",room:view(room)});
   const active = room => [...room.members.values()].filter(member => member.running && live(member));
@@ -145,7 +146,7 @@ export function createPartyServer({guildWar=null,worldBoss=null,sharedBoss=null,
   function credentials(room, member) { return {v:room.version,code:room.code,mid:member.mid,token:member.token,room:view(room)}; }
   function add(room, profile) {
     if (room.phase!=="lobby") fail("started");
-    if (room.members.size>=(room.mode==="pvp"?pvpRoomLimit(room):PARTY_LIMIT)) fail("full");
+    if (room.members.size>=partyRoomLimit(room)) fail("full");
     if ([...room.members.values()].some(member=>member.profile.name.toLowerCase()===profile.name.toLowerCase())) fail("name_taken");
     const member={mid:room.nextMid++,profile,token:opaque(),ws:null,ready:false,running:false,away:false,disconnectedAt:now(),lastSeenAt:now()};
     if(room.mode==="pvp")member.team=[0,1].find(team=>[...room.members.values()].filter(m=>m.team===team).length<pvpTeamSize(room));
@@ -253,7 +254,7 @@ export function createPartyServer({guildWar=null,worldBoss=null,sharedBoss=null,
   function warRoom(proof){
     const room=rooms.get(proof?.code);
     if(!room||room.mode!=="coop"||room.phase!=="lobby"||room.quickQueue||
-       room.members.size<2||!Array.isArray(proof.mids)||proof.mids.length!==room.members.size||
+       room.members.size<2||room.members.size>PARTY_LIMIT||!Array.isArray(proof.mids)||proof.mids.length!==room.members.size||
        !sameToken(room.members.get(proof.mid)?.ws?.warKey,proof.key))return null;
     if([...room.members.values()].some((m,i)=>!live(m)||m.mid!==proof.mids[i]))return null;
     return room;
@@ -633,14 +634,18 @@ export function createPartyServer({guildWar=null,worldBoss=null,sharedBoss=null,
         if(member.mid!==room.leader)return reject("leader_only");
         if(room.mode==="pvp")return reject("bad_trip");
         const trip=validatePartyTrip(packet.trip);if(!trip)return reject("bad_trip");
+        if(room.members.size>partyRoomLimit({trip}))return reject("party_too_large");
         room.trip=trip;for(const other of room.members.values())other.ready=false;
-      }else if(packet.t==="ready"){member.ready=packet.ready===true;member.hunting=null;}
-      else if(packet.t==="start"){
+      }else if(packet.t==="ready"){
+        member.ready=packet.ready===true;member.hunting=null;
+        if(isRaidStage(room.trip.stage))member.raidTank=member.ready && packet.raidTank===true;
+      }else if(packet.t==="start"){
         if(member.mid!==room.leader)return reject("leader_only");
         // The shared pool can close while the party readies up or between runs.
         if(room.trip.stage===PARTY_WORLD_BOSS_STAGE&&!worldBoss?.view().active)return reject("world_boss_closed");
         if(room.trip.stage===PARTY_SHARED_BOSS_STAGE&&!(arena&&sharedBoss.view().active))return reject("shared_boss_closed");
-        if((room.mode==="pvp"&&(room.members.size!==pvpRoomLimit(room)||[0,1].some(team=>[...room.members.values()].filter(m=>m.team===team).length!==pvpTeamSize(room)))) || room.members.size<2 || [...room.members.values()].some(other=>!other.ready || !live(other)))return reject("not_ready");
+        if((room.mode==="pvp"&&(room.members.size!==pvpRoomLimit(room)||[0,1].some(team=>[...room.members.values()].filter(m=>m.team===team).length!==pvpTeamSize(room)))) ||
+           room.members.size<partyRoomMinimum(room) || [...room.members.values()].some(other=>!other.ready || !live(other)))return reject("not_ready");
         if(room.trip.stage===PARTY_SHARED_BOSS_STAGE){
           const refused=startHunt(room);if(refused)return reject(refused);
           return;

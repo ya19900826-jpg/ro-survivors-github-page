@@ -41,9 +41,10 @@ try {
     const source = mode === "before" ? oldMain : main;
     // Use the exact game entry point. Only the seed and observation code
     // are injected in the temporary browser context, never in shipped files.
-    const anchor = "sw(Gk()),W=new Is(";
+    // Seed the battle entry without replacing the constructor chosen for this stage.
+    const anchor = "sw(Gk()),W=new ";
     assert.equal(source.split(anchor).length, 2);
-    const body = source.replace(anchor, "sw(1234567),W=new Is(") + `
+    const body = source.replace(anchor, "sw(1234567),W=new ") + `
     window.collisionTest = {
       ready() {
         Es.ticker.stop();

@@ -252,13 +252,13 @@ body:has(:is(#shop, #smith, #charpanel):not(.hidden)) .sp-top {
 
 /* Short landscape screens need the full body height for stage details. */
 @media (min-width: 480px) and (max-width: 720px) and (max-height: 450px) {
-  #stages .stages-body {
+  :is(#stages, #special-dungeons) .stages-body {
     grid-template-columns: min(270px, 48%) minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
   }
   #stg-pages .ro-btn { padding-inline: 3px; }
-  #stg-list { flex-direction: column; overflow: hidden auto; }
-  #stg-list .stg-card { width: auto; }
+  :is(#stg-list, #sd-list) { flex-direction: column; overflow: hidden auto; }
+  :is(#stg-list, #sd-list) .stg-card { width: auto; }
 }
 
 @media (max-width: 350px), (max-width: 720px) and (max-height: 450px) {
@@ -646,7 +646,7 @@ body:not(.in-standalone-party-battle) #hud.has-battle-controls #speed-btn { disp
   box-shadow: 0 0 0 2px #9e5f6259, inset 0 1px #fff;
 }
 #sd-list .stg-face { background: radial-gradient(circle at 50% 60%, #fff, #f1c8ca); }
-#sd-list .stg-card-info b { color: #7d3d41; }
+#sd-list .stg-card-info b { color: #7d3d41; text-wrap: balance; }
 #sd-list .stg-card.open .stg-state { color: #8f4b4f; border-color: #ebbfc1; }
 #sd-list .stg-card.cleared .stg-state { background: #9e5f62; border-color: #7d3d41; }
 #sd-detail .stg-banner-lv { background: #9e5f62; text-shadow: 1px 1px 0 #461e20; }
@@ -773,12 +773,6 @@ body.pad-nav #sd-close { display: none; }
 @container (max-width: 460px) {
   .wb-prizes dl { gap: 4px 8px; grid-template-columns: minmax(0, 4em) 1fr; }
 }
-@media (max-width: 720px) {
-  #sd-list .stg-card { flex: 1 0 0; min-width: 0; grid-template-columns: 40px minmax(0,1fr); gap: 2px 6px; padding: 6px; }
-  #sd-list .stg-face { width: 40px; height: 48px; }
-  #sd-list .stg-face img { max-width: 38px; max-height: 46px; }
-  #sd-list .stg-card-info b { font-size: var(--fs-md); overflow-wrap: anywhere; }
-}
 /* On direct entry the announcement and the world health panel appear together. */
 body:has(#wb-hud) #announce { top: auto; bottom: 24%; font-size: var(--fs-xl); }
 .wb-bar { position: relative; height: 10px; border-radius: 5px; background: rgba(40, 26, 20, .35); overflow: hidden; }
@@ -859,7 +853,81 @@ body.in-shared-hunt #hud.has-battle-controls #speed-btn { display: none; }
   min-width: 0;
 }
 
+/* Jeweler bulk crafting: the quantity stepper, the confirmation and the tally. */
+#jw-content .jw-qty {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  font-weight: 800;
+}
+#jw-content .jw-qty .ro-btn { margin: 0; }
+.jw-qty input {
+  width: 5.5em;
+  padding: 3px 6px;
+  font: inherit;
+  font-size: 16px; /* smaller text makes iOS zoom in on focus */
+  text-align: center;
+  color: var(--ro-text);
+  background: #fff;
+  border: 1px solid var(--ro-line);
+  border-radius: 8px;
+}
+.jw-confirm { display: grid; gap: 4px; }
+#jw-content .jw-batch > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 12px;
+}
+
 /* Santa's panel (Snow Festival): the festival gacha window over a Lutie Field backdrop. */
 .festival-window.xmas .fe-splash {
   background: url(assets/stages/xmas.jpg) 50% 40% / cover no-repeat, #5d7ea8;
 }
+
+.raid-tank-option {
+  display:flex; align-items:center; flex-wrap:wrap; gap:3px 8px;
+  min-height:42px; padding:5px 10px; box-sizing:border-box; cursor:pointer;
+  border:1px solid #b8c6dd; border-radius:5px; background:#f8faff; color:#263b56;
+  text-shadow:none; font-size:14px;
+}
+.raid-tank-option input[data-raid-tank] {
+  flex:none; width:18px; height:18px; min-height:0; margin:0; padding:0; accent-color:#385da5;
+}
+.raid-tank-option small { font-size:13px; font-weight:400 }
+.raid-tank-option:has(:checked) { background:#e5efff; border-color:#6386c6 }
+.raid-tank-option:has(:disabled) { cursor:default }
+
+/* Combine boss HP and the two cast indicators on small and large screens. */
+#hud:has(#dark-lord-raid) #boss-bar { display:none }
+#dark-lord-raid header { display:flex; align-items:center; gap:8px; font-size:12px; margin-bottom:3px }
+#dark-lord-raid header b { white-space:nowrap; color:#ffe5ce }
+#dark-lord-raid header progress { --raid-color:#ff6865; flex:1; margin:0; height:8px }
+#dark-lord-raid {
+  --raid-color:#f8d998;
+  position:absolute; top:82px; left:50%; transform:translateX(-50%);
+  width:min(420px,52vw); box-sizing:border-box; padding:5px 10px;
+  border:1px solid #ad9365; border-radius:7px; background:#131727eb;
+  box-shadow:0 2px 8px #0006; color:#fff; font-size:14px; font-weight:700;
+  text-shadow:0 1px 2px #000; font-variant-numeric:tabular-nums; pointer-events:none;
+}
+#dark-lord-raid[data-phase=danger] { --raid-color:#ff9885 }
+#dark-lord-raid[data-phase=shield] { --raid-color:#8de1ff }
+#dark-lord-raid[data-phase=stun] { --raid-color:#99f5bd }
+#dark-lord-raid > div { display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap }
+#dark-lord-raid strong { color:var(--raid-color) }
+#dark-lord-raid progress {
+  display:block; appearance:none; width:100%; height:5px; margin-top:4px;
+  border:none; border-radius:3px; overflow:hidden; background:#fff2;
+}
+#dark-lord-raid progress::-webkit-progress-bar { background:transparent }
+#dark-lord-raid progress::-webkit-progress-value { background:var(--raid-color) }
+#dark-lord-raid progress::-moz-progress-bar { background:var(--raid-color) }
+@media(max-width:720px), (max-height:500px) {
+  #dark-lord-raid { top:calc(var(--ph-top,0px) + 86px); width:min(94vw,360px); font-size:12px }
+  #dark-lord-raid > div { gap:2px 6px }
+}
+#dark-lord-raid progress[hidden] { display:none }

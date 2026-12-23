@@ -8,6 +8,9 @@ export class StandaloneJewelerError extends Error {
   }
 }
 
+/** The most gems one batch can craft. */
+export const MAX_CRAFT_COUNT = 9999;
+
 export function createStandaloneJeweler({
   readStash,
   writeStash,
@@ -108,18 +111,23 @@ export function createStandaloneJeweler({
     }
   };
 
-  return {
-    craft(spec, characterId) {
-      return transact((stash, loose) => {
-        if (typeof spec !== "string") fail("invalid");
-        const recipe = checkedJewel(`${spec}.0`);
-        // The save parser also accepts retired gems. Only current recipes may
-        // be crafted; legacy jewels can still be broken into dust.
-        if (!canCraftJewel(recipe, characterId)) fail("invalid");
-        const dust = checkedAmount(stash.dust ?? 0);
-        const kafra = checkedAmount(stash.kafra ?? 0);
-        if (dust < craftDust || kafra < craftKafra) fail("missing");
+  // A batch is one transaction: every gem rolls its own quality, and the whole
+  // cost and all the gems are saved together or not at all.
+  const craftMany = (spec, characterId, count) => {
+    if (!Number.isInteger(count) || count < 1 || count > MAX_CRAFT_COUNT) fail("invalid");
+    return transact((stash, loose) => {
+      if (typeof spec !== "string") fail("invalid");
+      const recipe = checkedJewel(`${spec}.0`);
+      // The save parser also accepts retired gems. Only current recipes may
+      // be crafted; legacy jewels can still be broken into dust.
+      if (!canCraftJewel(recipe, characterId)) fail("invalid");
+      const dust = checkedAmount(stash.dust ?? 0);
+      const kafra = checkedAmount(stash.kafra ?? 0);
+      if (dust < craftDust * count || kafra < craftKafra * count) fail("missing");
 
+      const jewels = { ...loose };
+      const keys = [];
+      for (let made = 0; made < count; made++) {
         const roll = random();
         if (!Number.isFinite(roll) || roll < 0 || roll >= 1) fail("invalid");
         const target = roll * totalWeight;
@@ -130,18 +138,27 @@ export function createStandaloneJeweler({
         }
         const key = jewelKey({ ...recipe, quality });
         checkedJewel(key);
-        const quantity = checkedSum(checkedAmount(loose[key] ?? 0), 1);
-        return {
-          next: {
-            ...stash,
-            dust: dust - craftDust,
-            kafra: kafra - craftKafra,
-            jewels: { ...loose, [key]: quantity },
-          },
-          result: key,
-        };
-      });
+        jewels[key] = checkedSum(checkedAmount(jewels[key] ?? 0), 1);
+        keys.push(key);
+      }
+      return {
+        next: {
+          ...stash,
+          dust: dust - craftDust * count,
+          kafra: kafra - craftKafra * count,
+          jewels,
+        },
+        result: keys,
+      };
+    });
+  };
+
+  return {
+    craft(spec, characterId) {
+      return craftMany(spec, characterId, 1)[0];
     },
+
+    craftMany,
 
     breakJewels(selections) {
       return transact((stash, loose) => {

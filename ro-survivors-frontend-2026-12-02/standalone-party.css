@@ -508,8 +508,8 @@ html.touch #hud > #run-party { left: max(12px, env(safe-area-inset-left)); top: 
   html.touch #hud > #run-party { top: calc(max(10px, env(safe-area-inset-top)) + 68px); }
 }
 /* One shown teammate row is 44px tall plus the 6px gap. */
-#hud:has(> #run-party > .rp-row:not([hidden])) > #buffs { translate: 0 50px; }
-#hud:has(> #run-party > .rp-row:not([hidden]) ~ .rp-row:not([hidden])) > #buffs { translate: 0 100px; }
+#hud:has(> #run-party > .rp-row:not([hidden])) > #buffs { translate: 0 var(--party-buff-offset,50px); }
+#hud:has(> #run-party > .rp-row:not([hidden]) ~ .rp-row:not([hidden])) > #buffs { translate: 0 var(--party-buff-offset,100px); }
 
 /* Chosen-party challenges reuse the native invitation window. */
 #town-pvp-challenge { position: fixed; z-index: 50; right: max(12px, env(safe-area-inset-right)); top: clamp(12px, 25vh, 270px); width: min(360px, calc(100vw - 24px)); max-height: calc(100dvh - clamp(12px, 25vh, 270px) - 12px); overflow-y: auto; box-sizing: border-box; color: #263b56; pointer-events: auto; }
@@ -546,4 +546,136 @@ body:has(#pvp-scoreboard.duel-panel) #timer-box .hud-chips { display: none; }
   body:has(#picker:not(.hidden)) #pvp-scoreboard.duel-panel {
     top: 190px; right: 10px; max-height: calc(100dvh - 200px); overflow-y: auto;
   }
+}
+
+/* Raid lobbies show occupied seats, with the remaining capacity in the heading. */
+body:has(#npc-dialog:not(.hidden) .raid-lobby) #town-party-window { visibility:hidden }
+.standalone-party.raid-lobby { gap:7px }
+.raid-roster-title {
+  display:flex; justify-content:space-between; align-items:center;
+  color:#385789; font-size:13px; font-weight:800;
+}
+.raid-lobby .party-members li { min-height:29px; padding:2px 0; font-size:14px }
+.raid-lobby .party-members strong { min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.raid-lobby .party-members span { font-size:13px }
+#town-party-window.raid-roster .pw-member {
+  grid-template-areas:"leader name job state";
+  grid-template-columns:12px minmax(0,1fr) auto auto;
+  column-gap:4px; padding:4px 0; font-size:13px;
+}
+#town-party-window .pw-tank { color:#295ba2; font-weight:800 }
+#town-party-window.raid-roster .pw-name small { display:none }
+#town-party-window.raid-roster .is-me .pw-name { color:#295ba2 }
+
+/* Four compact rows occupy the same corner as the two original portraits. */
+#hud #run-party.raid-compact { width:188px; gap:4px }
+#run-party.raid-compact .rp-row {
+  position:relative; isolation:isolate; gap:5px; overflow:hidden; box-sizing:border-box;
+  height:26px; padding:0 6px; border-radius:5px; border:1px solid #687d9c;
+  background:#101e35f2; color:white; font-size:12px; font-weight:700;
+  text-shadow:0 1px 2px #000; box-shadow:0 1px 2px #0005;
+}
+#run-party.raid-compact b { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+#run-party.raid-compact small { margin-left:auto; color:#e0ecff; font-weight:500; font-size:11px; flex:none }
+#run-party.raid-compact span { margin-left:auto; font-variant-numeric:tabular-nums; flex:none }
+#run-party.raid-compact span:empty { display:none }
+/* Darken each health band behind the name, keeping its overhead counterpart bright. */
+.raid-compact .rp-row, .raid-ally { --raid-hp:#63df9c; --raid-name-fill:#126c4a }
+.raid-compact [data-health=wounded], .raid-ally[data-health=wounded] { --raid-hp:#ffcf56; --raid-name-fill:#895b06 }
+.raid-compact [data-health=low], .raid-ally[data-health=low] { --raid-hp:#ff6d66; --raid-name-fill:#ad2939 }
+.run-mate.raid-ally:not(.down) i span { background:var(--raid-hp) }
+#run-party.raid-compact i {
+  position:absolute; inset:0; z-index:-1; pointer-events:none;
+}
+#run-party.raid-compact i::before, #run-party.raid-compact i::after {
+  content:""; position:absolute; inset:0 auto 0 0; width:var(--raid-fill, 0%);
+}
+/* A lost segment lingers briefly behind the live fill. Healing covers it immediately. */
+#run-party.raid-compact i::before { background:#823544; transition:width .28s ease-out .2s }
+#run-party.raid-compact i::after { background:linear-gradient(#ffffff18,transparent 45%,#0002),var(--raid-name-fill) }
+#run-party.raid-compact .rp-row:not(.down) i::after { min-width:2px }
+#run-party.raid-compact .down i::before { content:none }
+@media (prefers-reduced-motion:reduce) {
+  #run-party.raid-compact i::before { content:none }
+}
+#run-party.raid-compact [data-health=low] { border-color:#ff8b86 }
+#run-party.raid-compact .targeted { border-color:#ffc465 }
+#run-party.raid-compact .raid-tank small { color:#ffe3a7; font-weight:800 }
+#run-party.raid-compact .down { --raid-name-fill:#805111; background:#632433f2; border-color:#ff958e }
+#run-party.raid-compact .down small { display:none }
+#hud:has(> #run-party.raid-compact) { --party-buff-offset:122px }
+.raid-ally.stacked:not(.down) { visibility:hidden }
+.raid-ally:not(.down) b { font-size:11px; max-width:9em; overflow:hidden; text-overflow:ellipsis }
+#dark-lord-raid > div > span, #dark-lord-raid > div > strong {
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+#dark-lord-raid > div { flex-wrap:nowrap }
+#dark-lord-raid > div > strong { flex-shrink:0; max-width:73% }
+#dark-lord-raid header progress { min-width:0 }
+@media (max-width:940px), (max-height:500px) {
+  #hud #run-party.raid-compact { width:154px; gap:3px }
+  #run-party.raid-compact .rp-row { height:22px; padding:0 5px }
+  #hud:has(> #run-party.raid-compact) { --party-buff-offset:103px }
+  #hud #dark-lord-raid { font-size:12px; padding:4px 7px }
+}
+/* On a narrow portrait screen, fit a 2×2 roster between the clock and
+   the boss. The minimap and its zoom buttons retain their own column. */
+@media (orientation:portrait) and (max-width:720px) {
+  #hud:has(#dark-lord-raid) {
+    --raid-top:calc(var(--ph-top,6px) + max(160px, var(--ph-map,112px) + 48px));
+  }
+  #hud #dark-lord-raid {
+    top:var(--raid-top); width:calc(100vw - 24px); max-width:420px;
+  }
+  #hud:has(#dark-lord-raid) #run-party.raid-compact {
+    display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px;
+    width:calc(100vw - var(--ph-left,12px) - var(--ph-right,12px) - var(--ph-map,120px) - 8px);
+    max-width:350px; left:var(--ph-left,12px); top:calc(var(--ph-top,6px) + 106px);
+  }
+  #hud:has(#dark-lord-raid):has(#run-party.raid-compact) {
+    --party-buff-offset:0px;
+  }
+  #hud:has(#dark-lord-raid):has(#run-party.raid-compact) > #buffs {
+    top:calc(var(--raid-top) + 56px);
+  }
+  #run-party.raid-compact .rp-row:not(.raid-tank) small { display:none }
+  #run-party.raid-compact .rp-row { gap:3px; padding-inline:4px }
+}
+@media (orientation:landscape) and (max-width:960px), (max-height:500px) {
+  #hud #dark-lord-raid {
+    width:clamp(215px,calc(100vw - 352px),360px);
+    top:calc(var(--ph-top, 6px) + 72px);
+  }
+  #hud:has(#dark-lord-raid) #run-party.raid-compact {
+    left:var(--ph-left,8px); top:calc(var(--ph-top, 6px) + 106px);
+  }
+}
+@media (orientation:landscape) {
+  html.phone-ui #hud #dark-lord-raid {
+    --raid-left:calc(var(--ph-left) + var(--ph-vitals) + 8px);
+    top:var(--ph-top); left:var(--raid-left); transform:none;
+    width:min(390px,calc(100vw - var(--raid-left) - var(--ph-map) - var(--ph-right) - 68px));
+  }
+  html.phone-ui #hud:has(#dark-lord-raid) #run-party.raid-compact {
+    left:var(--ph-left); top:calc(var(--ph-top) + 106px);
+  }
+}
+@media (min-width:640px) and (max-height:580px) {
+  #npc-dialog .npc-window:has(.raid-lobby) { width:min(748px,calc(100vw - 36px)) }
+  .standalone-party.raid-lobby {
+    grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); align-items:start;
+    gap:5px 14px; line-height:1.38;
+  }
+  .raid-lobby > * { grid-column:1 }
+  .raid-lobby > .raid-roster { grid-area:1 / 2 / 6 / 3 }
+  .raid-lobby .party-trip { padding:6px 8px }
+  .raid-lobby .party-members li { min-height:32px }
+  #npc-dialog:has(.raid-lobby) #npc-options {
+    display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px 8px;
+  }
+  #npc-dialog:has(.raid-lobby) #npc-options:has([data-party-action="start"]) {
+    grid-template-columns:repeat(3,minmax(0,1fr));
+  }
+  #npc-dialog:has(.raid-lobby) #npc-options .party-row { display:contents }
+  #npc-dialog:has(.raid-lobby) #npc-options .party-action { min-height:42px; margin:0 }
 }

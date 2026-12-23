@@ -126,7 +126,7 @@ export async function auditAdvancedSkills(api, expected) {
         require(!mobs.primary.stopped(game.time)&&!mobs.primary.poisons.size,'Visual applied a status');
       });
       if(spec.base) {
-        const base=spec.base+500*(spec.damagePerHp??0);
+        const base=(spec.base+500*(spec.damagePerHp??0))*weapon.dmgScale;
         check('實際扣血、連擊次數、間隔與範圍',()=>{
           reset(id);if(spec.tarot){roll(value=>value<1/3);}
           const at=game.time;
@@ -481,11 +481,11 @@ export async function auditAdvancedSkills(api, expected) {
         for(let seed=0;seed<100&&seen.size<3;seed++){
           reset(id);api.seed(seed);require(weapon.fire(game),'Tarot cast failed');
           const event=direct(id,mobs.primary)[0];let kind;
-          if(Math.abs(event.raw-59*1.35)<1e-6)kind='damage';
+          if(Math.abs(event.raw-59*weapon.dmgScale*1.35)<1e-6)kind='damage';
           else if(mobs.primary.slowUntil>game.time)kind='slow';else kind='knock';
           if(seen.has(kind))continue;seen.add(kind);
-          if(kind==='damage')close(event.raw,79.65,'Wrong damage card');
-          else close(event.raw,53.1,'Wrong control card damage');
+          if(kind==='damage')close(event.raw,79.65*weapon.dmgScale,'Wrong damage card');
+          else close(event.raw,53.1*weapon.dmgScale,'Wrong control card damage');
           if(kind==='slow'){
             close(mobs.primary.slowUntil-game.time,2,'Wrong tarot slow duration');
             const slow=enemyMoved(mobs.primary);mobs.primary.slowUntil=0;
@@ -505,7 +505,7 @@ export async function auditAdvancedSkills(api, expected) {
       if(spec.critChance)check('銳利射擊的額外暴擊率會實際產生暴擊',()=>{
         reset(id);let seed;
         for(let i=0;i<10000;i++){api.seed(i);api.random();const roll=api.random();if(roll>0&&roll<.15){seed=i;break;}}
-        api.seed(seed);const hp=mobs.primary.hp;game.damageEnemy(mobs.primary,74,{src:id});
+        api.seed(seed);const hp=mobs.primary.hp;game.damageEnemy(mobs.primary,74*weapon.dmgScale,{src:id});
         const normal=hp-mobs.primary.hp;hits=[];api.seed(seed);require(weapon.fire(game),'Sharp Shooting failed');
         const critical=direct(id,mobs.primary)[0].lost;
         close(critical,normal*1.6,'Sharp Shooting bonus did not produce a critical hit',2);

@@ -1028,6 +1028,64 @@
         "neutralResist": 0.1
       }
     },
+    "4378": {
+      "slot": "shoes",
+      "stats": {
+        "maxHpPct": 0.08
+      }
+    },
+    "4379": {
+      "slot": "headgear",
+      "stats": {
+        "haste": 0.03
+      }
+    },
+    "4380": {
+      "slot": "weapon",
+      "stats": {
+        "wizardFireDamage": 0.08
+      }
+    },
+    "4381": {
+      "slot": "shoes",
+      "stats": {
+        "vit": 1,
+        "maxHpPct": 0.05
+      }
+    },
+    "4382": {
+      "slot": "armor",
+      "stats": {
+        "maxHp": 60,
+        "regen": 1
+      }
+    },
+    "4383": {
+      "slot": "armor",
+      "stats": {
+        "counterBlindChance": 0.05
+      }
+    },
+    "4384": {
+      "slot": "accessory",
+      "stats": {
+        "spellBreakChance": 0.08
+      }
+    },
+    "4385": {
+      "slot": "accessory",
+      "stats": {
+        "dragonExp": 0.1
+      }
+    },
+    "4386": {
+      "slot": "armor",
+      "mvp": true,
+      "stats": {
+        "magicResist": 0.1,
+        "magicWardChance": 0.05
+      }
+    },
     "4415": {
       "slot": "garment",
       "stats": {

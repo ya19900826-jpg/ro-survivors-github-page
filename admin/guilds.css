@@ -1,0 +1,60 @@
+#guilds { padding:22px 0 60px }
+.g-bar { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin:18px 0 }
+#g-totals { color:var(--sub); font-size:.9rem; margin-right:auto }
+.g-bar label { display:flex; align-items:center; gap:8px; margin:0; white-space:nowrap }
+#g-sort { font:inherit; font-weight:450; color:var(--ink); background:white; border:1px solid #afc1ce; border-radius:7px; height:41px; padding:6px 8px }
+#g-search { width:240px }
+#g-query { padding:8px 12px }
+#g-status:not(:empty) { margin:0 0 16px; padding:10px 14px; border-radius:7px; font-size:.91rem; color:#005653; background:#daf2ec }
+#g-status[data-error]:not(:empty) { color:#902d2b; background:#fff0eb }
+#g-workspace { display:grid; grid-template-columns:minmax(290px,34fr) minmax(0,66fr); align-items:start; gap:22px }
+#g-workspace>section { background:white; border:1px solid var(--line); border-radius:12px; overflow:hidden; box-shadow:0 3px 9px #19364506 }
+#g-items { max-height:max(420px,calc(100dvh - 330px)); overflow:auto; padding:6px; scroll-padding:6px }
+.g-choice { width:100%; border:1px solid transparent; background:transparent; display:grid; grid-template-columns:44px minmax(0,1fr) auto; gap:12px; padding:12px 10px; text-align:left; white-space:normal }
+.g-choice[aria-pressed=true] { background:var(--tint); border-color:#8dc9c2; color:#005d59 }
+.g-choice small { display:block; color:var(--sub); font-size:.81rem; font-weight:450; margin-top:3px }
+.g-choice>span:last-child { text-align:right }
+/* The icon rule for buttons must not outline or blank the built-in crests. */
+.g-choice .guild-crest { fill:initial; stroke:none }
+#g-pager { display:flex; align-items:center; justify-content:space-between; border-top:1px solid var(--line); padding:10px }
+#g-pager button { font-size:.86rem; padding:6px 10px }
+#g-range,#g-pages { color:var(--sub); font-size:.86rem }
+#g-detail { padding:24px 28px; min-width:0 }
+#g-back { display:none }
+#g-head { display:flex; align-items:center; gap:14px }
+#g-stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; margin:20px 0; padding:18px 0; border-block:1px solid var(--line) }
+#g-stats dt { color:var(--sub); font-size:.82rem }
+#g-stats dd { margin:2px 0 0; font-size:1.1rem; font-weight:700 }
+#g-count { font-size:1.05rem; margin:0 0 8px }
+#g-detail table { width:100%; border-collapse:collapse; font-size:.89rem }
+#g-detail th,#g-detail td { text-align:left; vertical-align:top; padding:9px 8px 9px 0; border-bottom:1px solid var(--line) }
+#g-detail thead th { color:var(--sub); font-size:.81rem; font-weight:600; white-space:nowrap }
+#g-detail tbody th small { display:block; color:var(--sub); font-weight:450; font-size:.79rem }
+#g-detail td[data-online] { color:var(--teal); font-weight:650 }
+#g-empty { grid-column:1/-1; display:grid; justify-items:center; gap:16px; padding:72px 16px; color:var(--sub) }
+#g-empty h2 { font-size:1.07rem }
+#g-empty img { image-rendering:pixelated }
+@media(max-width:930px){
+  #g-workspace { grid-template-columns:minmax(250px,2fr) minmax(0,3fr); gap:14px }
+  #g-detail { padding:18px }
+  #g-stats { grid-template-columns:repeat(2,minmax(0,1fr)) }
+}
+/* Five columns do not fit a narrow detail pane: list each member as a card. */
+@media(max-width:1040px){
+  #g-detail table,#g-detail tbody,#g-detail tr,#g-detail th,#g-detail td { display:block }
+  #g-detail thead { display:none }
+  #g-detail tr { padding:11px 0; border-bottom:1px solid var(--line) }
+  #g-detail th,#g-detail td { border:0; padding:1px 0 }
+  #g-detail td::before { content:attr(data-label) "　"; color:var(--sub); font-weight:450 }
+  #g-detail tbody th small { display:inline; margin-left:8px }
+}
+@media(max-width:780px){
+  #guilds { padding:22px 0 }
+  #g-totals { flex-basis:100% }
+  #g-search { width:100% }
+  #g-workspace { display:block }
+  #g-items { max-height:none }
+  #g-workspace:not(.selected) #g-detail,#g-workspace.selected #g-list { display:none }
+  #g-detail { padding:16px }
+  #g-back { display:inline-flex; border:none; margin-bottom:12px; padding:0; color:var(--teal); min-height:30px }
+}

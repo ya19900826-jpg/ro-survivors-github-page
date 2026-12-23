@@ -6,8 +6,7 @@ import {whisperScope} from "./standalone-whisper-history.js";
 import {createTownInspect} from "./standalone-town-inspect.js";
 import {createApplicationInbox} from "./standalone-guild-application-network.js";
 import {TOWN_INVITE_LIFETIME} from "./standalone-town-party-protocol.js";
-import {PARTY_LIMIT} from "./standalone-party-protocol.js";
-import {pvpRoomLimit} from "./standalone-pvp-protocol.js";
+import {partyRoomLimit} from "./standalone-party-protocol.js";
 
 export async function createFriendNetwork({game, lease, request, onMessage, onGuildWhisper, onParty, show, error}) {
   const identity = await createWhisperIdentity();
@@ -186,6 +185,6 @@ export async function createFriendNetwork({game, lease, request, onMessage, onGu
 export async function partyInvitation(party) {
   if (!party || party.busy) return null;
   const room = await party.ensureRoom();
-  if (!room || room.phase !== "lobby" || room.members.length >= (room.mode === "pvp" ? pvpRoomLimit(room) : PARTY_LIMIT)) return null;
+  if (!room || room.phase !== "lobby" || room.members.length >= partyRoomLimit(room)) return null;
   return {type:"invite",inviteId:crypto.randomUUID(),code:room.code,expiresAt:Date.now()+TOWN_INVITE_LIFETIME};
 }

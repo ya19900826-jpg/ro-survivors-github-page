@@ -1,3 +1,4 @@
+import { uiText } from "./standalone-pt-br.js";
 import {DUEL_CAPABILITY} from "./standalone-duel-protocol.js";
 import {PVP_RULES_VERSION,PVP_CAPABILITY,PVP_TRIP,currentPvpRoom} from "./standalone-pvp-protocol.js";
 import {PARTY_VERSION, PARTY_DEFAULT_TRIP, partyText, validRoomCode, validatePartyProfile} from "./standalone-party-protocol.js";
@@ -12,6 +13,7 @@ const messages = {
   hunting:"還有隊友在世界王戰場，等所有人回來並準備後再出發。",
   full:"房間已滿。", team_full:"這一隊已有兩人，請選擇另一隊。", started:"這個隊伍已經出發，請加入新的房間。", missing:"找不到房間，請確認房號。",
   name_taken:"隊伍中已有同名角色，請換一個角色加入。", capacity:"戰鬥服務目前已滿，請稍後再試。", rate:"操作過於頻繁，請稍後再試。",
+  party_too_large:"一般遠征最多 3 人，請先將隊伍人數減至 3 人再更換目標。",
   not_ready:"請等候至少兩人加入，並確認所有隊員都已準備。", leader_only:"這個操作需要由隊長執行。",
   quick_unsupported:"戰鬥服務尚未支援快速對戰，請更新服務後再試。",
   quick_party_size:"快速對戰的組隊人數超過上限：1v1 請單人排隊，2v2 最多兩人一起排。",
@@ -27,7 +29,7 @@ const messages = {
   upgrade_required:"隊伍版本不同，請所有隊員更新遊戲後重新組隊。",
   bad_trip:"戰鬥服務尚未支援這個地圖或難度，請稍後再試。", already_running:"隊伍已經出發，無法更改地圖。",
 };
-export const partyErrorText = code => messages[code] ?? "戰鬥連線發生問題，請重新建立隊伍。";
+export const partyErrorText = code => uiText(messages[code] ?? "戰鬥連線發生問題，請重新建立隊伍。");
 
 export function partyServerURL(address) {
   const url = new URL(address);
@@ -279,12 +281,12 @@ export async function openParty({serverUrl,profile,code=null,trip=PARTY_DEFAULT_
     queuePvp(teamSize){if(!quickSupport){onError("quick_unsupported");return false;}return online()&&raw({t:"pvpQueue",teamSize});},
     cancelQuick:()=>raw({t:"pvpQueueCancel"}),
     setProfile:value=>raw({t:"profile",profile:value}),
-    ready:ready=>raw({t:"ready",ready}),
+    ready:(ready,raidTank=false)=>raw({t:"ready",ready,...ready&&raidTank?{raidTank:true}:{}}),
     setTrip:trip=>raw({t:"trip",trip}),
     setTeam:team=>raw({t:"team",team}),
     sendPvp:packet=>online()&&runJoined&&raw(packet),
     preparePvp(preparing,profile=null,editing=preparing){
-      if(!online())return Promise.reject(Error("隊伍連線中斷，請等候重連後再配點。"));
+      if(!online())return Promise.reject(Error(uiText("隊伍連線中斷，請等候重連後再配點。")));
       const id=++preparationId,previousPreparation=desiredPreparation;
       desiredPreparation={id,preparing,editing,...profile?{profile}:{}};
       return new Promise((resolve,reject)=>{
@@ -298,7 +300,7 @@ export async function openParty({serverUrl,profile,code=null,trip=PARTY_DEFAULT_
             desiredPreparation={id:++preparationId,preparing:!!loading,editing:false};
             if(online())raw({t:"pvpPrepare",...desiredPreparation});
           }
-          reject(Error("無法確認開場狀態，請稍後再試。"));
+          reject(Error(uiText("無法確認開場狀態，請稍後再試。")));
         },10000);
         preparations.set(id,{packet:desiredPreparation,settle:ok=>{clearTimeout(timeout);preparations.delete(id);resolve(ok);}});
         raw({t:"pvpPrepare",...desiredPreparation});

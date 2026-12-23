@@ -56,7 +56,7 @@ test("fallen members are not flow sources and the field follows them when they m
   assert.equal(pyramidPartyChaseTarget(game, at(7, 4)), guest);
 });
 
-for (const stage of ["orc_village", "labyrinth", "glast_heim", "geffen_dungeon", "gl_knt01", "gl_prison1"]) {
+for (const stage of ["orc_village", "labyrinth", "glast_heim", "geffen_dungeon", "gl_knt01", "gl_prison1", "abyss_03"]) {
   test(`party monsters on ${stage} follow the closest reachable member around walls`, () => {
     const { game, guest } = party(stage);
     assert.equal(updatePyramidPartyFlow(game), true);

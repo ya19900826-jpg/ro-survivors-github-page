@@ -1,4 +1,5 @@
 import {warDashboard} from "./war.js";
+import {guildOverview} from "./guilds.js";
 import {createClient} from "./supabase-client.js";
 import {emblem,validGuildPixels} from "./standalone-guild-war-emblem.js";
 
@@ -14,24 +15,24 @@ const clock=new Intl.DateTimeFormat("zh-TW",{timeZone:"Asia/Taipei",hour:"2-digi
 let client, view="pending", page=1, rows=[], selected, decision, generation=0;
 let searchTimer, busy=false, signedIn=false, warUrl, bossUrls={};
 const war=warDashboard({rpc,denied:()=>logout("戰鬥管理權限已變更，請重新登入。")});
-// boss: "world" (世界王), "dungeon" (副本王) or null for the guild war.
-function section(isWar,boss=null) {
+const guilds=guildOverview({rpc,denied:()=>logout("公會總覽權限已變更，請重新登入。"),
+  expired:()=>logout("登入已過期，請重新登入。")});
+const sections={"emblems-page":"emblems","guilds-page":"guilds","war-page":"war",
+  "shared-boss-page":"world","boss-page":"dungeon"};
+function section(name) {
   clearTimeout(searchTimer);
   generation++;
   setBusy(false);
-  byId("emblems-page").setAttribute("aria-pressed",String(!isWar));
-  byId("war-page").setAttribute("aria-pressed",String(isWar&&!boss));
-  byId("shared-boss-page").setAttribute("aria-pressed",String(boss==="world"));
-  byId("boss-page").setAttribute("aria-pressed",String(boss==="dungeon"));
-  desk.hidden=isWar;
-  byId("war").hidden=!isWar;
-  if(isWar)war.open(boss?bossUrls[boss]:warUrl,boss);
-  else {war.close();void refresh();}
+  for(const [id,target] of Object.entries(sections))byId(id).setAttribute("aria-pressed",String(target===name));
+  war.close();
+  guilds.close();
+  desk.hidden=name!=="emblems";
+  byId("war").hidden=!["war","world","dungeon"].includes(name);
+  if(name==="emblems")void refresh();
+  else if(name==="guilds")guilds.open();
+  else war.open(name==="war"?warUrl:bossUrls[name],name==="war"?null:name);
 }
-byId("emblems-page").onclick=()=>section(false);
-byId("war-page").onclick=()=>section(true);
-byId("shared-boss-page").onclick=()=>section(true,"world");
-byId("boss-page").onclick=()=>section(true,"dungeon");
+for(const [id,name] of Object.entries(sections))byId(id).onclick=()=>section(name);
 async function enterAdmin(){
   const identity=await rpc("ro_war_admin_identity",{});
   if (!identity?.war && !identity?.emblems) return logout("此帳號沒有會徽審核權限或公會戰管理權限。");
@@ -42,8 +43,8 @@ async function enterAdmin(){
   byId("handle").textContent=identity.handle;
   byId("sections").hidden=!identity.war;
   byId("emblems-page").hidden=!identity.emblems;
-  byId("war-page").hidden=byId("shared-boss-page").hidden=byId("boss-page").hidden=!identity.war;
-  section(!identity.emblems);
+  for(const [id,name] of Object.entries(sections))if(name!=="emblems")byId(id).hidden=!identity.war;
+  section(identity.emblems?"emblems":"war");
 }
 const storageKey="ro-emblem-admin-v1";
 const status=(text="",error=false)=>{
@@ -55,6 +56,7 @@ function reset(message="") {
   generation++;
   signedIn=false;
   war.close();
+  guilds.close();
   byId("sections").hidden=byId("war").hidden=true;
   clearTimeout(searchTimer);
   dialog.close();
@@ -217,7 +219,7 @@ function render(data) {
 }
 
 async function refresh({result="",error=false}={}) {
-  if (!signedIn || dialog.open || !byId("war").hidden) return;
+  if (!signedIn || dialog.open || !byId("war").hidden || !byId("guilds").hidden) return;
   const current=++generation;
   const filter=search.value.trim();
   setBusy(true);
@@ -362,6 +364,8 @@ async function init(){
 }
 // Recheck the same server-side permission on returning to a background tab.
 document.addEventListener("visibilitychange",()=>{
-  if (!document.hidden && signedIn && !busy && !dialog.open) void refresh();
+  if (document.hidden || !signedIn || busy || dialog.open) return;
+  guilds.refresh();
+  void refresh();
 });
 void init();

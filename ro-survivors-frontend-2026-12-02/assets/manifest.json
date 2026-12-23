@@ -337,7 +337,16 @@
     "phendark": "sprites/gl_prison1/phendark.json",
     "zealotus": "sprites/gl_prison1/zealotus.json",
     "fx_sleep": "sprites/fx_sleep.json",
-    "zealotus_pet": "sprites/zealotus_pet.json"
+    "zealotus_pet": "sprites/zealotus_pet.json",
+    "novus": "sprites/abyss_03/novus.json",
+    "novus_yellow": "sprites/abyss_03/novus_yellow.json",
+    "ferus": "sprites/abyss_03/ferus.json",
+    "ferus_green": "sprites/abyss_03/ferus_green.json",
+    "acidus": "sprites/abyss_03/acidus.json",
+    "acidus_silver": "sprites/abyss_03/acidus_silver.json",
+    "dragon_egg": "sprites/abyss_03/dragon_egg.json",
+    "hydrolancer": "sprites/abyss_03/hydrolancer.json",
+    "detale": "sprites/abyss_03/detale.json"
   },
   "icons": {
     "job_knight": "icons/job_knight.png",
@@ -2455,7 +2464,32 @@
     "gl_prison1_libio_attack": "sounds/gl_prison1/gl_prison1_libio_attack.wav",
     "gl_prison1_pendalk_stand": "sounds/gl_prison1/gl_prison1_pendalk_stand.wav",
     "gl_prison1_whip": "sounds/gl_prison1/gl_prison1_whip.wav",
-    "gl_prison1_chain": "sounds/gl_prison1/gl_prison1_chain.wav"
+    "gl_prison1_chain": "sounds/gl_prison1/gl_prison1_chain.wav",
+    "abyss_03_novus_stand": "sounds/abyss_03/abyss_03_novus_stand.wav",
+    "abyss_03_novus_attack": "sounds/abyss_03/abyss_03_novus_attack.wav",
+    "abyss_03_novus_damage": "sounds/abyss_03/abyss_03_novus_damage.wav",
+    "abyss_03_novus__stand": "sounds/abyss_03/abyss_03_novus__stand.wav",
+    "abyss_03_novus__move": "sounds/abyss_03/abyss_03_novus__move.wav",
+    "abyss_03_novus__attack": "sounds/abyss_03/abyss_03_novus__attack.wav",
+    "abyss_03_novus__damage": "sounds/abyss_03/abyss_03_novus__damage.wav",
+    "abyss_03_novus__die": "sounds/abyss_03/abyss_03_novus__die.wav",
+    "abyss_03_ferus_stand": "sounds/abyss_03/abyss_03_ferus_stand.wav",
+    "abyss_03_ferus_move": "sounds/abyss_03/abyss_03_ferus_move.wav",
+    "abyss_03_acidus__attack": "sounds/abyss_03/abyss_03_acidus__attack.wav",
+    "abyss_03_acidus_damage": "sounds/abyss_03/abyss_03_acidus_damage.wav",
+    "abyss_03_acidus_stand": "sounds/abyss_03/abyss_03_acidus_stand.wav",
+    "abyss_03_acidus_attack": "sounds/abyss_03/abyss_03_acidus_attack.wav",
+    "abyss_03_dragon_egg_die": "sounds/abyss_03/abyss_03_dragon_egg_die.wav",
+    "abyss_03_hydro_stand": "sounds/abyss_03/abyss_03_hydro_stand.wav",
+    "abyss_03_hydro_move": "sounds/abyss_03/abyss_03_hydro_move.wav",
+    "abyss_03_hydro_attack": "sounds/abyss_03/abyss_03_hydro_attack.wav",
+    "abyss_03_hydro_damage": "sounds/abyss_03/abyss_03_hydro_damage.wav",
+    "abyss_03_hydro_die": "sounds/abyss_03/abyss_03_hydro_die.wav",
+    "abyss_03_detale_stand": "sounds/abyss_03/abyss_03_detale_stand.wav",
+    "abyss_03_detale_move": "sounds/abyss_03/abyss_03_detale_move.wav",
+    "abyss_03_detale_attack1": "sounds/abyss_03/abyss_03_detale_attack1.wav",
+    "abyss_03_detale_die1": "sounds/abyss_03/abyss_03_detale_die1.wav",
+    "abyss_03_detale_die2": "sounds/abyss_03/abyss_03_detale_die2.wav"
   },
   "bgm": {
     "field": "bgm/field.mp3",
@@ -2511,7 +2545,8 @@
     "lhz_dun01_arena": "maps/lhz_dun01/arena/map.json",
     "xmas_fild01": "maps/xmas_fild01/map.json",
     "gl_knt01": "maps/gl_knt01/map.json",
-    "gl_prison1": "maps/gl_prison1/map.json"
+    "gl_prison1": "maps/gl_prison1/map.json",
+    "abyss_lake": "maps/abyss_lake/map.json"
   },
   "characters": {
     "bodies": {
@@ -15428,6 +15463,108 @@
         "_______________________",
         "Type: Card",
         "Compound on: Weapon",
+        "Weight: 1"
+      ]
+    },
+    "4378": {
+      "name": "Gold Acidus Card",
+      "image": "cards/4378.png",
+      "description": [
+        "Max HP +8%.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Shoes",
+        "Weight: 1"
+      ]
+    },
+    "4379": {
+      "name": "Blue Acidus Card",
+      "image": "cards/4379.png",
+      "description": [
+        "Cooldown reduction +3%.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Headgear",
+        "Weight: 1"
+      ]
+    },
+    "4380": {
+      "name": "Red Ferus Card",
+      "image": "cards/4380.png",
+      "description": [
+        "Fire Pillar and Meteor Storm damage +8%.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Weapon",
+        "Weight: 1"
+      ]
+    },
+    "4381": {
+      "name": "Green Ferus Card",
+      "image": "cards/4381.png",
+      "description": [
+        "VIT +1.",
+        "Max HP +5%.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Shoes",
+        "Weight: 1"
+      ]
+    },
+    "4382": {
+      "name": "Yellow Novus Card",
+      "image": "cards/4382.png",
+      "description": [
+        "Max HP +60.",
+        "HP regeneration +1 per second.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Armor",
+        "Weight: 1"
+      ]
+    },
+    "4383": {
+      "name": "Novus Card",
+      "image": "cards/4383.png",
+      "description": [
+        "5% chance when physically hit to blind the attacker for 3 seconds.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Armor",
+        "Weight: 1"
+      ]
+    },
+    "4384": {
+      "name": "Hydrolancer Card",
+      "image": "cards/4384.png",
+      "description": [
+        "8% chance to cancel a magic hit.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Accessory",
+        "Weight: 1"
+      ]
+    },
+    "4385": {
+      "name": "Dragon Egg Card",
+      "image": "cards/4385.png",
+      "description": [
+        "EXP from Dragon monsters +10%.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Accessory",
+        "Weight: 1"
+      ]
+    },
+    "4386": {
+      "name": "Detardeurus Card",
+      "image": "cards/4386.png",
+      "description": [
+        "Magic damage taken -10%.",
+        "7% chance when hit by magic to become immune to magic damage for 4 seconds.",
+        "_______________________",
+        "Type: Card",
+        "Compound on: Armor",
         "Weight: 1"
       ]
     }

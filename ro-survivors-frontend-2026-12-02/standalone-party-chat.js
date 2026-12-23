@@ -1,3 +1,4 @@
+import { uiText } from "./standalone-pt-br.js";
 import {CHAT_INTERVAL} from "./standalone-town-protocol.js";
 import {createTownChatFeed,rememberTownChat,recentTownChat,nativeTownMessage} from './standalone-town-chat-feed.js';
 import {keepChatAboveKeyboard} from './standalone-chat-keyboard.js';
@@ -21,7 +22,7 @@ export function createNativePartyChat({createChat,send,name,releaseKeys,formatEm
     const now=performance.now(),waiting=now-lastPartySent<CHAT_INTERVAL;
     if(!partyOnline||waiting){
       if(restore)restoreDraft('party',text);
-      chat.push({ch:'party',name:'系統',text:waiting?'傳送過於頻繁，請稍後再試。':'隊伍連線中斷，訊息尚未送出。',self:true});return true;
+      chat.push({ch:'party',name:uiText("系統"),text:waiting?uiText("傳送過於頻繁，請稍後再試。"):uiText("隊伍連線中斷，訊息尚未送出。"),self:true});return true;
     }
     const sent=send(text);
     if(sent){lastPartySent=now;chat.input.blur();}
@@ -30,21 +31,21 @@ export function createNativePartyChat({createChat,send,name,releaseKeys,formatEm
   }
   function publicSend(text,restore=true){
     if(composing)return true;
-    if(!feed?.online){if(restore)restoreDraft('general',text);chat.push({ch:'general',name:'系統',text:'南門聊天連線中斷，訊息尚未送出。',self:true});return true;}
+    if(!feed?.online){if(restore)restoreDraft('general',text);chat.push({ch:'general',name:uiText("系統"),text:uiText("南門聊天連線中斷，訊息尚未送出。"),self:true});return true;}
     void feed.send(name(),text).then(result=>{
       if(result.ok||disposed)return;
       if(restore)restoreDraft('general',text);
-      const error={wait:'傳送過於頻繁，請稍後再試。',timeout:'未確認送達，請查看聊天紀錄後再決定是否重送。'}[result.reason]??'南門訊息尚未送出，請稍後再試。';
-      chat.push({ch:'general',name:'系統',text:error,self:true});
+      const error={wait:uiText("傳送過於頻繁，請稍後再試。"),timeout:uiText("未確認送達，請查看聊天紀錄後再決定是否重送。")}[result.reason]??uiText("南門訊息尚未送出，請稍後再試。");
+      chat.push({ch:'general',name:uiText("系統"),text:error,self:true});
     });return true;
   }
   function refresh(){
     if(!chat||disposed)return;
     const online=channel==='party'?partyOnline:publicState==='online';
     chat.input.disabled=!online;chat.emoteBtn.disabled=!online;chat.chBtn.disabled=privateOnly;
-    chat.input.setAttribute('aria-label',channel==='party'?'隊伍聊天訊息':'南門公開聊天訊息');
-    chat.input.placeholder=channel==='party'?(online?'輸入隊伍訊息…':'隊伍重新連線中…'):(online?'輸入南門訊息（公開）…':'南門聊天重新連線中…');
-    const value=privateOnly?(partyOnline?'':'等待隊伍連線…'):channel==='general'?(online?'南門一般聊天 · 公開':publicState==='connecting'?'南門聊天連線中…':(partyOnline?'南門聊天暫時中斷；隊伍聊天仍可使用':'南門聊天重新連線中…')):(online?'':publicState==='online'?'隊伍重新連線中；可使用南門聊天':'隊伍重新連線中…');
+    chat.input.setAttribute('aria-label',channel==='party'?uiText("隊伍聊天訊息"):uiText("南門公開聊天訊息"));
+    chat.input.placeholder=channel==='party'?(online?uiText("輸入隊伍訊息…"):uiText("隊伍重新連線中…")):(online?uiText("輸入南門訊息（公開）…"):uiText("南門聊天重新連線中…"));
+    const value=privateOnly?(partyOnline?'':uiText("等待隊伍連線…")):channel==='general'?(online?uiText("南門一般聊天 · 公開"):publicState==='connecting'?uiText("南門聊天連線中…"):(partyOnline?uiText("南門聊天暫時中斷；隊伍聊天仍可使用"):uiText("南門聊天重新連線中…"))):(online?'':publicState==='online'?uiText("隊伍重新連線中；可使用南門聊天"):uiText("隊伍重新連線中…"));
     note.hidden=!value;if(note.textContent!==value)note.textContent=value;
   }
   chat=createChat({
@@ -62,13 +63,13 @@ export function createNativePartyChat({createChat,send,name,releaseKeys,formatEm
     },
   });
   const nativeTabs=chat.showTabs.bind(chat);
-  chat.showTabs=()=>{nativeTabs();const tab=chat.tabs.querySelector('.general');if(tab){tab.textContent='南門';tab.title='南門一般聊天（公開）';}if(chat.currentChannel==='general')chat.chBtn.textContent='南門';};
+  chat.showTabs=()=>{nativeTabs();const tab=chat.tabs.querySelector('.general');if(tab){tab.textContent=uiText("南門");tab.title=uiText("南門一般聊天（公開）");}if(chat.currentChannel==='general')chat.chBtn.textContent=uiText("南門");};
   // On touch screens the native chat pins itself under the lobby sign whenever it
   // opens or the window resizes; in battle it belongs at the bottom.
   chat.placeBelowSign=()=>{};
   chat.setParty(true);chat.selectChannel('party');
-  root.insertBefore(note,chat.form);root.style.top='auto';root.lang='zh-Hant';root.setAttribute('aria-label',privateOnly?'私人隊伍聊天':'隊伍與南門組隊聊天');
-  chat.log.setAttribute('role','log');chat.log.setAttribute('aria-live','polite');chat.log.setAttribute('aria-label','聊天紀錄');
+  root.insertBefore(note,chat.form);root.style.top='auto';root.lang = uiText("zh-Hant");root.setAttribute('aria-label',privateOnly?uiText("私人隊伍聊天"):uiText("隊伍與南門組隊聊天"));
+  chat.log.setAttribute('role','log');chat.log.setAttribute('aria-live','polite');chat.log.setAttribute('aria-label',uiText("聊天紀錄"));
   // Lift the chat and its toggle clear of the skill bar and run items only where
   // they share columns: beside a centred bar on desktop the chat stays at the bottom.
   const clearBars=()=>{

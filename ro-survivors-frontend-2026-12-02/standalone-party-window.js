@@ -1,5 +1,6 @@
-import {pvpRoomLimit,pvpFormat,pvpRulesName} from "./standalone-pvp-protocol.js";
-import {PARTY_LIMIT} from "./standalone-party-protocol.js";
+import { uiText } from "./standalone-pt-br.js";
+import {pvpFormat,pvpRulesName} from "./standalone-pvp-protocol.js";
+import {isRaidStage,partyRoomLimit} from "./standalone-party-protocol.js";
 
 export const PARTY_WINDOW_STORAGE = "ro-survivors.party-window.v1";
 
@@ -18,7 +19,7 @@ export function mountPartyWindow({root, jobName = () => "", stageName = () => ""
   let collapsed = readCollapsed(), state = {room:null, me:null, connection:"online", canReady:false, canRejoin:false};
   const panel = document.createElement("aside");
   panel.id = "town-party-window"; panel.className = "ro-window"; panel.hidden = true;
-  panel.setAttribute("aria-label", "隊伍成員");
+  panel.setAttribute("aria-label", uiText("隊伍成員"));
   const title = document.createElement("div"); title.className = "ro-title";
   const heading = document.createElement("span"); heading.className = "pw-heading";
   const toggle = document.createElement("button");
@@ -29,13 +30,13 @@ export function mountPartyWindow({root, jobName = () => "", stageName = () => ""
   const footer = document.createElement("div"); footer.className = "pw-footer";
   const trip = document.createElement("span"); trip.className = "pw-trip";
   const open = document.createElement("button");
-  open.type = "button"; open.className = "ro-btn small"; open.textContent = "組隊選單"; open.dataset.partyWindow = "open";
+  open.type = "button"; open.className = "ro-btn small"; open.textContent = uiText("組隊選單"); open.dataset.partyWindow = "open";
   const actions = document.createElement("div"); actions.className = "pw-actions";
   const leave = document.createElement("button");
   leave.type = "button"; leave.className = "ro-btn small pw-leave"; leave.dataset.partyWindow = "leave";
   // Only while teammates are still at the shared world boss.
   const rejoin = document.createElement("button");
-  rejoin.type = "button"; rejoin.className = "ro-btn small pw-rejoin"; rejoin.textContent = "回到隊友身邊"; rejoin.dataset.partyWindow = "rejoin"; rejoin.hidden = true;
+  rejoin.type = "button"; rejoin.className = "ro-btn small pw-rejoin"; rejoin.textContent = uiText("回到隊友身邊"); rejoin.dataset.partyWindow = "rejoin"; rejoin.hidden = true;
   rejoin.onclick = () => { try { onRejoin?.(); } catch {} };
   if (typeof onLeave === "function") actions.append(leave);
   actions.append(open);
@@ -50,9 +51,9 @@ export function mountPartyWindow({root, jobName = () => "", stageName = () => ""
   open.onclick = () => onOpen();
   // Leaving takes two taps: the first arms it for a few seconds.
   let armed = 0;
-  function disarm() { clearTimeout(armed); armed = 0; leave.classList.remove("armed"); leave.textContent = "退出"; leave.setAttribute("aria-label", "退出隊伍"); }
+  function disarm() { clearTimeout(armed); armed = 0; leave.classList.remove("armed"); leave.textContent = uiText("退出"); leave.setAttribute("aria-label", uiText("退出隊伍")); }
   leave.onclick = () => {
-    if (!armed) { leave.classList.add("armed"); leave.textContent = "確定退出？"; leave.setAttribute("aria-label", "再按一次退出隊伍"); armed = setTimeout(disarm, 4000); return; }
+    if (!armed) { leave.classList.add("armed"); leave.textContent = uiText("確定退出？"); leave.setAttribute("aria-label", uiText("再按一次退出隊伍")); armed = setTimeout(disarm, 4000); return; }
     disarm();
     try { onLeave(); } catch {}
   };
@@ -65,10 +66,10 @@ export function mountPartyWindow({root, jobName = () => "", stageName = () => ""
     row.classList.toggle("is-me", member.mid === state.me);
     row.classList.toggle("offline", !member.online);
     const leader = document.createElement("span"); leader.className = "pw-leader";
-    if (member.mid === room.leader) { leader.textContent = "★"; leader.title = "隊長"; leader.setAttribute("aria-label", "隊長"); }
+    if (member.mid === room.leader) { leader.textContent = "★"; leader.title = uiText("隊長"); leader.setAttribute("aria-label", uiText("隊長")); }
     else leader.setAttribute("aria-hidden", "true");
     const name = document.createElement("span"); name.className = "pw-name"; name.textContent = `${room.mode==="pvp"?`[${member.team===0?"A":"B"}] `:""}${member.name}`;
-    if (member.mid === state.me) { const me = document.createElement("small"); me.textContent = "（你）"; name.append(me); }
+    if (member.mid === state.me) { const me = document.createElement("small"); me.textContent = uiText("（你）"); name.append(me); }
     const job = document.createElement("span"); job.className = "pw-job";
     try { job.textContent = text(jobName(member.look)); } catch { job.textContent = ""; }
     const key = !member.online ? "offline" : member.hunting ? "hunting" : member.ready ? "ready" : "waiting";
@@ -76,15 +77,19 @@ export function mountPartyWindow({root, jobName = () => "", stageName = () => ""
     const mine = member.mid === state.me && member.online && typeof onReady === "function";
     const status = document.createElement(mine ? "button" : "span"); status.className = "pw-state";
     status.dataset.state = key;
-    status.textContent = {offline:"重新連線中", hunting:"討伐中", ready:"已準備", waiting:"未準備"}[key];
+    status.textContent = {offline:uiText("重新連線中"), hunting:uiText("討伐中"), ready:uiText("已準備"), waiting:uiText("未準備")}[key];
     if (mine) {
       status.type = "button"; status.classList.add("pw-ready"); status.dataset.partyWindow = "ready";
-      status.textContent = member.ready ? "已準備 ✓" : "準備";
+      status.textContent = member.ready ? uiText("已準備 ✓") : uiText("準備");
       status.setAttribute("aria-pressed", String(!!member.ready));
-      status.setAttribute("aria-label", member.ready ? "已準備，按一下取消準備" : "準備");
-      status.title = member.ready ? "取消準備" : "準備";
+      status.setAttribute("aria-label", member.ready ? uiText("已準備，按一下取消準備") : uiText("準備"));
+      status.title = member.ready ? uiText("取消準備") : uiText("準備");
       status.disabled = !state.canReady;
       status.onclick = () => { try { onReady(); } catch {} };
+    }
+    if (isRaidStage(room.trip?.stage) && member.raidTank) {
+      job.textContent = "坦克";
+      job.classList.add("pw-tank");
     }
     row.append(leader, name, job, status);
     return row;
@@ -92,18 +97,19 @@ export function mountPartyWindow({root, jobName = () => "", stageName = () => ""
   function render() {
     const room = state.room;
     panel.hidden = !room;
+    panel.classList.toggle("raid-roster", isRaidStage(room?.trip?.stage) && room.members.length>3);
     panel.classList.toggle("collapsed", collapsed);
     body.hidden = collapsed;
     toggle.textContent = collapsed ? "□" : "＿";
     toggle.setAttribute("aria-expanded", String(!collapsed));
-    toggle.setAttribute("aria-label", collapsed ? "展開組隊視窗" : "縮小組隊視窗");
-    toggle.title = collapsed ? "展開" : "縮小";
+    toggle.setAttribute("aria-label", collapsed ? uiText("展開組隊視窗") : uiText("縮小組隊視窗"));
+    toggle.title = collapsed ? uiText("展開") : uiText("縮小");
     if (!room) { disarm(); return; }
-    const members = room.members ?? [],limit=room.mode==="pvp"?pvpRoomLimit(room):PARTY_LIMIT,label=room.mode==="pvp"?"PVP":"組隊";
+    const members = room.members ?? [],limit=partyRoomLimit(room),label=room.mode==="pvp"?"PVP":uiText("組隊");
     const ready = members.filter(member => member.online && member.ready).length;
     // The phone chip is only as wide as the minimap, so it shows readiness alone.
-    heading.textContent = room.quickQueue ? `${room.quickQueue.teamSize} vs ${room.quickQueue.teamSize} 配對中` : collapsed && members.length > 1
-      ? narrow?.matches === true ? `${label}準備 ${ready}/${members.length}` : `${label} ${members.length}/${limit}・準備 ${ready}/${members.length}`
+    heading.textContent = room.quickQueue ? uiText("{0} vs {1} 配對中", room.quickQueue.teamSize, room.quickQueue.teamSize) : collapsed && members.length > 1
+      ? narrow?.matches === true ? uiText("{0}準備 {1}/{2}", label, ready, members.length) : uiText("{0} {1}/{2}・準備 {3}/{4}", label, members.length, limit, ready, members.length)
       : `${label} ${members.length}/${limit}`;
     const refocus = document.activeElement?.dataset?.partyWindow === "ready" && panel.contains(document.activeElement);
     list.replaceChildren(...members.map(member => memberRow(member, room)));
@@ -112,11 +118,11 @@ export function mountPartyWindow({root, jobName = () => "", stageName = () => ""
     let place = "";
     const target = state.proposedTrip ?? room.trip;
     try { place = text(stageName(target?.stage)); } catch {}
-    const destinationLabel = state.proposedTrip ? "確認中" : "目的地";
-    trip.textContent = room.quickQueue?"快速對戰・保持原隊伍配對中":room.mode==="pvp"?`${pvpFormat(room)} ${pvpRulesName(room)}`:state.connection !== "online" ? "正在連線戰鬥服務…" : place ? `${destinationLabel}：${target.diff?.pace ?? 1}× ${place}` : "";
+    const destinationLabel = state.proposedTrip ? uiText("確認中") : uiText("目的地");
+    trip.textContent = room.quickQueue?uiText("快速對戰・保持原隊伍配對中"):room.mode==="pvp"?`${pvpFormat(room)} ${uiText(pvpRulesName(room))}`:state.connection !== "online" ? uiText("正在連線戰鬥服務…") : place ? `${destinationLabel}：${target.diff?.pace ?? 1}× ${place}` : "";
     if(room.warWaiting){
-      heading.textContent="公會戰等候中";
-      trip.textContent="請至公會情報組隊進場";
+      heading.textContent=uiText("公會戰等候中");
+      trip.textContent=uiText("請至公會情報組隊進場");
     }
     panel.dataset.connection = state.connection;
     schedule();

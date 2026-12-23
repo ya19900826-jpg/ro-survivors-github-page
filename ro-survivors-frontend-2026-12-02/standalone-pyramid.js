@@ -29,7 +29,7 @@ export function registerPyramidGearDrops(table) {
 // Check the full movement path on maps with narrow corridors or pillars.
 export function usesSweptMovement(game) {
   const map = game.script?.map;
-  return game.stageId === "pyramid" || map === "lhz_dun01" || map === "lhz_dun01_arena" || map === "gl_knt01" || map === "gl_prison1";
+  return game.stageId === "pyramid" || map === "lhz_dun01" || map === "lhz_dun01_arena" || map === "gl_knt01" || map === "gl_prison1" || map === "abyss_lake";
 }
 
 export function canPyramidMeleeHit(game, enemy, target) {
@@ -81,7 +81,8 @@ export function pyramidClearance(walk, x, y, cellSize = 32, radius = cellSize / 
 // tick, so it is left alone; jumping a wall takes a move of more than a cell.
 export function keepPyramidPlayerOnSide(game, x, y, cellSize = 32) {
   const walk = game.walk, player = game.player;
-  if (!usesSweptMovement(game) || game.state === "cutscene" || !walk || !player || !walk.walkable(x, y)) return false;
+  // A new floor of the large expedition is meant to be on the far side.
+  if (!usesSweptMovement(game) || game.state === "cutscene" || (game.arrivedAt ?? -1) === game.time || !walk || !player || !walk.walkable(x, y)) return false;
   if (walk.walkable(player.x, player.y) && (Math.hypot(player.x - x, player.y - y) <= cellSize
       || walk.lineClear(x, y, player.x, player.y))) return false;
   [player.x, player.y] = walk.resolveSwept(x, y, player.x, player.y);
@@ -155,7 +156,7 @@ export const PYRAMID_WAVES = Object.freeze([
 ].map(wave => Object.freeze({ ...wave, pool: Object.freeze(wave.pool) })));
 
 // Native-map party stages whose monsters use the party flow field below.
-const PARTY_FLOW_STAGES = new Set(["pyramid", "orc_village", "labyrinth", "glast_heim", "geffen_dungeon", "gl_knt01", "gl_prison1"]);
+const PARTY_FLOW_STAGES = new Set(["pyramid", "orc_village", "labyrinth", "glast_heim", "geffen_dungeon", "gl_knt01", "gl_prison1", "abyss_03"]);
 
 // Party Pyramid: the native flow field starts from the local player only, so a
 // monster chasing a teammate behind a wall would walk toward the host instead.

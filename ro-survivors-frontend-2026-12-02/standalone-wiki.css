@@ -49,6 +49,7 @@
 .wk-directory button > span { display:grid; place-content:center; width:26px; height:26px; flex:none }
 .wk-directory img { max-width:26px; max-height:26px; image-rendering:pixelated }
 .wk-directory .wk-emoji { font-size:18px }
+.wk-figure { white-space:nowrap }
 .wk-links,.wk-filters { display:flex; gap:6px; flex-wrap:wrap; align-items:center }
 #wk-detail .wk-jump,.wk-filters button { background:#f0f5ff; padding:5px 9px; border:1px solid #c5d4f6; font-size:var(--fs-sm); border-radius:8px; line-height:1.4 }
 #wk-detail .wk-jump:hover,.wk-filters button:hover { background:#dceaff; border-color:var(--ro-blue-1) }

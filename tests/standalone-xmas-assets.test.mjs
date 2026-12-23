@@ -185,6 +185,8 @@ test("the icy patches sit on open snowfield and make the player slide", () => {
   assert.equal(xmasIceStep({ stageId: "louyang", player: { x: patch.x, y: patch.y } }, 0, 0, .05)[0], 0);
   assert.ok(xmasIceFriction(game, patch, .9) > .9);
   assert.equal(xmasIceFriction(game, { x: start[0], y: start[1] }, .9), .9);
+  assert.ok(xmasIceFriction(game, { ...patch, kx: 0, ky: 20 }, .9) > .9);
+  assert.equal(xmasIceFriction(game, { ...patch, kx: 0, ky: 0 }, .9), .9, "Without knockback the ice is not looked up");
   assert.match(main, /c=_\/_l,u=F\/_l\}\}\[c,u\]=xmasIceStep\(this,c,u,e\);xmasBlindStep\(this\)&&this\.events\.onAnnounce\(d\("¡Vuelves a ver!"\)\);const g=/);
   assert.match(main, /p\.kx\*=xmasIceFriction\(this,p,o\),p\.ky\*=xmasIceFriction\(this,p,o\),/);
 });

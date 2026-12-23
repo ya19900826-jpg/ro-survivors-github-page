@@ -101,15 +101,150 @@ class MapCrop:
                 [local(*p) for p in fires if inside(*p)])
 
 
-def build_map(client, target, name="moc_pryd06", map_id="pyramid", *, crop=None, minimap_path=None, light_models=()):
-    """light_models: RSM file names whose instances become night lights (map.json "lights")."""
-    target.mkdir(parents=True)
+def without_black_faces(values, image):
+    """Drop the triangles (x, y, z, u, v per corner) that only show black texels."""
+    pixels = np.asarray(image.convert("RGB")).max(axis=2)
+    h,w = pixels.shape
+    faces = np.asarray(values,dtype="<f8").reshape(-1,3,5)
+    steps = [(a/8,b/8) for a in range(9) for b in range(9-a)]
+    weights = np.array([(a,b,1-a-b) for a,b in steps])
+    uv = np.einsum("pc,fcd->fpd",weights,faces[:,:,3:])
+    seen = pixels[np.floor(uv[...,1]*h).astype(int)%h, np.floor(uv[...,0]*w).astype(int)%w]
+    return faces[seen.max(axis=1) >= 16].ravel().tolist()
+
+
+@dataclass(frozen=True)
+class Ground:
+    """A GND 1.7 ground. Cube rows run from south to north."""
+    width: int
+    height: int
+    zoom: float
+    textures: list
+    lightmaps: np.ndarray
+    surfaces: list
+    cubes: list
+
+
+def read_ground(client, name):
     r = Reader(client.read(f"data/{name}.gnd"))
     if r.take(4) != b"GRGN" or r.unpack("BB") != (1,7):
         raise ValueError("Expected GND 1.7")
     width,height,zoom = r.unpack("IIf")
     count,length = r.unpack("II")
     textures = [r.string(length) for _ in range(count)]
+    light_count,lw,lh,pixel = r.unpack("4I")
+    if (lw,lh,pixel) != (8,8,1):
+        raise ValueError("Unsupported GND lightmap layout")
+    lightmaps = np.frombuffer(r.take(light_count*256),dtype=np.uint8).reshape(light_count,256)
+    surfaces = [r.unpack("8fHH4B") for _ in range(r.one())]
+    cubes = [r.unpack("4f3i") for _ in range(width*height)]
+    if r.at != len(r.data):
+        raise ValueError("Unexpected trailing GND data")
+    return Ground(width,height,zoom,textures,lightmaps,surfaces,cubes)
+
+
+GAT_CELL = np.dtype([("heights","<f4",4),("type","<u4")])
+
+
+def read_collision(client, name, ground):
+    """GAT cells as north-up rows."""
+    gat = Reader(client.read(f"data/{name}.gat"))
+    if gat.take(4) != b"GRAT" or gat.unpack("BB") != (1,2):
+        raise ValueError("Expected GAT 1.2")
+    gw,gh = gat.unpack("II")
+    if (gw,gh) != (ground.width*2,ground.height*2):
+        raise ValueError("Ground and collision dimensions differ")
+    return np.frombuffer(gat.take(gw*gh*20),dtype=GAT_CELL).reshape(gh,gw)[::-1]
+
+
+def walkable_cells(raw):
+    return np.isin(raw["type"],[0,3,6]).astype(np.uint8)
+
+
+@dataclass(frozen=True)
+class FloorPlan:
+    """Several native maps side by side on one canvas, like the client's own multi-floor maps.
+    floors: (map name, left, top) in whole GND tiles, north-up. Nothing connects them: the game
+    moves the players. The lighting of the last floor is used for all of them."""
+    width: int
+    height: int
+    floors: tuple
+    start: tuple
+
+    def ground(self, client):
+        parts = [read_ground(client,name) for name,_,_ in self.floors]
+        if len({part.zoom for part in parts}) != 1:
+            raise ValueError("Floors use different tile sizes")
+        textures,lightmaps,surfaces = [],[],[]
+        cubes = [(0.,0.,0.,0.,-1,-1,-1)]*(self.width*self.height)
+        for part,(_,left,top) in zip(parts,self.floors):
+            if left < 0 or top < 0 or left+part.width > self.width or top+part.height > self.height:
+                raise ValueError("Floor outside the canvas")
+            ids = [textures.index(t) if t in textures else textures.append(t) or len(textures)-1 for t in part.textures]
+            first,light = len(surfaces),sum(map(len,lightmaps))
+            surfaces += [(*s[:8],ids[s[8]],s[9]+light,*s[10:]) for s in part.surfaces]
+            lightmaps.append(part.lightmaps)
+            south = self.height-top-part.height
+            for sy in range(part.height):
+                row = part.cubes[sy*part.width:(sy+1)*part.width]
+                at = (south+sy)*self.width+left
+                cubes[at:at+part.width] = [(*c[:4],*(s+first if s >= 0 else -1 for s in c[4:])) for c in row]
+        return parts,Ground(self.width,self.height,parts[0].zoom,textures,np.concatenate(lightmaps),surfaces,cubes)
+
+    def collision(self, client, parts):
+        """Merged cells, plus the largest connected room of every floor."""
+        raw = np.zeros((self.height*2,self.width*2),dtype=GAT_CELL)
+        raw["type"] = 1
+        mask = np.zeros(raw.shape,dtype=np.uint8)
+        connected,discarded = [],0
+        for part,(name,left,top) in zip(parts,self.floors):
+            area = slice(top*2,(top+part.height)*2),slice(left*2,(left+part.width)*2)
+            raw[area] = read_collision(client,name,part)
+            mask[area],cells,dropped = connected_mask(walkable_cells(raw[area]))
+            connected += [(x+left*2,y+top*2) for x,y in cells]
+            discarded += dropped
+        if self.start not in connected:
+            raise ValueError("Spawn outside the walkable floors")
+        return raw,mask,connected,discarded
+
+    def world(self, client, parts):
+        instances,fires = [],[]
+        for part,(name,left,top) in zip(parts,self.floors):
+            models,flames,lighting = read_world(client.read(f"data/{name}.rsw"))
+            # RSW positions use the map centre, with positive Z pointing north.
+            dx = (left+(part.width-self.width)/2)*part.zoom
+            dz = ((self.height-part.height)/2-top)*part.zoom
+            move = lambda p: (p[0]+dx,p[1],p[2]+dz)
+            instances += [{**item,"pos":move(item["pos"])} for item in models]
+            fires += [move(p) for p in flames]
+        return instances,fires,lighting
+
+    def minimap(self, client, parts):
+        scale = 512/max(max(part.width,part.height) for part in parts)
+        result = Image.new("RGBA",(round(self.width*scale),round(self.height*scale)))
+        for part,(name,left,top) in zip(parts,self.floors):
+            image = client.image(minimap_file(name),transparent=True).convert("RGBA")
+            image = image.resize((round(part.width*scale),round(part.height*scale)),Image.Resampling.LANCZOS)
+            result.paste(image,(round(left*scale),round(top*scale)))
+        return result
+
+
+def minimap_file(name):
+    return f"data/texture/유저인터페이스/map/{name}.bmp"
+
+
+def build_map(client, target, name="moc_pryd06", map_id="pyramid", *, crop=None, minimap_path=None, light_models=(), drop_black=False, plan=None):
+    """light_models: RSM file names whose instances become night lights (map.json "lights").
+    drop_black: leave out ground, walls and model faces painted plain black. They fade rocks into a
+    dark ceiling, but from this camera they cover the floor.
+    plan: a FloorPlan that joins several native maps instead of reading `name`."""
+    target.mkdir(parents=True)
+    if plan and (crop or minimap_path):
+        raise ValueError("A floor plan can't be cropped")
+    parts,ground = plan.ground(client) if plan else (None,read_ground(client,name))
+    width,height,zoom = ground.width,ground.height,ground.zoom
+    textures,lightmaps,surfaces,cubes = ground.textures,ground.lightmaps,ground.surfaces,ground.cubes
+    count = len(textures)
     images = [client.image("data/texture/"+file) for file in textures]
     tile = max(max(im.size) for im in images)+2
     cols = math.ceil(math.sqrt(count))
@@ -124,15 +259,9 @@ def build_map(client, target, name="moc_pryd06", map_id="pyramid", *, crop=None,
         atlas.paste(im.crop((0,0,im.width,1)),(x,y-1))
         atlas.paste(im.crop((0,im.height-1,im.width,im.height)),(x,y+im.height))
     save_png(atlas.convert("RGB"),target/"atlas.png")
-    light_count,lw,lh,pixel = r.unpack("4I")
-    if (lw,lh,pixel) != (8,8,1):
-        raise ValueError("Unsupported GND lightmap layout")
-    lightmaps = np.frombuffer(r.take(light_count*256),dtype=np.uint8).reshape(light_count,256)
-    surfaces = [r.unpack("8fHH4B") for _ in range(r.one())]
-    cubes = [r.unpack("4f3i") for _ in range(width*height)]
-    if r.at != len(r.data):
-        raise ValueError("Unexpected trailing GND data")
-    source_width, source_height = width, height
+    if drop_black:
+        black = {i for i,im in enumerate(images) if max(high for _,high in im.convert("RGB").getextrema()) == 0}
+        cubes = [(*cube[:4],*(-1 if s >= 0 and surfaces[s][8] in black else s for s in cube[4:])) for cube in cubes]
     if crop:
         if any(v % 2 for v in crop.bounds):
             raise ValueError("GAT crop must align to whole GND tiles")
@@ -178,24 +307,22 @@ def build_map(client, target, name="moc_pryd06", map_id="pyramid", *, crop=None,
     save_png(Image.fromarray(shadow),target/"shadow.png")
     save_png(Image.fromarray(light),target/"light.png")
 
-    gat = Reader(client.read(f"data/{name}.gat"))
-    if gat.take(4) != b"GRAT" or gat.unpack("BB") != (1,2):
-        raise ValueError("Expected GAT 1.2")
-    gw,gh = gat.unpack("II")
-    if (gw,gh) != (source_width*2,source_height*2):
-        raise ValueError("Ground and collision dimensions differ")
-    dtype = np.dtype([("heights","<f4",4),("type","<u4")])
-    raw = np.frombuffer(gat.take(gw*gh*20),dtype=dtype).reshape(gh,gw)[::-1]
-    walkable = np.isin(raw["type"],[0,3,6]).astype(np.uint8)
-    if crop:
-        walkable = crop.walkable(walkable)
-        raw = raw[top*2:bottom*2, left*2:right*2]
-    mask,connected,discarded = connected_mask(walkable)
+    if plan:
+        raw,mask,connected,discarded = plan.collision(client,parts)
+    else:
+        raw = read_collision(client,name,ground)
+        gh,gw = raw.shape
+        walkable = walkable_cells(raw)
+        if crop:
+            walkable = crop.walkable(walkable)
+            raw = raw[top*2:bottom*2, left*2:right*2]
+        mask,connected,discarded = connected_mask(walkable)
     mask.tofile(target/"walk.bin")
     raw["heights"][:,:,[2,3,0,1]].astype("<f4").tofile(target/"altitude.bin")
-    world = client.read(f"data/{name}.rsw")
-    instances,fires,lighting = read_world(world)
-    if crop:
+    instances,fires,lighting = plan.world(client,parts) if plan else read_world(client.read(f"data/{name}.rsw"))
+    if plan:
+        start = plan.start
+    elif crop:
         instances, fires = crop.world(instances, fires, gw, gh, zoom)
         start = crop.start[0]-left*2, crop.start[1]-top*2
         if start not in connected:
@@ -209,22 +336,30 @@ def build_map(client, target, name="moc_pryd06", map_id="pyramid", *, crop=None,
         minimap_info["minimapBounds"] = dict(x0=x0-left*2, y0=y0-top*2, x1=x1-left*2, y1=y1-top*2)
         minimap_source = "user-supplied screenshot"
         shutil.copyfile(minimap_path, target/"minimap.png")
+    elif plan:
+        minimap_source = " + ".join(minimap_file(floor) for floor,_,_ in plan.floors)
+        save_png(plan.minimap(client,parts),target/"minimap.png",source_metadata(minimap_source))
     else:
-        minimap_source = f"data/texture/유저인터페이스/map/{name}.bmp"
+        minimap_source = minimap_file(name)
         minimap = client.image(minimap_source,transparent=True)
         if crop:
             minimap = crop.minimap(minimap, mask, gw, gh)
         save_png(minimap,target/"minimap.png",source_metadata(minimap_source))
     gh, gw = mask.shape
     model_files = sorted({item["file"] for item in instances})
-    model_data,models,texture_ids = [],[],{}
+    model_data,models,texture_ids,images = [],[],{},{}
     (target/"models").mkdir()
     for file in model_files:
         meshes = []
         for texture,values in read_model(client.read("data/model/"+file)).items():
             if texture not in texture_ids:
                 tid = texture_ids[texture] = len(texture_ids)
-                save_png(client.image("data/texture/"+texture,transparent=True),target/f"models/t{tid}.png")
+                images[texture] = client.image("data/texture/"+texture,transparent=True)
+                save_png(images[texture],target/f"models/t{tid}.png")
+            if drop_black:
+                values = without_black_faces(values,images[texture])
+                if not values:
+                    continue
             meshes.append({"tex":texture_ids[texture],"offset":len(model_data),"count":len(values)//5})
             model_data.extend(values)
         models.append({"file":file,"meshes":meshes})
@@ -241,6 +376,8 @@ def build_map(client, target, name="moc_pryd06", map_id="pyramid", *, crop=None,
          **({"lights":[{"x":round((width*zoom/2+item["pos"][0])*64/zoom),"y":round((height*zoom/2-item["pos"][2])*64/zoom)}
                        for item in instances if item["file"].replace("\\","/").split("/")[-1] in light_models]} if light_models else {})})
     return {"source":name,"width":width,"height":height,"walkableCells":int(mask.sum()),
+            **({"floors":[{"source":floor,"left":left*2,"top":top*2,"width":part.width*2,"height":part.height*2}
+                          for part,(floor,left,top) in zip(parts,plan.floors)]} if plan else {}),
             **({"sourceBoundsGAT":crop.bounds,"playableRoomsGAT":crop.rooms} if crop else {}),
             "discardedDisconnectedCells":discarded,"models":len(models),"instances":len(instances)}
 

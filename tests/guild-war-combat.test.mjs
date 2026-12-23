@@ -14,7 +14,7 @@ const user=(seat,guild=seat)=>({guild,seat,name:guild,emblem:1});
 const hero=job=>({name:"test",look:{job,gender:"f"}});
 function battle(t,{file,initial=defaults}={}){
   let at=0,roll=.5,arena;
-  const start=()=>arena=createGuildWar({now:()=>at,random:()=>roll,file,initial});
+  const start=()=>arena=createGuildWar({now:()=>at,random:()=>typeof roll==="function"?roll():roll,file,initial});
   start();
   t.after(()=>{arena.close();if(file)rmSync(dirname(file),{recursive:true,force:true});});
   function enter(seat,job="swordsman",build=soldier(),guild=seat,reconnect=false){
@@ -205,6 +205,49 @@ test("two High Orc shields reflect exactly once, including when the attacker cla
   assert.deepEqual(injuries.map(e=>[e.from,e.to]),[[a.id,b.id],[b.id,a.id]]);
   assert.ok(injuries[1].amount<injuries[0].amount);
   assert.ok(a.hp()<a.spawn[3]&&b.hp()<b.spawn[3]);
+});
+
+test("the dragon cards ward and resist magic from players, and raise the two wizard fire spells",t=>{
+  const wizard={spec:0,talents:{"wizard.0.s1":1}};
+  const caster=(job,skill,cards=[])=>({...freshBuild(job),...job==="wizard"?wizard:{},skills:[skill],cards});
+  // One hit on a target wearing `cards`. Only draw number `lucky` comes out as `low`.
+  // The low PvP rate keeps the target alive, so its HP never caps the hit.
+  function duel(cards,{job="mage",skill="firebolt",own,lucky=-1,low=.5}={}){
+    const g=battle(t,{initial:{...defaults,pvp:20}});
+    const a=g.enter("a",job,caster(job,skill,own)),c=g.enter("c",job,caster(job,skill,own));
+    const b=g.enter("b","swordsman",{...soldier(),cards});
+    const hit=(from,at)=>{
+      g.time(at);
+      from.cast(skill,b);
+      const events=g.tick().events;
+      return {hurt:events.filter(e=>e.kind==="hurt"&&e.from===from.id).reduce((n,e)=>n+e.amount,0),
+        miss:events.some(e=>e.kind==="miss"&&e.to===b.id)};
+    };
+    let n=0;
+    g.roll(()=>n++===lucky?low:.5);
+    return {first:hit(a,2500),later:at=>hit(c,at)};
+  }
+  const plain=duel([]).first.hurt,resisted=duel([4386]).first.hurt;
+  assert.ok(plain>0);
+  assert.ok(Math.abs(resisted/plain-.9)<.02,JSON.stringify({plain,resisted}));
+  // A melee hit is not magic.
+  const melee={job:"swordsman",skill:"bash"};
+  assert.equal(duel([4386],melee).first.hurt,duel([],melee).first.hurt);
+  // The only draw that turns a hit into a miss just for the card's wearer is the card's own.
+  const draws=(card,low,options)=>Array.from({length:14},(_,lucky)=>lucky).filter(lucky=>
+    duel([card],{...options,lucky,low}).first.miss&&!duel([],{...options,lucky,low}).first.miss);
+  const [ward]=draws(4386,.049),[spell]=draws(4384,.079);
+  assert.ok(ward>=0&&spell>=0);
+  assert.deepEqual([draws(4386,.05),draws(4384,.08),draws(4386,.049,melee),draws(4384,.079,melee)],[[],[],[],[]]);
+  // Detardeurus stops the next caster too for two seconds. Hydrolancer stops one hit.
+  assert.equal(duel([4386],{lucky:ward,low:.049}).later(4400).miss,true);
+  assert.equal(duel([4386],{lucky:ward,low:.049}).later(4600).miss,false);
+  assert.equal(duel([4384],{lucky:spell,low:.079}).later(4400).miss,false);
+  // An untrained Meteor Storm stays below the arena's burst limit, which would hide the bonus.
+  for(const [skill,factor] of [["meteor_storm",1.08],["firebolt",1]]){
+    const fire=own=>duel([],{job:"wizard",skill,own}).first.hurt;
+    assert.ok(Math.abs(fire([4380])/fire([])-factor)<.01,skill);
+  }
 });
 
 test("Phendark's card drains 1% of melee hits on players, not ranged hits or the Emperium",t=>{

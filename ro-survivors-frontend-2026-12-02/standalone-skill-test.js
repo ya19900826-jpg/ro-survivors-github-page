@@ -1,12 +1,13 @@
+import { uiText } from "./standalone-pt-br.js";
 // Practice has no entry in the expedition catalog, no save key and no resume path.
 export const SKILL_TEST = "skill_test";
 const duration = 300, interval = 30, picks = 15, totalHp = 50000000;    //修改了 500000 變成 50000000 高 DPS 角色才不會太快打完
 const slots = {potion:"藥水", elixir:"萬能藥", blessing:"祝福", dish:"料理", deity:"神器"};
 const aspects = {dmg:"傷害", cd:"冷卻縮減", count:"數量", targets:"目標數量", area:"範圍",
   reach:"射程", pierce:"穿透", speed:"速度", duration:"持續時間"};
-const number = value => Math.round(value).toLocaleString("zh-TW");
+const number = value => Math.round(value).toLocaleString(uiText("zh-TW"));
 const clock = seconds => Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
-const targetLabel = count => count === 1 ? "單體 · 1 隻" : "群體 · 40 隻";
+const targetLabel = count => count === 1 ? uiText("單體 · 1 隻") : uiText("群體 · 40 隻");
 
 export function practiceStage({map, bgm}, count) {
   if (count !== 1 && count !== 40) throw Error("Invalid target count");
@@ -33,7 +34,7 @@ export function practiceChoices(game) {
       game.upBanned.set(weapon.id, blocked);
       const upgrade = weapon.rollTower(0, game);
       if (!upgrade) continue;
-      const label = aspects[key] ?? weapon.effects.find(e => "effect:" + e.key === key)?.label ?? key;
+      const label = uiText(aspects[key]) ?? weapon.effects.find(e => "effect:" + e.key === key)?.label ?? key;
       choices.push({upgrade, label});
     }
   } finally {
@@ -186,17 +187,17 @@ function skillTitle(catalog, id) {
 
 export function openPractice(catalog, launch) {
   const {skills, items, translate} = catalog;
-  const {body, footer, close} = panel("技能測試場", () => close());
+  const {body, footer, close} = panel(uiText("技能測試場"), () => close());
   const config = {count:1, items:{}};
   const columns = element("div","practice-columns");
   const left = element("div","practice-left");
   const search = element("input","practice-search");
   search.type = "search";
-  search.placeholder = "搜尋技能名稱";
+  search.placeholder = uiText("搜尋技能名稱");
   search.setAttribute("aria-label", search.placeholder);
   const list = element("div","practice-list");
-  const selected = element("div","practice-selection","請選擇一個技能");
-  const go = button("開始選卡", () => { close(); launch(config); }, "ro-btn primary");
+  const selected = element("div","practice-selection",uiText("請選擇一個技能"));
+  const go = button(uiText("開始選卡"), () => { close(); launch(config); }, "ro-btn primary");
   go.disabled = true;
   let current;
   const ids = Object.keys(skills).filter(id => {
@@ -217,7 +218,7 @@ export function openPractice(catalog, launch) {
     row.append(skillTitle(catalog,id));
     list.append(row);
   }
-  const empty = element("p","practice-note","找不到符合的技能");
+  const empty = element("p","practice-note",uiText("找不到符合的技能"));
   empty.hidden = true;
   search.oninput = () => {
     const term = search.value.toLowerCase().trim();
@@ -235,15 +236,16 @@ export function openPractice(catalog, launch) {
     });
     mode.dataset.count = count;
     mode.setAttribute("aria-pressed", String(count === config.count));
-    mode.append(element("small", null, "每隻 " + number(totalHp / count) + " HP"));
+    mode.append(element("small", null, uiText("每隻 ") + number(totalHp / count) + " HP"));
     modes.append(mode);
   }
-  right.append(selected, modes, element("h3",null,"寶箱道具 · 普通品質 +10"));
-  for (const [slot,label] of Object.entries(slots)) {
+  right.append(selected, modes, element("h3",null,uiText("寶箱道具 · 普通品質 +10")));
+  for (const [slot,source] of Object.entries(slots)) {
+    const label = uiText(source);
     const row = element("label","practice-item");
     const select = element("select");
     select.name = slot;
-    select.add(new Option("不裝備", ""));
+    select.add(new Option(uiText("不裝備"), ""));
     for (const [id,item] of Object.entries(items)) {
       if (item.slot === slot) select.add(new Option(translate(item.name), id));
     }
@@ -261,10 +263,10 @@ export function openPractice(catalog, launch) {
     row.append(element("b",null,label),select,effect);
     right.append(row);
   }
-  right.append(element("p","practice-note","沿用角色裝備與天賦。選擇 15 張普通升級卡後，對不攻擊的波利測試 5 分鐘。有專屬神祇的技能自動獲得神祇 +2。"));
+  right.append(element("p","practice-note",uiText("沿用角色裝備與天賦。選擇 15 張普通升級卡後，對不攻擊的波利測試 5 分鐘。有專屬神祇的技能自動獲得神祇 +2。")));
   columns.append(left,right);
   body.append(columns);
-  footer.append(element("span","practice-note","不存檔、不同步、無經驗與掉寶"),button("取消", close),go);
+  footer.append(element("span","practice-note",uiText("不存檔、不同步、無經驗與掉寶")),button(uiText("取消"), close),go);
   return close;
 }
 
@@ -276,8 +278,8 @@ export function mountPractice(game, catalog, exit) {
   let modal;
   game.cleanup.push(() => { modal?.close(); readout.remove(); });
   game.updateReadout = () => {
-    readout.textContent = [clock(Math.ceil(duration - game.time)), "總傷害 " + number(game.total),
-      "DPS " + number(game.total / Math.max(1,game.time)), "擊殺 " + game.kills].join("　");
+    readout.textContent = [clock(Math.ceil(duration - game.time)), uiText("總傷害 ") + number(game.total),
+      "DPS " + number(game.total / Math.max(1,game.time)), uiText("擊殺 ") + game.kills].join("　");
   };
   function summary() {
     const tally = new Map();
@@ -295,7 +297,7 @@ export function mountPractice(game, catalog, exit) {
       game.updateReadout();
       return;
     }
-    modal = panel("選擇升級卡　" + (cardPicks.length + 1) + " / " + picks, exit);
+    modal = panel(uiText("選擇升級卡　") + (cardPicks.length + 1) + " / " + picks, exit);
     const options = element("div","practice-cards");
     for (const {upgrade, label} of choices) {
       const text = catalog.translate(label);
@@ -305,19 +307,19 @@ export function mountPractice(game, catalog, exit) {
         game.recomputeStats();
         choose();
       }, "practice-card");
-      card.append(element("small",null,"普通"),element("strong",null,text),
+      card.append(element("small",null,uiText("普通")),element("strong",null,text),
         element("span",null,catalog.cardText(game,upgrade)));
       options.append(card);
     }
-    const undo = button("上一步", () => { cardPicks.pop(); game.resetSkill(); choose(); });
+    const undo = button(uiText("上一步"), () => { cardPicks.pop(); game.resetSkill(); choose(); });
     undo.disabled = !cardPicks.length;
-    modal.body.append(skillTitle(catalog,skill), options, element("p","practice-note",summary() || "每次選擇一張卡，選好後自動開始測試。"));
-    modal.footer.append(button("放棄並返回廣場",() => exit()),undo);
+    modal.body.append(skillTitle(catalog,skill), options, element("p","practice-note",summary() || uiText("每次選擇一張卡，選好後自動開始測試。")));
+    modal.footer.append(button(uiText("放棄並返回廣場"),() => exit()),undo);
   }
   game.showResults = () => {
     readout.remove();
-    modal = panel("技能測試結果", exit);
-    const metrics = {"總傷害":game.total, DPS:game.total / duration, "擊殺":game.kills};
+    modal = panel(uiText("技能測試結果"), exit);
+    const metrics = {[uiText("總傷害")]:game.total, DPS:game.total / duration, [uiText("擊殺")]:game.kills};
     const stats = element("div","practice-stats");
     for (const [key,value] of Object.entries(metrics)) {
       const metric = element("div",null,key);
@@ -328,7 +330,7 @@ export function mountPractice(game, catalog, exit) {
     const max = Math.max(1,...game.bins);
     game.bins.forEach((value,i) => {
       const col = element("div");
-      col.title = i*interval + "–" + (i+1)*interval + " 秒　" + number(value);
+      col.title = i*interval + "–" + (i+1)*interval + uiText(" 秒　") + number(value);
       col.setAttribute("aria-label",col.title);
       const bar = element("i");
       bar.style.height = (value / max * 78) + "%";
@@ -336,28 +338,28 @@ export function mountPractice(game, catalog, exit) {
       graph.append(col);
     });
     const gear = Object.values(items).map(id => catalog.translate(catalog.items[id].name) + " +10");
-    if (game.runItems.deityLevel(skill)) gear.push("技能神祇 +2");
-    const desc = targetLabel(count) + "波利 · 共 " + number(totalHp) + " HP · 5 分鐘";
-    const info = ["升級卡　" + (summary() || "無"),"寶箱　" + (gear.join("、") || "無")];
-    const text = ["【技能測試】" + name + "　" + desc, ...info,
-      ...Object.entries(metrics).map(([k,v]) => k + " " + number(v)), "每 30 秒傷害　" + game.bins.map(number).join(" / ")].join("\n");
-    const copy = button("複製結果", async () => {
+    if (game.runItems.deityLevel(skill)) gear.push(uiText("技能神祇 +2"));
+    const desc = targetLabel(count) + uiText("波利 · 共 ") + number(totalHp) + uiText(" HP · 5 分鐘");
+    const info = [uiText("升級卡　") + (summary() || uiText("無")),uiText("寶箱　") + (gear.join("、") || uiText("無"))];
+    const text = [uiText("【技能測試】") + name + "　" + desc, ...info,
+      ...Object.entries(metrics).map(([k,v]) => k + " " + number(v)), uiText("每 30 秒傷害　") + game.bins.map(number).join(" / ")].join("\n");
+    const copy = button(uiText("複製結果"), async () => {
       try {
         await navigator.clipboard.writeText(text);
-        copy.textContent = "已複製";
+        copy.textContent = uiText("已複製");
       } catch {
         const area = element("textarea");
         area.readOnly = true;
         area.value = text;
         modal.body.append(area);
         area.select();
-        copy.textContent = "請手動複製";
+        copy.textContent = uiText("請手動複製");
         copy.disabled = true;
       }
     }, "ro-btn primary");
     modal.body.append(skillTitle(catalog,skill),element("p","practice-note",desc),stats,
-      element("h3",null,"每 30 秒傷害"),graph,...info.map(line => element("p","practice-note",line)));
-    modal.footer.append(button("返回廣場", () => exit()),button("再測一次", () => exit(true)),copy);
+      element("h3",null,uiText("每 30 秒傷害")),graph,...info.map(line => element("p","practice-note",line)));
+    modal.footer.append(button(uiText("返回廣場"), () => exit()),button(uiText("再測一次"), () => exit(true)),copy);
   };
   choose();
 }

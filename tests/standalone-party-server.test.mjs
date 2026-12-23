@@ -6,7 +6,7 @@ import {createPartyServer,partyOriginMatcher,PARTY_CLOSE} from "../server/party-
 import {dockerGateway,partyClientAddress} from "../server/party-address.mjs";
 import {createWorldBoss} from "../server/world-boss.mjs";
 import {createWorldBossArena} from "../server/world-boss-arena.mjs";
-import {PARTY_VERSION} from "../ro-survivors-frontend-2026-12-02/standalone-party-protocol.js";
+import {PARTY_VERSION, RAID_TRIP} from "../ro-survivors-frontend-2026-12-02/standalone-party-protocol.js";
 
 const profile=name=>({name:"玩家"+name,look:{job:"swordsman",gender:"m",hair:1,hairColor:0,cloth:0,equip:{weapon:1101}}});
 test("production configuration fails closed on missing origins or invalid admission limits",()=>{
@@ -131,6 +131,71 @@ test("an Ant Hell target cannot launch after the world hunt ends while players r
   leader.send({t:"start"});
   assert.equal((await error).error,"world_boss_closed");
   assert.equal(other.messages.some(m=>m.t==="start"),false);
+});
+
+test("tank stance is only advertised for a ready raider, never for ordinary Glast Heim",async t=>{
+  const app=createPartyServer(),base=await app.listen();t.after(()=>app.close());
+  const {code,mid,token}=await request(base,"/rooms",{profile:profile("甲"),trip:RAID_TRIP});
+  const leader=await connect(base,{code,mid,token});
+  async function update(packet){
+    const reply=leader.next(m=>m.t==="room" && (packet.t==="trip"
+      ? m.room.trip.stage===packet.trip.stage
+      : m.room.members[0].ready===packet.ready));
+    leader.send(packet);
+    return (await reply).room.members[0];
+  }
+  const tank={t:"ready",ready:true,raidTank:true};
+  assert.equal((await update(tank)).raidTank,true);
+  assert.equal((await update({t:"ready",ready:false})).raidTank,undefined);
+  assert.equal((await update(tank)).raidTank,true);
+  const normal=await update({t:"trip",trip:{stage:"glast_heim",diff:RAID_TRIP.diff}});
+  assert.equal(normal.ready,false);
+  assert.equal(normal.raidTank,undefined);
+  assert.equal((await update(tank)).raidTank,undefined);
+  await update({t:"trip",trip:RAID_TRIP});
+  assert.equal((await update({t:"ready",ready:true})).raidTank,undefined);
+});
+
+test("a ready solo leader can start the raid but not an ordinary expedition",async t=>{
+  const app=createPartyServer(),base=await app.listen();t.after(()=>app.close());
+  const {code,mid,token}=await request(base,"/rooms",{profile:profile("甲")});
+  const leader=await connect(base,{code,mid,token});
+  async function send(packet,expect){
+    const reply=leader.next(expect);
+    leader.send(packet);
+    return reply;
+  }
+  const ready=()=>send({t:"ready",ready:true},m=>m.t==="room"&&m.room.members[0].ready);
+  const refused=()=>send({t:"start"},m=>m.t==="error");
+  await ready();
+  assert.equal((await refused()).error,"not_ready");
+  await send({t:"trip",trip:RAID_TRIP},m=>m.t==="room"&&m.room.trip.stage===RAID_TRIP.stage);
+  assert.equal((await refused()).error,"not_ready");
+  await ready();
+  const {room}=await send({t:"start"},m=>m.t==="start");
+  assert.equal(room.members.length,1);
+  assert.deepEqual(room.trip,RAID_TRIP);
+});
+
+test("a raid opens two extra seats and cannot carry them into an ordinary expedition",async t=>{
+  const app=createPartyServer(),base=await app.listen();t.after(()=>app.close());
+  const {code,mid,token}=await request(base,"/rooms",{profile:profile("甲")});
+  const leader=await connect(base,{code,mid,token});
+  const join=name=>request(base,`/rooms/${code}/join`,{profile:profile(name)});
+  await join("乙");await join("丙");
+  assert.equal((await join("丁")).error,"full");
+  const changed=leader.next(m=>m.t==="room"&&m.room.trip.stage===RAID_TRIP.stage);
+  leader.send({t:"trip",trip:RAID_TRIP});
+  await changed;
+  assert.equal((await join("丁")).room.members.length,4);
+  const normal={stage:"glast_heim",diff:RAID_TRIP.diff};
+  const rejected=leader.next(m=>m.t==="error");
+  leader.send({t:"trip",trip:normal});
+  assert.equal((await rejected).error,"party_too_large");
+  const fifth=await join("戊");
+  assert.equal(fifth.room.members.length,5);
+  assert.deepEqual(fifth.room.trip,RAID_TRIP);
+  assert.equal((await join("己")).error,"full");
 });
 
 test("a party can form at Glast Heim and change to Geffen Dungeon with challenges",async t=>{

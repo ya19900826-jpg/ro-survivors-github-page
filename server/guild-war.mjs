@@ -953,12 +953,12 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
     monsters.set(-id,{id:-id,kind,...gate,hp:mhp,mhp,elite,face:0,next:at+500,attack:0});
     revision++;
   }
-  function hurt(from,target,damage,at,reflected=false){
+  function hurt(from,target,damage,at,reflected=false,magic=false){
     if(!target?.ready||!living(target)||target.protect>at||target.guild===from.guild||target.guild===from.guardianGuild)return 0;
     const raw=from.id>0?damage*(rules.pvp/100):damage;
     if(!(raw>0))return 0;
     combat.sustain(target,at);
-    const defended=combat.defend(target,raw,at,from);
+    const defended=combat.defend(target,raw,at,from,magic);
     const amount=Math.min(target.hp,defended);
     if(!Number.isFinite(amount)||amount<=0)return 0;
     record("hurt",{from:from.id,to:target.id,amount,life:target.life});
@@ -1001,7 +1001,7 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
     players.clear();monsters.clear();budgets.clear();
     host=null;nextSpawn=0;events=[];revision++;
   }
-  function strike(p,id,amount,at,reflected=false){
+  function strike(p,id,amount,at,reflected=false,magic=false){
     const guard=round.guardian;
     const target=id===0?CENTER:id>0?players.get(id):id===guard?.id?guard:monsters.get(id);
     if(guard && target===guard && guard.guardianGuild===p.guild)return;
@@ -1017,7 +1017,7 @@ export function createGuildWar({now=Date.now,random=Math.random,file=null,owner=
     budgets.set(key,{at,credit:budget.credit-dealt});
     if(!dealt)return 0;
     p.protect=0;dirty=true;
-    if(id>0)return hurt(p,target,dealt,at,reflected);
+    if(id>0)return hurt(p,target,dealt,at,reflected,magic);
     if(id===0)regenerateMetal(at);
     const loss=Math.min(id===0?round.hp:target.hp,dealt);
     record("impact",{from:p.id,to:id,amount:loss});

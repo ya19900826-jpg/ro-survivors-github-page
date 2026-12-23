@@ -14,11 +14,11 @@ export function createBiolabStory(Base, { text, cell, shot, actor, palace, gasp,
       super(game);
       this.assets = assets;
       this.speakers = {
-        princess: { name: text("Princess", "公主"), color: "#c0508a", sprite: "npc_princess" },
+        princess: { name: text("Princess", "公主", "Princesa"), color: "#c0508a", sprite: "npc_princess" },
         haru: { name: "Haru", color: "#346ab0", actor: () => this.party.haru },
         lain: { name: "Lain", color: "#b14276", actor: () => this.party.lain },
         selene: { name: "Selene", color: "#7946a4", actor: () => this.party.selene },
-        director: { name: text("Director", "研究所所長"), color: "#844736", sprite: "npc_lab_director" },
+        director: { name: text("Director", "研究所所長", "Diretor"), color: "#844736", sprite: "npc_lab_director" },
       };
       this.begin();
       this.opening().catch(error => this.sceneError(error));
@@ -86,32 +86,34 @@ export function createBiolabStory(Base, { text, cell, shot, actor, palace, gasp,
         await this.pan(wide, group, .85);
         await this.say("princess", text(
           "Remember the missing royal seal? I've found out who stole it.",
-          "還記得那枚失竊的王室副印嗎？我已經查出是誰偷走它了。"));
-        await this.say("haru", text("Who?", "是誰？"));
+          "還記得那枚失竊的王室副印嗎？我已經查出是誰偷走它了。", "Lembram do selo real desaparecido? Descobri quem o roubou."));
+        await this.say("haru", text("Who?", "是誰？", "Quem?"));
         await this.say("princess", text(
           "…My teacher. The former royal alchemist.",
-          "……我的老師。前任宮廷鍊金術師。"));
+          "……我的老師。前任宮廷鍊金術師。", "…Meu mestre. O antigo alquimista real."));
         this.emote(this.party.selene, gasp);
         await this.say("selene", text(
           "Him… Has it really been ten years since His Majesty banished him?",
-          "居然是他……自從陛下將他逐出王國，已經過了十年了吧。"));
+          "居然是他……自從陛下將他逐出王國，已經過了十年了吧。", "Ele… Já faz mesmo dez anos que Sua Majestade o baniu?"));
         this.party.lain.face(this.party.selene.x, this.party.selene.y);
-        await this.say("lain", text("You knew him too?", "妳也認識他？"));
+        await this.say("lain", text("You knew him too?", "妳也認識他？", "Você também o conhecia?"));
         await this.say("selene", text(
           "I did. I heard Rekenber hired him after he left the palace. He runs their laboratory now.",
-          "嗯。聽說他離開王宮後，便受聘於雷根貝勒公司，如今已經坐上研究所所長的位置了。"));
+          "嗯。聽說他離開王宮後，便受聘於雷根貝勒公司，如今已經坐上研究所所長的位置了。",
+            "Sim. Ouvi dizer que a Rekenber o contratou depois que ele saiu do palácio. Agora ele dirige o laboratório da empresa."));
         guest.face(this.party.selene.x, this.party.selene.y);
-        await this.say("princess", text("Selene, where can we find him?", "Selene，妳知道去哪裡能找到他嗎？"));
+        await this.say("princess", text("Selene, where can we find him?", "Selene，妳知道去哪裡能找到他嗎？", "Selene, onde podemos encontrá-lo?"));
         await this.say("selene", text(
           "Lighthalzen. Rekenber has a biological laboratory there. If he's still pursuing his old research… that's where I'd look.",
-          "里希塔樂鎮。雷根貝勒公司在那裡有一座活體實驗研究所。如果他還在繼續當年的研究……多半就在那裡。"));
+          "里希塔樂鎮。雷根貝勒公司在那裡有一座活體實驗研究所。如果他還在繼續當年的研究……多半就在那裡。",
+            "Em Lighthalzen. A Rekenber tem um laboratório de biologia lá. Se ele ainda está fazendo aquelas pesquisas… eu começaria por lá."));
         guest.face(hall.x, hall.y);
         await this.say("princess", text(
           "Adventurer, I have one more favor to ask. Find him for me.",
-          "冒險者，我想再拜託你一次。替我找到他。"));
+          "冒險者，我想再拜託你一次。替我找到他。", "Aventureiro, preciso de mais um favor. Encontre-o para mim."));
         this.hush();
         await this.pan(group, shot(78, 50, 3.2, 72.5, 46, 36), .65);
-        await this.say("princess", text("I need to know… why he did it.", "我想知道……他為什麼要這麼做。"));
+        await this.say("princess", text("I need to know… why he did it.", "我想知道……他為什麼要這麼做。", "Preciso saber… por que ele fez isso."));
         this.hush();
         await this.blackout(1, .45);
         guest.view.visible = false;
@@ -125,8 +127,8 @@ export function createBiolabStory(Base, { text, cell, shot, actor, palace, gasp,
       const close = shot(86.5, 153, 3.6, 86.5, 147, 48);
       this.cut(wide);
       await this.blackout(0, .55);
-      await this.say("haru", text("Hey… Is this place always empty?", "喂……這地方平常都沒人的嗎？"));
-      await this.say("lain", text("Wait. There's something in there…", "等等，裡面好像有什麼東西……"));
+      await this.say("haru", text("Hey… Is this place always empty?", "喂……這地方平常都沒人的嗎？", "Ei… este lugar está sempre vazio assim?"));
+      await this.say("lain", text("Wait. There's something in there…", "等等，裡面好像有什麼東西……", "Espere. Tem alguma coisa ali…"));
       this.hush();
       // Cut across the raised walkway. An orbit through it puts the camera inside the floor.
       this.cut(close);
@@ -142,7 +144,7 @@ export function createBiolabStory(Base, { text, cell, shot, actor, palace, gasp,
       figure.view.groundLift = lift;
       figure.sprite.tint = 0xceffff;
       await this.wait(.3);
-      await this.say("haru", text("Is that… a person?", "那是……人？"));
+      await this.say("haru", text("Is that… a person?", "那是……人？", "Aquilo é… uma pessoa?"));
       await this.say("selene", "……");
       this.hush();
       burst(this.g, figure.x, figure.y);
@@ -176,7 +178,7 @@ export function createBiolabStory(Base, { text, cell, shot, actor, palace, gasp,
         this.loops.delete("capsule");
         mob.face(0, 1);
         mob.sprite.play("idle");
-        await this.say("selene", text("Get back! Watch out!", "退後！小心牠們！"));
+        await this.say("selene", text("Get back! Watch out!", "退後！小心牠們！", "Para trás! Cuidado!"));
         this.hush();
       } finally {
         this.loops.delete("capsule");
@@ -202,7 +204,7 @@ export function createBiolabStory(Base, { text, cell, shot, actor, palace, gasp,
       this.placePlayer(cell(x, y), cell(x, y - 1));
       this.phase = "search";
       this.nextAt = game.time + 12;
-      this.quest(text("Find the director", "尋找研究所所長"));
+      this.quest(text("Find the director", "尋找研究所所長", "Encontre o diretor"));
       this.end();
     }
 
@@ -221,7 +223,7 @@ export function createBiolabStory(Base, { text, cell, shot, actor, palace, gasp,
 
     markGate() {
       this.phase = "gate";
-      this.quest(text("Enter the blue ring by the lab gate", "踏入閘門前的藍色光圈"), gate);
+      this.quest(text("Enter the blue ring by the lab gate", "踏入閘門前的藍色光圈", "Entre no círculo azul junto ao portão do laboratório"), gate);
       const ring = this.gateRing = this.g.zoneDecal("ring", .956);
       ring.x = gate.x;
       ring.y = gate.y;
@@ -257,7 +259,7 @@ export function createBiolabStory(Base, { text, cell, shot, actor, palace, gasp,
 
     updateObjective() {
       const count = this.defeated + "/" + this.g.script.bosses.length;
-      this.questText(text("Defeat the MVPs", "擊敗闇職業 MVP") + "  " + count);
+      this.questText(text("Defeat the MVPs", "擊敗闇職業 MVP", "Derrote os MVPs") + "  " + count);
     }
 
     step(dt, cutscene) {
@@ -311,9 +313,9 @@ export function createBiolabStory(Base, { text, cell, shot, actor, palace, gasp,
         this.placePlayer(player, exit);
         this.group(exit, { haru: cell(49, 70), lain: cell(52, 72), selene: cell(47, 73) });
         await this.blackout(0, .5);
-        await this.say("haru", text("Damn it, he got away.", "可惡，被他逃走了。"));
+        await this.say("haru", text("Damn it, he got away.", "可惡，被他逃走了。", "Droga, ele escapou."));
         this.party.selene.face(this.party.haru.x, this.party.haru.y);
-        await this.say("selene", text("Let's head back for now.", "我們先回去吧。"));
+        await this.say("selene", text("Let's head back for now.", "我們先回去吧。", "Vamos voltar por enquanto."));
         this.hush();
         await this.blackout(1, .65);
         this.finish();
@@ -324,16 +326,17 @@ export function createBiolabStory(Base, { text, cell, shot, actor, palace, gasp,
       const chief = this.npc("npc_lab_director", director.x, director.y, player.x, player.y);
       this.actors.push(chief);
       await this.blackout(0, .5);
-      await this.say("director", text("Ten years, Selene. You still knock the same way.", "十年了，Selene。妳敲門的方式還是一點都沒變。"));
-      await this.say("selene", text("The princess sent us. She wants to know why.", "公主託我們來找你。她想知道，為什麼是你？"));
+      await this.say("director", text("Ten years, Selene. You still knock the same way.", "十年了，Selene。妳敲門的方式還是一點都沒變。", "Dez anos, Selene. Você ainda bate na porta do mesmo jeito."));
+      await this.say("selene", text("The princess sent us. She wants to know why.", "公主託我們來找你。她想知道，為什麼是你？", "A princesa nos enviou. Ela quer saber por quê."));
       this.hush();
       await this.pan(wide, shot(53, 76, 4, 48, 69, 38), .7);
       await this.say("director", text(
         "She used to ask me that every day. I must finish the experiment. I won't let anyone ruin it!",
-        "她小時候也總有問不完的為什麼。實驗必須完成，我不會讓任何人破壞的！"));
-      await this.say("selene", text("You owe her an answer.", "你欠她一個答案。"));
+        "她小時候也總有問不完的為什麼。實驗必須完成，我不會讓任何人破壞的！",
+          "Ela me perguntava isso todo dia. Preciso concluir o experimento. Não vou deixar ninguém estragar tudo!"));
+      await this.say("selene", text("You owe her an answer.", "你欠她一個答案。", "Você deve uma resposta a ela."));
       chief.face(player.x, player.y);
-      await this.say("director", text("Try to stay alive first.", "先活下來再說吧。"));
+      await this.say("director", text("Try to stay alive first.", "先活下來再說吧。", "Primeiro, tentem sobreviver."));
       this.hush();
       this.cut(wide);
       await this.walk(chief, exit.x, exit.y, 185);

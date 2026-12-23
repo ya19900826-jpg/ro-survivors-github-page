@@ -251,6 +251,34 @@ try {
     return {key,gained,tabs:[...document.querySelectorAll('#jw-tabs .tab-btn')].map(e=>({tab:e.dataset.tab,hidden:e.classList.contains('hidden')}))};
   });
   assert.ok(report.jeweler.tabs.every(t => !t.hidden));
+  // Bulk crafting: the price follows the quantity, nothing is spent until the
+  // confirmation is accepted, and the whole batch lands in one go.
+  const bulkStart = await page.evaluate(() => {
+    const t = window.__roTest;
+    t.Yo({...t.Pt(),kafra:12000,dust:1500,jewels:{}});
+    t.QU('browser-test',()=>{});
+    return t.Pt();
+  });
+  await page.locator('#jw-tabs [data-tab="craft"]').click();
+  await page.locator('#jw-content [data-col="g"]').click();
+  await page.locator("#jw-qty").fill("13");
+  assert.equal(await page.locator("#jw-go").isDisabled(), true);
+  await page.locator('#jw-content [data-qty="max"]').click();
+  assert.equal(await page.locator("#jw-qty").inputValue(), "12");
+  await page.locator("#jw-qty").fill("5");
+  assert.match(await page.locator("#jw-cost").innerText(), /500[\s\S]*5[,.]?000/);
+  await page.locator("#jw-go").click();
+  await page.locator("#npc-options button:not(.primary)").click();
+  assert.deepEqual(await page.evaluate(() => window.__roTest.Pt()), bulkStart);
+  await page.locator("#jw-go").click();
+  await page.locator("#npc-options button.primary").click();
+  await page.locator("#jw-content .jw-batch").waitFor();
+  report.bulkCraft = await page.evaluate(() => {
+    const stash = window.__roTest.Pt();
+    return {dust: stash.dust, kafra: stash.kafra,
+      gems: Object.values(stash.jewels).reduce((sum, n) => sum + n, 0)};
+  });
+  assert.deepEqual(report.bulkCraft, {dust: 1000, kafra: 7000, gems: 5});
   await page.locator("#jw-close").click();
 
   const beforeJewels = await page.evaluate(() => window.__roTest.Pt());

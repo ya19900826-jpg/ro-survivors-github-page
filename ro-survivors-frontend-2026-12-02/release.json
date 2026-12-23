@@ -22,7 +22,21 @@
         "[改善] 公會戰選卡：戰鬥伺服器還不支援的卡片會標示「尚未開放」。讀取舊配置時若含有這些卡片，可在進場前一次卸下，已存的紀錄會保留。",
         "[修正] 載入中斷：啟動畫面或廣場素材下載失敗時會自動重試，並重新下載損壞的檔案。仍無法開啟遊戲時，按「重新載入」即可再試，不必另開分頁。",
         "[新增] 分站自製素材：自架站可將素材放進 `custom-assets/`，部署時自動套用，不影響 Auto Sync。做法請見 GitHub 專案的說明文件。"
-      ]
+      ],
+      "translations": {
+        "pt-BR": [
+          "[Novo] Prisão Subterrânea de Glast Heim 2F (T4, Nv. 72–76): derrote a Ilusão das Trevas na Cavalaria de Glast Heim 1F e alcance 610 de GS para enfrentar Zealotus a sós ou em grupo.",
+          "[Novo] Chefe mundial: aos 30 minutos de cada hora, entre em “Masmorra especial” no Portão Sul, a sós ou com o grupo. Até 100 jogadores enfrentam a mesma Maya por mapa. Ela tem o triplo do ataque da chefe de masmorra. A luta continua enquanto você escolhe cartas.",
+          "[Novo] Grupos no chefe mundial: os membros ficam no mesmo mapa, compartilham curas e bônus e podem usar o chat do grupo. Se cair, use “Voltar para o grupo” para retornar sem perder os pontos de caça acumulados.",
+          "[Ajuste] Chefe de masmorra: o antigo chefe mundial agora aparece a cada hora cheia em um mapa só seu ou do seu grupo. Cada evento tem seus próprios totais de HP do servidor, classificações e recompensas.",
+          "[Novo] Cartas da prisão: chegaram 6 cartas. Ao sofrer dano físico com a Carta Prisioneiro Esqueleto, você tem 3% de chance de fazer o atacante dormir por 3 segundos. O monstro acorda ao sofrer dano. Chefes são imunes.",
+          "[Novo] Mascote Zealotus: ao derrotá-la, a chance básica de obter o ovo é de 1%. O ovo só aparece se você ainda não tiver a mascote. Quando leal, ela concede +4% de dano e +5% de dano crítico.",
+          "[Novo] Equipamentos T4: na Prisão Subterrânea de Glast Heim 2F, você pode obter espadas, lanças e machados de uma mão, revólveres e vários acessórios para o meio e a parte inferior da cabeça. Esses acessórios T4 podem vir com bônus de habilidades da segunda classe.",
+          "[Melhoria] Cartas na Guerra de Clãs: as cartas incompatíveis com o servidor de batalha aparecem como “Indisponível”. Se uma configuração antiga contiver essas cartas, você pode remover todas de uma vez antes de entrar, sem alterar a configuração salva.",
+          "[Correção] Falha no carregamento: o jogo tenta baixar de novo os arquivos da tela inicial ou da praça quando há falhas ou arquivos corrompidos. Se o jogo ainda não abrir, clique em “Recarregar” na mesma aba.",
+          "[Novo] Recursos personalizados: em um servidor próprio, coloque os arquivos em `custom-assets/`. Eles serão aplicados na publicação sem afetar o Auto Sync. Consulte o guia do projeto no GitHub."
+        ]
+      }
     },
     {
       "version": "2.5.0",
@@ -40,7 +54,23 @@
         "[修正] 舞孃與背包：舞孃可正常裝備鞭子並解鎖武器外觀。開啟「僅限新物品」時，剛選取的物品會留在清單中。",
         "[改善] 分站登入：從 iPhone 主畫面開啟分站也能用官方帳號登入。核對兩邊的六位配對號碼，在官網完成授權後切回遊戲即可。",
         "[改善] 本機存檔：用原本的裝置、瀏覽器和網址開啟遊戲，舊進度會自動搬移，無須重新匯入。存檔碼改在需要時才產生。"
-      ]
+      ],
+      "translations": {
+        "pt-BR": [
+          "[Novo] Cavalaria de Glast Heim 1F (T4, Nv. 68–72): derrote Dark Hunter em uma expedição normal ao laboratório e alcance 580 de GS para enfrentar a Ilusão das Trevas a sós ou em grupo.",
+          "[Novo] Alice: aos 4:30 na Cavalaria de Glast Heim, há 20% de chance de encontrá-la. Se ainda não a tiver, há 1% de chance de obter o ovo ao derrotá-la. Com 910 de intimidade, ela pode evoluir para Aliza.",
+          "[Novo] Carteiro do Portão Sul: siga para sudeste a partir do armeiro para receber avisos e cartas de eventos. Após entrar na conta, use “Contato” para escrever à administração, ver respostas e receber recompensas.",
+          "[Melhoria] Wiki: selecione Cavalaria de Glast Heim 1F no atlas de fases. Toque nos chefes para ver estratégias e saques ou em “Evolução de Alice” para ver os requisitos. O guia de habilidades também mostra o dano extra das cartas de melhoria.",
+          "[Ajuste] Cartas de melhoria: o bônus de dano das habilidades da segunda classe começa em 5% e sobe 2 pontos percentuais por carta da habilidade, até 25%. Nas habilidades avançadas, começa em 10% e sobe 4 pontos por carta, até 50%.",
+          "[Melhoria] Magias de área do Bruxo: cada golpe de Nevasca, Ira de Thor e Chuva de Meteoros atinge todos os inimigos na área. Quem entrar durante a magia recebe dano a partir do golpe seguinte.",
+          "[Ajuste] Perícia com Katar e Sacrifício do Mártir: com uma katar equipada, o Mercenário recebe +5% de dano por nível da perícia, até 25%. O Paladino ganha 2 pontos de dano base por HP consumido pelo Sacrifício do Mártir, sem limite.",
+          "[Novo] Nome do clã: em “Clã → Informações”, o líder pode mudar o nome de graça. A primeira mudança é imediata. Depois, é preciso esperar 5 dias entre mudanças. A lista de membros mostra o último acesso de quem está offline.",
+          "[Correção] Saque em grupo: cada integrante recebe suas próprias gemas dos chefes T3 ou superiores. Se alguém ainda não tiver a mascote, o ovo pode cair. Após a coleta, todos que ainda não a tiverem poderão chocar o ovo no fim da batalha.",
+          "[Correção] Odalisca e mochila: a Odalisca já pode equipar chicotes e desbloquear seus visuais. Com o filtro “Apenas itens novos” ativo, o item selecionado permanece na lista.",
+          "[Melhoria] Login em sites alternativos: agora a conta oficial também funciona ao abrir o jogo pela tela inicial do iPhone. Confira os códigos de 6 dígitos nas duas telas, autorize no site oficial e volte ao jogo.",
+          "[Melhoria] Progresso local: ao abrir o jogo no mesmo dispositivo, navegador e endereço, o progresso antigo é migrado automaticamente. O código de salvamento só é gerado quando necessário."
+        ]
+      }
     },
     {
       "version": "2.4.0",
@@ -55,7 +85,20 @@
         "[調整] 玩具士兵卡片：每張改為遠程物理傷害 +8%，取消距離限制，貼身射擊也能獲得加成。",
         "[修正] 無盡之塔：已覺醒的忍者和神槍手可正常進塔並選滿 5 招技能。",
         "[改善] 手機戰鬥操作：從底部道具欄、技能欄或按鈕開始拖曳也能移動角色。"
-      ]
+      ],
+      "translations": {
+        "pt-BR": [
+          "[Novo] Teste de habilidades: fale com o bibliotecário na Praça da Fonte e escolha uma habilidade para testar contra Porings por 5 minutos. É possível copiar as estatísticas de dano. O teste não altera o progresso nem dá saque.",
+          "[Novo] Refino em série: escolha o nível desejado no ferreiro. Por padrão, o refino para no limite seguro de +4. Do +5 em diante, é preciso confirmar. Se falhar, você perde o equipamento, as cartas e as gemas nele.",
+          "[Novo] Login em servidores próprios: compartilhe progresso, amigos e clã com o site principal ou hospede seu próprio serviço de contas e salvamento na nuvem. Veja as instruções no GitHub.",
+          "[Melhoria] Wiki: consulte 32 capítulos na tela inicial, com saques de monstros e talentos das habilidades. No celular, troque de capítulo pelo menu ao lado da busca. Corrigimos uma falha que impedia fechar a Wiki.",
+          "[Melhoria] Recrutamento: peça para entrar pela lista de clãs. Membros com permissão para recrutar podem inspecionar equipamentos dos candidatos e enviar mensagens privadas aos que estiverem online.",
+          "[Melhoria] Aparência: corrigimos os visuais de armas e escudos de algumas classes. Para ocultar o escudo, selecione-o em “Aparência” e toque no olho no canto superior direito da prévia.",
+          "[Ajuste] Carta Cruiser: cada carta concede +8% de dano físico à distância, mesmo ao disparar à queima-roupa.",
+          "[Correção] Torre sem Fim: Ninjas e Justiceiros despertos já podem entrar e escolher as 5 habilidades.",
+          "[Melhoria] Controles no celular: arraste para mover o personagem mesmo começando sobre a barra de itens, a barra de habilidades ou os botões inferiores."
+        ]
+      }
     },
     {
       "version": "2.3.0",
@@ -72,7 +115,22 @@
         "[新增] 戰鬥自動賣裝：在「自動」→「賣出」選擇品質，結算時自動賣出該品質及以下的裝備，保留卡片和寵物蛋。",
         "[改善] 好友與公會密語：可在「好友」設定玩家名稱。好友和公會名單共用同一個密語視窗，每段對話和公會聊天各保留最近 100 則。",
         "[改善] 訪客與帳號存檔：訪客與各帳號的本機進度分開保存。登入後可在「雲端存檔」預覽訪客進度，確認轉移會取代帳號進度，並保留訪客原檔。"
-      ]
+      ],
+      "translations": {
+        "pt-BR": [
+          "[Novo] Festival da Neve em Lutie (T4, Nv. 68–72): procure o Papai Noel na Praça da Fonte ou no Portão Sul. Enfrente o Cavaleiro da Tempestade a sós ou em grupo, sem GS mínimo.",
+          "[Novo] Chefe raro Garm: pendure uma meia dos desejos ao jogar a sós ou saia em grupo para garantir o encontro com Garm após derrotar o Cavaleiro da Tempestade. Garm pode deixar um ovo de Garm Baby.",
+          "[Novo] Coleção do festival: são 28 visuais e 14 cartas T4. Monstros comuns podem deixar cartas. As de chefe podem sair do Presente de Natal, do Presente do Cavaleiro da Tempestade ou da Presa de Garm.",
+          "[Novo] Nível e pesquisa do clã: ganhe EXP com presença diária, expedições concluídas, conquistas e abates de jogadores inimigos na guerra. O Nv. 2 libera emblemas personalizados. A partir do Nv. 3, pesquise expansão, chamado de emergência e melhorias do cristal.",
+          "[Novo] Mérito de guerra: ganhe 5 pontos por conquista, 1 por jogador inimigo abatido e mais 100 se o clã ficar com o castelo no final. O clã compartilha os pontos acumulados entre partidas e poderá trocá-los por prêmios no futuro.",
+          "[Ajuste] Ataque e defesa: as bandeiras do Portão Sul mostram quem governa cada castelo. Os defensores têm 5 segundos de prioridade para entrar no início e após cada troca de controle. O tempo de renascimento aumenta a cada morte, até 30 segundos.",
+          "[Ajuste] Emperium: o HP inicial subiu para 182.000 e se regenera após um período sem sofrer ataques. Os defensores podem pesquisar vida e regeneração do cristal ao mesmo tempo para aumentar o HP máximo e a recuperação.",
+          "[Melhoria] Configuração de cerco: as duas especializações da segunda classe avançada dividem 100 pontos de talento. Saia para redistribuí-los e volte à luta. Mercenários podem combinar duas adagas, duas espadas de uma mão ou uma de cada. Cada arma tem 4 encaixes e cada peça de armadura ou acessório tem 2.",
+          "[Novo] Venda automática: escolha uma qualidade em “Automático → Vender”. Ao fim da batalha, o jogo vende equipamentos dessa qualidade ou inferior e mantém as cartas e os ovos.",
+          "[Melhoria] Mensagens privadas: defina seu nome em “Amigos”. As listas de amigos e de membros do clã usam a mesma janela de mensagens. Cada conversa e o chat do clã guardam as 100 mensagens mais recentes.",
+          "[Melhoria] Progresso de visitante e de conta: os dados locais ficam separados. Após entrar, confira o progresso de visitante no salvamento na nuvem. Confirmar a transferência substitui o progresso da conta e preserva o original do visitante."
+        ]
+      }
     },
     {
       "version": "2.2.0",
@@ -86,7 +144,19 @@
         "[改善] 戰鬥小地圖：可關閉小地圖，再由地圖圖示重新開啟，減少畫面遮擋。",
         "[改善] 登入流程：可選擇記住登入信箱，已登入玩家可直接開始遊戲或前往南門，並改善驗證信重寄倒數與帳號狀態提示。",
         "[修正] 音效恢復：改善切回遊戲及 iOS 觸控操作後，戰鬥或介面音效中斷的問題。"
-      ]
+      ],
+      "translations": {
+        "pt-BR": [
+          "[Novo] Clãs: crie um clã, peça para entrar ou convide membros. Os personagens da mesma conta pertencem ao mesmo clã. Há emblemas, cargos e permissões personalizados, avisos e chat.",
+          "[Novo] Guerra de Clãs (teste): a cada hora cheia começa uma disputa pelo Emperium. Cada conquista vale 1 ponto e o último ocupante ganha mais 5. O clã com mais pontos governa o castelo na próxima partida.",
+          "[Novo] Configurações de cerco: ajuste talentos, especializações e habilidades e salve predefinições. Por padrão, você usa os talentos do personagem atual com cartas e equipamentos padronizados.",
+          "[Novo] Cerco em grupo: grupos de 2 ou 3 membros do mesmo clã podem entrar juntos. Todos na partida acumulam EXP em conjunto.",
+          "[Melhoria] Expedições: o menu agora tem abas por capítulo e lembra a última fase de cada personagem. Use a barra de espaço para partir ou voltar após a batalha.",
+          "[Melhoria] Minimapa: oculte-o para liberar espaço e toque no ícone do mapa para reabri-lo.",
+          "[Melhoria] Login: salve o e-mail de acesso. Quem já entrou pode jogar ou ir direto ao Portão Sul. Melhoramos a contagem para reenviar a verificação e os avisos de estado da conta.",
+          "[Correção] Áudio: corrigimos interrupções nos sons da batalha e da interface ao voltar ao jogo ou usar a tela de toque no iOS."
+        ]
+      }
     },
     {
       "version": "2.1.0",
@@ -99,7 +169,18 @@
         "[改善] 手機介面：重新整理首頁、選角、廣場與戰鬥資訊版面，並調整聊天與組隊視窗的操作配置。",
         "[調整] 首頁背景與音樂：不定期會換更換首頁背景與音樂。",
         "[改善] 畫質：2／3 倍速保留設定的解析度，持續低幀率時逐步降低特效負載，效能回穩後恢復。"
-      ]
+      ],
+      "translations": {
+        "pt-BR": [
+          "[Novo] Contas e nuvem: cadastre um e-mail e entre com senha para continuar em outro dispositivo. Se houver conflito, compare o progresso local com o da nuvem antes de escolher qual manter.",
+          "[Novo] ID e amigos: defina seu ID, procure e adicione amigos ou toque em outro jogador no Portão Sul para enviar um convite. A lista de amigos fica vinculada à conta.",
+          "[Novo] Praça privada P2P: troque códigos de conexão na tela inicial para criar uma sala com até 8 jogadores.",
+          "[Novo] Filtro de habilidades: na mochila, no mercador de minérios e no ferreiro, procure equipamentos por habilidade ou classe, incluindo atributos e gemas de habilidade. Ao vender, exclua as habilidades que quiser manter.",
+          "[Melhoria] Interface no celular: reorganizamos a tela inicial, a seleção de personagens, a praça e as informações de batalha, além dos controles do chat e dos grupos.",
+          "[Ajuste] Tela inicial: o fundo e a música mudam de tempos em tempos.",
+          "[Melhoria] Qualidade gráfica: em 2× e 3×, o jogo mantém a resolução escolhida. Se a taxa de quadros ficar baixa, reduz aos poucos os efeitos e os restaura quando o desempenho se estabiliza."
+        ]
+      }
     },
     {
       "version": "2.0.0",
@@ -112,7 +193,18 @@
         "[改善] 載入與戰鬥效能：首頁與選角按需載入素材，減少開場下載量，並改善大量怪物時的碰撞運算效能。",
         "[修正] 手機操作：調整聊天視窗、頻道分頁與交談按鈕的位置，避免遮住操作按鈕或聊天室設定。",
         "[修正] 刺客技能：修正偽裝銜接與現身時的技能觸發，避免偽裝、高階拳刃修練及塗毒增益互相覆蓋。"
-      ]
+      ],
+      "translations": {
+        "pt-BR": [
+          "[Novo] Expedição ao laboratório: 6 MVPs da segunda classe aparecem em 3 duplas. Os monstros comuns deixam armaduras e acessórios, e os MVPs deixam armas.",
+          "[Novo] Gemas de habilidades da segunda classe e avançadas: o joalheiro oferece receitas de rubis e citrinos para melhorar dano, recarga, área ou duração de bônus. Ao mudar de classe, você mantém as receitas da classe anterior.",
+          "[Ajuste] Bônus de habilidades T4: novos equipamentos lendários e relíquias T4 podem vir com bônus para habilidades de dano da primeira ou segunda classe da mesma linha de evolução.",
+          "[Ajuste] Ritmo do PvP: reduzimos o ganho de EXP do meio para o fim da partida. Os monstros ficam mais fortes e rápidos com o tempo. Monstros enviados dão metade da EXP dos que surgem normalmente na mesma etapa.",
+          "[Melhoria] Carregamento e desempenho: a tela inicial e a seleção de personagens carregam recursos sob demanda para reduzir o download inicial. Otimizamos as colisões quando há muitos monstros.",
+          "[Correção] Celular: reposicionamos a janela de chat, as abas de canais e o botão de conversa para não cobrir os controles nem as configurações de chat.",
+          "[Correção] Mercenário: corrigimos a sequência de furtividade e a ativação de habilidades ao reaparecer. Os bônus de furtividade, Perícia Avançada com Katar e Envenenar Arma não se sobrescrevem mais."
+        ]
+      }
     },
     {
       "version": "1.8.1",
@@ -126,7 +218,19 @@
         "[調整] 首領裝備掉落：修正部分掉裝問題，如死靈關骨盔機率過高等等。",
         "[改善] 鐵匠操作：選擇與精煉裝備時保留原有清單，減少操作卡頓。",
         "[修正] 灰森靈卡片：組隊時會計入全隊成員的卡片加成，取平均後計算共享經驗寶石的額外掉落機率。"
-      ]
+      ],
+      "translations": {
+        "pt-BR": [
+          "[Novo] Torre do Relógio de Al De Baran (T4): entre na nova expedição solo de Nv. 60–64 e enfrente o Relógio Furioso, o Gerente da Torre e o MVP Guardião do Tempo.",
+          "[Novo] Cartas: adicionamos 8 cartas.",
+          "[Novo] Recompensa por contribuição: os 5 primeiros em pontos de caça do evento que ainda estiverem na luta quando o servidor derrotar Maya ganham uma relíquia T4 extra. O prêmio se acumula com os de participação e último golpe.",
+          "[Ajuste] Monstros e baús no PvP: cada envio aumenta o HP atual do monstro em 10% e o ataque em 5%. Os bônus se multiplicam a cada reenvio. A equipe recebe um baú de habilidades compartilhado a cada 10 segundos.",
+          "[Ajuste] Carta Doppelganger: corrigimos a pontuação de equipamento baixa demais. O efeito passou para 20%. O bônus de velocidade do ataque básico e o GS contam apenas uma vez.",
+          "[Ajuste] Equipamento dos chefes: corrigimos algumas chances de saque, como a frequência excessiva do Elmo de Osso na fase de Doppelganger.",
+          "[Melhoria] Ferreiro: a lista é mantida durante a seleção e o refino para reduzir travamentos.",
+          "[Correção] Carta Verme Sábio: em grupo, a chance de obter gemas de EXP compartilhadas extras usa a média dos bônus das cartas de todos os integrantes."
+        ]
+      }
     },
     {
       "version": "1.8.0",
@@ -140,7 +244,19 @@
         "[新增] 快速對戰與指定邀戰：可從南門自動配對，或點玩家發起 1v1；兩支雙人隊伍也可由隊長發起 2v2 邀戰。",
         "[改善] 背包與商店：每頁最多顯示 48 格，減少大量道具時的卡頓；選角畫面可直接開啟礦石商人販賣裝備與卡片。",
         "[新增] 拳套成長路線：新建跆拳少年配備虎爪拳套，跆拳少年、拳聖與武僧可共用拳套，吉芬新增 T4 龍爪拳套與風靈拳套掉落。"
-      ]
+      ],
+      "translations": {
+        "pt-BR": [
+          "[Novo] Chefe mundial Maya: entre em “Masmorra especial” no Portão Sul a sós ou em grupo. O HP da chefe é compartilhado por todo o servidor e cada jogador acumula seus próprios pontos de caça.",
+          "[Novo] Participação: quem ainda estiver na luta quando o servidor derrotar Maya recebe a vitória e o ovo de Maya. Quem já tiver a mascote recebe um equipamento T4.",
+          "[Novo] Último golpe: dá uma recompensa extra com 10% de chance de ser uma carta. Se for equipamento, será sempre uma relíquia T4.",
+          "[Novo] Carta Maya: exclusiva da recompensa do último golpe. No escudo, dá 10% de chance de anular o dano recebido e contra-atacar com magia de poder igual a 10 vezes o maior valor entre ATQ e ATQM.",
+          "[Novo] PvP com equipamento próprio: jogue 1×1 ou 2×2 com os equipamentos, atributos, habilidades e mascote do personagem atual. Cada monstro abatido envia um monstro fortalecido para o campo adversário.",
+          "[Novo] Partida rápida e desafios: no Portão Sul, procure uma partida automática ou toque em um jogador para desafiá-lo em 1×1. Líderes de duplas também podem propor um 2×2.",
+          "[Melhoria] Mochila e lojas: até 48 espaços por página para reduzir travamentos com muitos itens. Abra o mercador de minérios na seleção de personagens para vender equipamentos e cartas.",
+          "[Novo] Soqueiras: novos personagens de Taekwon começam com Garras de Tigre. Taekwons, Mestres Taekwon e Monges compartilham soqueiras. Em Geffen, você pode obter as soqueiras T4 Garra de Dragão e Espírito do Vento."
+        ]
+      }
     },
     {
       "version": "1.7.0",
@@ -157,7 +273,22 @@
         "[調整] 食屍鬼卡片：每秒 HP 回復量由 10 下調為 5。",
         "[調整] 燈籠節：建議等級改為 Lv 30 以上，裝備分數門檻調整為 300。",
         "[修正] 背包換裝：修正飾品與雙持武器的欄位選擇，避免裝備到錯誤的位置。"
-      ]
+      ],
+      "translations": {
+        "pt-BR": [
+          "[Novo] Masmorra de Geffen 2F (T4): derrote o Senhor das Trevas e alcance 490 de GS. Enfrente o Senhor dos Pesadelos, o Deviruchi Poderoso e o MVP Doppelganger. Chefes T4 entram em fúria ao perder metade do HP.",
+          "[Novo] Cartas de monstros: novas cartas e efeitos exclusivos na Vila dos Orcs, Floresta do Labirinto, Glast Heim e Masmorra de Geffen.",
+          "[Novo] Expedições em grupo: Glast Heim e o Masmorra de Geffen 2F aceitam grupos comuns e rápidos. O resgate em Glast Heim e a mudança para a segunda classe avançada continuam individuais.",
+          "[Novo] Código e histórico de salvamento: copie ou cole o código completo na seleção de personagens para transferir o progresso. Faça cópias manuais, confira e restaure as 3 últimas cópias locais. Antes de importar, o jogo salva uma cópia do progresso atual.",
+          "[Novo] Prévia de saque: veja os possíveis equipamentos e cartas de cada chefe na seleção de fases da expedição.",
+          "[Ajuste] Velocidade: nas fases comuns, inclusive T3 e T4, escolha 1×, 2× ou 3×. Grupos rápidos usam dificuldade normal e velocidade 3×.",
+          "[Melhoria] Kafra: salve e carregue até 5 configurações locais gratuitas por personagem, inclusive como visitante sem conexão.",
+          "[Ajuste] GS das cartas: a pontuação agora considera habilidades ativadas, controle de inimigos e outros efeitos especiais. Também ajustamos o valor da recuperação de HP.",
+          "[Ajuste] Carta Carniçal: a recuperação de HP por segundo caiu de 10 para 5.",
+          "[Ajuste] Festival das Lanternas: nível recomendado de 30 ou mais e requisito de 300 de GS.",
+          "[Correção] Troca de equipamento: corrigimos a escolha de espaço para acessórios e armas duplas na mochila."
+        ]
+      }
     },
     {
       "version": "1.6.0",
@@ -167,7 +298,15 @@
         "[新增] 進階技能與天賦：每條進階路線有六招技能，三條專精各兩招。",
         "[新增] 黑暗之王卡片：可鑲嵌於鞋子，受到傷害時有 10% 機率自動施放隕石術 Lv 5，命中的隕石有機率暈眩普通怪。",
         "[調整] 進階職業成長：基礎 HP 計入 VIT 後提高 25%，素質換算的 ATK／MATK 提高 15%。"
-      ]
+      ],
+      "translations": {
+        "pt-BR": [
+          "[Novo] Segunda classe avançada: conclua a história de Glast Heim para avançar. O nível de classe máximo sobe para 100 e você pode escolher duas especializações.",
+          "[Novo] Habilidades e talentos avançados: cada caminho avançado oferece 6 habilidades, 2 para cada uma das 3 especializações.",
+          "[Novo] Carta Senhor das Trevas: nos calçados, dá 10% de chance de lançar Chuva de Meteoros Nv. 5 ao sofrer dano. Meteoros que acertam monstros comuns podem atordoá-los.",
+          "[Ajuste] Classes avançadas: o HP base aumenta 25% após o cálculo da VIT. O ATQ e o ATQM obtidos dos atributos aumentam 15%."
+        ]
+      }
     },
     {
       "version": "1.5.3",
@@ -175,7 +314,13 @@
       "changes": [
         "[改善] 頭部篩選：在背包的頭部分類中，可按頭上、頭中、頭下及階級篩選。",
         "[改善] 直接裝備：在背包的物品詳細資訊可直接裝備，換裝時可選擇是否移轉卡片。"
-      ]
+      ],
+      "translations": {
+        "pt-BR": [
+          "[Melhoria] Filtro de cabeça: filtre os equipamentos da mochila por parte superior, meio, parte inferior e categoria.",
+          "[Melhoria] Equipar pela mochila: use os detalhes do item para equipá-lo diretamente e escolha se quer transferir as cartas na troca."
+        ]
+      }
     },
     {
       "version": "1.5.2",
@@ -184,7 +329,14 @@
         "[新增] 忍者與神槍手覺醒：在普隆德拉城結局覺醒，HP 與攻擊成長提升、多一格技能，職業等級上限提高到 100。",
         "[新增] 忍者分身術：在潛行天賦樹學會後，可留下分身吸引怪物攻擊，並可用持久分身、迅捷分身強化；原本的「幻影」天賦改為分身術。",
         "[新增] 南門查看裝備：在南門點玩家名字，可查看對方的裝備、狀態與天賦。"
-      ]
+      ],
+      "translations": {
+        "pt-BR": [
+          "[Novo] Despertar de Ninjas e Justiceiros: ao fim da história do Castelo de Prontera, o despertar melhora o crescimento de HP e ataque, acrescenta um espaço de habilidade e eleva o nível de classe máximo para 100.",
+          "[Novo] Clone do Ninja: aprenda a habilidade na árvore de furtividade para deixar um clone que atrai monstros. Melhore-o com os talentos de duração e rapidez. O clone substitui o antigo talento Ilusão.",
+          "[Novo] Inspeção: toque no nome de um jogador no Portão Sul para ver seus equipamentos, estado e talentos."
+        ]
+      }
     },
     {
       "version": "1.5.1",
@@ -193,14 +345,26 @@
         "[新增] 迷宮森林：正式開放，可單人或組隊挑戰。",
         "[新增] 復活強化：事蹟記錄者新增「復活」強化，單人遊玩死亡後可花卡普拉點數復活一次。",
         "[調整] 頭目強化：Orc Hero 更常使用螺旋刺擊與鋼鐵之軀，螺旋刺擊傷害提高；巴風特衝鋒更遠更寬並留下黑暗軌跡，召喚的小巴風特強度為 3 倍。"
-      ]
+      ],
+      "translations": {
+        "pt-BR": [
+          "[Novo] Floresta do Labirinto: disponível a sós ou em grupo.",
+          "[Novo] Ressurreição: o registrador de feitos oferece uma melhoria que permite gastar pontos Kafra para reviver uma vez após morrer em uma partida solo.",
+          "[Ajuste] Chefes fortalecidos: o Orc Herói usa Perfurar em Espiral e Corpo Fechado com mais frequência e causa mais dano com a espiral. A investida de Bafomé é mais longa e larga, deixa um rastro sombrio e invoca filhotes 3 vezes mais fortes."
+        ]
+      }
     },
     {
       "version": "1.5.0",
       "date": "2026 年 12 月 10 日",
       "changes": [
         "[新增] 獸人村：正式開放，可單人或組隊挑戰。"
-      ]
+      ],
+      "translations": {
+        "pt-BR": [
+          "[Novo] Vila dos Orcs: disponível a sós ou em grupo."
+        ]
+      }
     },
     {
       "version": "1.4.1",
@@ -211,7 +375,16 @@
         "[新增] 戰利品詳情：結算畫面可以點擊戰利品查看詳細資訊。",
         "[新增] 圖書館員百科：新增「收藏」分類，列出只能在收藏商店取得的裝備與可裝備的職業。",
         "[改善] 戰鬥工具列：自動開關可以收合。"
-      ]
+      ],
+      "translations": {
+        "pt-BR": [
+          "[Novo] Pirâmide em grupo: a Pirâmide de Morroc agora aceita grupos.",
+          "[Correção] EXP da pirâmide: corrigimos a EXP baixa demais para personagens de nível alto.",
+          "[Novo] Detalhes do saque: toque nos itens na tela de resultados para ver os detalhes.",
+          "[Novo] Wiki do bibliotecário: a categoria “Coleção” mostra os equipamentos exclusivos da loja de coleção e as classes que podem usá-los.",
+          "[Melhoria] Barra de batalha: agora é possível recolher os controles de automação."
+        ]
+      }
     },
     {
       "version": "1.4.0",
@@ -231,7 +404,25 @@
         "[新增] 拳套與拳刃：武僧拳套與刺客拳刃改由怪物掉落。",
         "[調整] 燈籠節：建議等級改為 Lv 40 以上，裝備分數需達 500。",
         "[新增] 關卡預告：獸人村與迷宮森林先在選關畫面標示為「即將開放」。"
-      ]
+      ],
+      "translations": {
+        "pt-BR": [
+          "Quem usa um fork deve abrir seu projeto no GitHub e escolher “Sync fork” → “Update branch” para receber a atualização.",
+          "[Correção] Equipamentos T3: corrigimos um problema que fazia todos os equipamentos das fases T3 saírem como artefatos.",
+          "[Novo] Grupo rápido: escolha um mapa na Praça da Fonte ou no Portão Sul. A partida começa assim que houver 3 jogadores ou após 30 segundos com 2. A dificuldade é normal e a velocidade é 1×.",
+          "[Melhoria] Batalha contínua em grupo: a luta continua durante a escolha de habilidades, cartas de baús e divindades. O saque aparece no canto superior direito sem fazer os aliados esperarem.",
+          "[Novo] NPCs do Portão Sul: o ferreiro, o joalheiro, o estilista, a Kafra e outros serviços mudaram para lá. Você também pode iniciar o Festival das Lanternas e masmorras especiais no Portão Sul.",
+          "[Melhoria] Grupos: o líder pode escolher 1×, 2× ou 3×. Ao voltar ao Portão Sul, o grupo permanece reunido. É possível voltar à batalha após uma desconexão, troca de aba ou atualização da página.",
+          "[Novo] Festival das Lanternas em grupo: o Rei Serpente sempre aparece. Não é preciso acender incenso e nenhum será consumido.",
+          "[Novo] Divindade automática: ative “Escolher divindade” na barra de batalha para aplicá-la no Nv. 20 à habilidade que mais recebeu melhorias.",
+          "[Ajuste] Dificuldade e saque: no modo normal, o HP e o dano dos monstros caíram para 70%. Monstros comuns têm o dobro da chance de deixar equipamentos. A qualidade comum não aparece mais no modo normal e tem metade da chance no fácil.",
+          "[Ajuste] Qualidade T3: na dificuldade normal, minichefes deixam no mínimo itens raros e MVPs deixam no mínimo itens épicos. Ative pelo menos 1 desafio para ter chance de obter artefatos.",
+          "[Ajuste] Equilíbrio: aumentamos o dano da maioria das habilidades da primeira e segunda classes e fortalecemos Cavaleiros, Templários, Mestres Taekwon e Ninjas. Os chutes de Taekwon usam o ataque corpo a corpo.",
+          "[Novo] Soqueiras e katares: monstros agora deixam soqueiras para Monges e katares para Mercenários.",
+          "[Ajuste] Festival das Lanternas: nível recomendado de 40 ou mais e requisito de 500 de GS.",
+          "[Novo] Próximas fases: a Vila dos Orcs e a Floresta do Labirinto aparecem como “Em breve” na seleção."
+        ]
+      }
     },
     {
       "version": "1.3.0",
@@ -246,7 +437,20 @@
         "[調整] 職業經驗上限：各關改以一轉加二轉的累計等級計算。",
         "[修正] 坐騎：騎士、十字軍點了坐騎天賦後會正常騎上大嘴鳥。",
         "[修正] Ms008 挑戰獎品：單機版通關後直接獲得 Baphomet Card，每個存檔限領一次，並會隨存檔匯出與匯入。"
-      ]
+      ],
+      "translations": {
+        "pt-BR": [
+          "Quem usa um fork deve abrir seu projeto no GitHub e escolher “Sync fork” → “Update branch” para receber a atualização.",
+          "[Novo] Expedições em trio: toque em jogadores no Portão Sul para convidá-los. O líder escolhe mapa e dificuldade. Cada pessoa recebe seus próprios equipamentos, cartas e ovos. O chat do Portão Sul funciona durante a batalha.",
+          "[Novo] Capitão e masmorras especiais: procure o capitão no Portão Sul para partir a sós ou em grupo. Ms008 agora aparece como “Masmorra especial”, com regras, prêmios e chefes em duas colunas.",
+          "[Novo] Falcão do Caçador: ao aprender Ataque Aéreo, o falcão pousa no ombro e mergulha sobre o alvo quando você usa uma habilidade de falcão.",
+          "[Novo] Cura em grupo: Cura e Santuário também curam aliados próximos. Arremessar Poção prioriza o integrante com menos HP.",
+          "[Melhoria] Janela do grupo: uma janela clássica dobrável aparece no canto inferior direito do Portão Sul. O link de convite e o número da sala ficam em “Outras formas de entrar”.",
+          "[Ajuste] Limite de EXP de classe: cada fase considera a soma dos níveis da primeira e segunda classes.",
+          "[Correção] Montarias: Cavaleiros e Templários agora montam no Peco Peco ao aprender o talento de montaria.",
+          "[Correção] Desafio de Ms008: na versão independente, a vitória concede a Carta Bafomé uma vez por arquivo de progresso. A recompensa acompanha as exportações e importações."
+        ]
+      }
     },
     {
       "version": "1.2.0",
@@ -260,7 +464,19 @@
         "[調整] 技能平衡：強化跆拳踢技，提升部分二轉傷害技能的威力。",
         "[修正] 倍速掉落：2／3 倍速不再額外降低裝備、卡片與寵物蛋的掉落率。",
         "[改善] 素材載入：縮減金字塔素材大小，保留原本畫面與音效。"
-      ]
+      ],
+      "translations": {
+        "pt-BR": [
+          "[Novo] Pirâmide de Morroc: novo mapa e monstros, com o chefe Osíris e golpes especiais para chefes fortalecidos.",
+          "[Novo] Salas de chat: crie salas públicas ou com senha no Portão Sul e converse com quem estiver na sala.",
+          "[Novo] Atalhos de batalha: alterne entre saque simplificado, seleção automática de cartas, baús automáticos e velocidades 1×, 2× e 3×.",
+          "[Melhoria] Pirâmide: melhoramos a perseguição ao redor de paredes, as colisões e os avisos de golpes. Ao continuar, o jogo preserva o estado do personagem e dos chefes e o tempo restante para coletar itens.",
+          "[Ajuste] EXP de classe: aumentamos o limite na pirâmide e em outras fases avançadas para acelerar a evolução após a segunda classe.",
+          "[Ajuste] Equilíbrio: fortalecemos os chutes de Taekwon e algumas habilidades de dano da segunda classe.",
+          "[Correção] Saque em alta velocidade: jogar em 2× ou 3× não reduz mais a chance de obter equipamentos, cartas e ovos.",
+          "[Melhoria] Carregamento: reduzimos o tamanho dos arquivos da pirâmide e mantivemos os visuais e sons originais."
+        ]
+      }
     },
     {
       "version": "1.1.0",
@@ -272,7 +488,17 @@
         "[新增] 存檔備份：可先預覽角色與裝備，再匯出或匯入存檔，無盡之塔進度也會一併保存。",
         "[改善] 南門體驗：改善移動與鏡頭；發現新版時可自行選擇更新，聊天不再被強制重新載入打斷。",
         "[修正] 職業天賦：修正騎士、十字軍的天賦解鎖門檻。"
-      ]
+      ],
+      "translations": {
+        "pt-BR": [
+          "[Novo] Portão Sul multijogador: caminhe, converse e envie mensagens privadas a outros jogadores. Os visuais dos equipamentos e as mascotes são sincronizados.",
+          "[Novo] Classes expandidas e Torre sem Fim: chegaram Taekwon, Ninja e Justiceiro, além de habilidades e talentos da segunda classe e da Torre sem Fim com até 60 andares.",
+          "[Novo] Equipamentos e coleção: abra a loja de coleção, crie e triture gemas e participe de desafios para obter tinturas e a mascote Rei Serpente.",
+          "[Novo] Cópias de segurança: confira personagens e equipamentos antes de exportar ou importar. O progresso na Torre sem Fim também é salvo.",
+          "[Melhoria] Portão Sul: melhoramos o movimento e a câmera. Quando uma versão nova chegar, você poderá escolher quando atualizar sem interromper a conversa.",
+          "[Correção] Talentos: corrigimos os requisitos para desbloquear talentos de Cavaleiros e Templários."
+        ]
+      }
     }
   ]
 }

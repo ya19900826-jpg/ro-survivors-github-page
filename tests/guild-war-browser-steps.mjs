@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
 import {createGuildWar} from "../server/guild-war.mjs";
 import {defaults} from "../server/guild-war-settings.mjs";
 import {sniperTree} from "./fixtures/guild-war-sniper.mjs";
@@ -1101,7 +1102,11 @@ async function checkWarCardSync(page,dialog,war){
     await enter.click();
     await review.getByRole("button",{name:"卸下卡片"}).click();
     await checkSockets(dialog,[4146,4147]);
-    assert.equal(await dialog.locator("[data-card]:disabled").count(),5);
+    // Every card added since that list stays locked until the service reports its own.
+    const source=readFileSync(new URL("../ro-survivors-frontend-2026-12-02/standalone-guild-war.js",import.meta.url),"utf8");
+    const supported=source.match(/const legacyCards=new Set\(\[([\d,\s]+)\]\)/)[1].split(",").map(Number);
+    assert.deepEqual((await dialog.locator("[data-card]:disabled").evaluateAll(all=>all.map(b=>+b.dataset.card))).sort((x,y)=>x-y),
+      ids.filter(id=>!supported.includes(id)).sort((x,y)=>x-y));
     if(process.env.GUILD_SCREENSHOTS){
       const query=dialog.getByLabel("搜尋卡名或效果");
       await query.fill("幽靈");

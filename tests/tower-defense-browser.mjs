@@ -42,7 +42,7 @@ try {
           window.dispatchEvent(new Event("ro-local-save-imported"));
         },
         plaza:()=>ce, world:()=>W, scene:()=>towerDefense, roster:towerDefenseRoster, camera:ut,
-        enter:()=>openSpecialDungeons(pc),
+        enter:(id=pc)=>openSpecialDungeons(id),
         gate:()=>enterStandaloneSouthGate("strong",()=>void os("strong")), inGate:()=>document.body.classList.contains("in-south-gate-town"),
         talk:()=>ce.npcs.find(npc=>/specialDungeon|event/.test(npc.id)).onTalk(),
         failNext() { const load=re.loadBattle; re.loadBattle=async()=>{ re.loadBattle=load; throw Error("Fixture battle asset unavailable"); }; }, stop:()=>Es.ticker.stop(), start:()=>Es.ticker.start(),
@@ -152,7 +152,11 @@ try {
     await page.waitForFunction(()=>window.defenseTest.plaza()&&!window.defenseTest.scene()&&document.querySelector("#loading").classList.contains("hidden"));
     assert.equal(await page.locator("#tower-defense").count(),0);
     assert.equal(await page.evaluate(()=>window.defenseTest.camera.rig),null);
-    assert.deepEqual(await saves(page),before,"no character or account data may change");
+    // The picker's own bookmark is the only trace a visit leaves on the character.
+    const after = await saves(page), bookmark = /,"lastSpecialDungeon":"goblin_defense"/g;
+    assert.equal(JSON.stringify(Object.values(after)).replaceAll('\\"','"').match(bookmark)?.length,1);
+    for (const key in after) after[key] = after[key].replace(bookmark,"");
+    assert.deepEqual(after,before,"no character or account data may change");
     await page.waitForTimeout(400);
     await shot("plaza");
     assert.deepEqual(errors,[]);
@@ -163,6 +167,18 @@ try {
   async function phone() {
     const {page,errors,context} = await open({viewport:{width:390,height:844},hasTouch:true,isMobile:true,deviceScaleFactor:2});
     const shot = name => page.screenshot({path:results+name+".png",animations:"disabled"});
+    // Like the expeditions: full-size cards in a row that scrolls, so new dungeons never squeeze it.
+    const picker = () => page.evaluate(()=>{
+      const list = document.querySelector("#sd-list"), box = list.getBoundingClientRect(), sel = list.querySelector(".sel").getBoundingClientRect();
+      return {stage:list.querySelector(".sel").dataset.stage, title:document.querySelector("#sd-detail .stg-banner-text b").textContent,
+        shown:sel.left>=box.left-1&&sel.right<=box.right+1, scrolls:list.scrollWidth>list.clientWidth,
+        squeezed:[...list.children].filter(card=>card.offsetWidth<200||card.offsetHeight>100).map(card=>card.dataset.stage)};
+    });
+    await page.evaluate(()=>window.defenseTest.enter());
+    const first = await picker();
+    assert.notEqual(first.stage,"goblin_defense","nothing remembered yet");
+    assert.deepEqual([first.shown,first.scrolls,first.squeezed],[true,true,[]]);
+    await page.locator("#sd-close").click();
     await depart(page);
     await page.waitForTimeout(800);
     await shot("phone-squad");
@@ -180,6 +196,17 @@ try {
     await page.evaluate(()=>{ const s=window.defenseTest.scene(); for(let i=0;i<220;i++) s.tick(.1); });
     await page.waitForTimeout(300);
     await shot("phone-fight");
+    // The next visit opens on the last dungeon, scrolled into view. Other characters keep their own.
+    await page.locator(".td-pause").click();
+    await page.locator(".td-dialog .ro-btn").first().click();
+    await page.waitForFunction(()=>window.defenseTest.plaza()&&!window.defenseTest.scene()&&document.querySelector("#loading").classList.contains("hidden"),null,{timeout:60000});
+    await page.evaluate(()=>window.defenseTest.enter());
+    const again = await picker();
+    assert.deepEqual([again.stage,again.title,again.shown],["goblin_defense","哥布靈營地防衛戰",true]);
+    await shot("phone-picker");
+    await page.locator("#sd-close").click();
+    await page.evaluate(()=>window.defenseTest.enter("strong"));
+    assert.equal((await picker()).stage,first.stage);
     assert.deepEqual(errors,[]);
     await context.close();
   }

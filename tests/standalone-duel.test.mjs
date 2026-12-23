@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import {createDuelMatch} from "../server/duel-match.mjs";
 import {DUEL_PICKS,DUEL_SECONDS,duelDamage,validDuelCast} from "../ro-survivors-frontend-2026-12-02/standalone-duel-protocol.js";
 import {validPvpChallenge,challengeIdentity} from "../ro-survivors-frontend-2026-12-02/standalone-town-pvp-protocol.js";
-function fixture(){
+function fixture(random){
  let time=1000000;const packets=[],members=new Map([1,2].map((mid,team)=>[mid,{mid,team,running:true,preparing:false,online:true}])),room={members,phase:"running"};
- const match=createDuelMatch(room,{now:()=>time,send:(m,p)=>packets.push({to:m.mid,...p}),broadcast:(r,p)=>packets.push(p),live:m=>m?.online});
- const build=(mid,skills=20,chests=20,ready=true)=>match.handle(members.get(mid),{t:"duelBuild",skills,chests,ready,mhp:1000,stats:{def:0,mdef:0,armor:0,reduction:0}});
+ const match=createDuelMatch(room,{now:()=>time,send:(m,p)=>packets.push({to:m.mid,...p}),broadcast:(r,p)=>packets.push(p),live:m=>m?.online,random});
+ const build=(mid,skills=20,chests=20,ready=true,cards={})=>match.handle(members.get(mid),{t:"duelBuild",skills,chests,ready,mhp:1000,stats:{def:0,mdef:0,armor:0,reduction:0,...cards}});
  const hit=(mid,seq,damage=100,control=0,slow=0)=>match.handle(members.get(mid),{t:"duelHit",seq,damage,control,slow});
  const start=()=>{build(1);build(2);time+=3000;match.tick();};
  return {room,match,members,packets,build,hit,start,advance:ms=>{time+=ms;match.tick();},player:mid=>match.view().players.find(p=>p.mid===mid)};
@@ -28,6 +28,18 @@ test("burst damage, healing and control have independent duel limits",()=>{
  f.advance(700);f.hit(1,11,0,30);assert.equal(f.player(2).controlUntil,first.controlUntil,"control immunity prevents indefinite refresh");
  f.match.handle(f.members.get(2),{t:"duelHeal",seq:1,amount:1e9});assert.equal(f.player(2).hp,750);f.match.handle(f.members.get(2),{t:"duelHeal",seq:2,amount:1e9});assert.equal(f.player(2).hp,750);
  assert.equal(duelDamage(100,{mhp:1000,armor:5,reduction:.5}),7.5);
+});
+test("the dragon cards resist, ward and break an opponent's magic only",()=>{
+ const spell=(f,seq,magic=true,extra={})=>f.match.handle(f.members.get(1),{t:"duelHit",seq,damage:100,control:0,slow:0,...magic===null?{}:{magic},...extra});
+ const duel=(cards,random=()=>.99)=>{const f=fixture(random);f.build(1);f.build(2,20,20,true,cards);f.advance(3000);return f;};
+ const resist=duel({magicResist:.1});spell(resist,1);assert.equal(resist.player(2).hp,982);spell(resist,2,false);assert.equal(resist.player(2).hp,962);
+ spell(resist,3,null);assert.equal(resist.player(2).hp,942,"a hit from an older client is not magic");spell(resist,4,"yes");assert.equal(resist.player(2).hp,942);
+ let roll=.05;const ward=duel({magicWardChance:.05},()=>roll);spell(ward,1);assert.equal(ward.player(2).hp,980);
+ roll=.049;spell(ward,2,false);assert.equal(ward.player(2).hp,960);spell(ward,3,true,{control:.5,slow:1});assert.equal(ward.player(2).hp,960);assert.equal(ward.player(2).controlUntil,0);assert.equal(ward.player(2).slowUntil,0);
+ assert.equal(ward.packets.findLast(p=>p.t==="duelImpact").d.warded,true);
+ roll=.99;ward.advance(1999);spell(ward,4);assert.equal(ward.player(2).hp,960);spell(ward,5,false);assert.equal(ward.player(2).hp,940);ward.advance(1);spell(ward,6);assert.equal(ward.player(2).hp,920);
+ roll=.079;const breaker=duel({spellBreakChance:.08},()=>roll);spell(breaker,1);assert.equal(breaker.player(2).hp,1000);roll=.08;spell(breaker,2);assert.equal(breaker.player(2).hp,980);
+ const forged=fixture();forged.build(2,20,20,true,{magicResist:2});assert.equal(forged.player(2).ready,false);
 });
 test("reconnection keeps HP, ready state and receipts; disconnect before countdown cancels that countdown",()=>{
  const f=fixture();f.build(1);f.build(2);f.members.get(2).online=false;f.advance(500);assert.equal(f.match.view().startAt,null);

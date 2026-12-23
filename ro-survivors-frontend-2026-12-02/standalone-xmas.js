@@ -368,6 +368,8 @@ export function xmasIceStep(game, dx, dy, dt) {
 
 // Monster knockback friction per frame.
 export function xmasIceFriction(game, enemy, friction) {
+  // Knockback this small no longer moves anyone, so skip looking for ice.
+  if (Math.abs(enemy.kx) <= 1e-30 && Math.abs(enemy.ky) <= 1e-30) return friction;
   return game.stageId === XMAS_STAGE && xmasOnIce(enemy.x, enemy.y, game) ? friction ** ICE_KNOCKBACK : friction;
 }
 

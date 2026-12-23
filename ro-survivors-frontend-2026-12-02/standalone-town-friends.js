@@ -1,19 +1,20 @@
+import { uiText } from "./standalone-pt-br.js";
 import {validPeerId} from "./standalone-town-protocol.js";
 
 // Keep permanent player IDs and authentication data out of town presence.
 // Only check a friendship when the player opens a menu, never during movement.
-const reasons = {
-  missing: "對方目前無法加入好友。",
-  profile_required: "請先登入並設定玩家 ID。",
-  self: "無法加自己為好友。",
-  friend: "你們已經是好友。",
-  incoming: "已收到對方的邀請，請到「好友」確認。",
-  outgoing: "已送出好友邀請，等待對方回覆。",
-  unavailable: "暫時無法確認好友狀態，請稍後再試。",
-  limited: "操作過於頻繁，請稍後再試。",
-};
 
 export function connectTownFriends({account, id, getNetwork, lobby, system, getParty, whisper, invite, inspect}) {
+  const reasons = {
+    missing: uiText("對方目前無法加入好友。"),
+    profile_required: uiText("請先登入並設定玩家 ID。"),
+    self: uiText("無法加自己為好友。"),
+    friend: uiText("你們已經是好友。"),
+    incoming: uiText("已收到對方的邀請，請到「好友」確認。"),
+    outgoing: uiText("已送出好友邀請，等待對方回覆。"),
+    unavailable: uiText("暫時無法確認好友狀態，請稍後再試。"),
+    limited: uiText("操作過於頻繁，請稍後再試。"),
+  };
   let contact, disposed = false, registration = 0, checking = 0;
   const pending = new Set();
   const invitations = new Map();
@@ -22,14 +23,14 @@ export function connectTownFriends({account, id, getNetwork, lobby, system, getP
   panel.id = "town-friend-invitation";
   panel.className = "ro-window";
   panel.hidden = true;
-  panel.setAttribute("aria-label", "好友邀請");
-  panel.innerHTML = `<div class="ro-title">好友邀請</div>
+  panel.setAttribute("aria-label", uiText("好友邀請"));
+  panel.innerHTML = `<div class="ro-title">${uiText("好友邀請")}</div>
     <div class="town-invite-body">
       <p role="status"></p>
       <div class="town-invite-actions">
-        <button type="button" class="ro-btn primary" data-action="accept">接受</button>
-        <button type="button" class="ro-btn" data-action="reject">拒絕</button>
-        <button type="button" class="ro-btn" data-action="later">稍後</button>
+        <button type="button" class="ro-btn primary" data-action="accept">${uiText("接受")}</button>
+        <button type="button" class="ro-btn" data-action="reject">${uiText("拒絕")}</button>
+        <button type="button" class="ro-btn" data-action="later">${uiText("稍後")}</button>
       </div>
     </div>`;
   document.getElementById("lobby-ui").append(panel);
@@ -44,7 +45,7 @@ export function connectTownFriends({account, id, getNetwork, lobby, system, getP
     if (!invitation) return;
     const peer = getNetwork()?.peer(invitation.peer);
     const who = peer ? `${peer.name}（${invitation.handle}）` : invitation.handle;
-    panel.querySelector("p").textContent = `${who} 想加你為好友。`;
+    panel.querySelector("p").textContent = uiText("{0} 想加你為好友。", who);
     for (const button of panel.querySelectorAll("button")) button.disabled = responding;
   }
 
@@ -62,12 +63,12 @@ export function connectTownFriends({account, id, getNetwork, lobby, system, getP
       if (invitations.has(event.request)) return false;
       if (invitations.size < 10) invitations.set(event.request, event);
       showNext();
-      system(`${event.handle} 傳來好友邀請，可在「好友」中回覆。`);
+      system(uiText("{0} 傳來好友邀請，可在「好友」中回覆。", event.handle));
     } else {
       invitations.delete(event.request);
       showNext();
-      if (event.kind === "accepted") system(`${event.handle} 已接受你的好友邀請。`);
-      if (event.kind === "rejected") system(`${event.handle} 已拒絕你的好友邀請。`);
+      if (event.kind === "accepted") system(uiText("{0} 已接受你的好友邀請。", event.handle));
+      if (event.kind === "rejected") system(uiText("{0} 已拒絕你的好友邀請。", event.handle));
     }
     if (lobby.menu) updateMenu(lobby.menu.id);
     return true;
@@ -85,12 +86,12 @@ export function connectTownFriends({account, id, getNetwork, lobby, system, getP
     try {
       const updated = await account.respond(invitation.request, action);
       if (disposed || !invitations.delete(invitation.request)) return;
-      if (!updated) system("好友邀請已失效。");
-      else if (action === "accept") system(`已和 ${invitation.handle} 成為好友。`);
-      else system(`已拒絕 ${invitation.handle} 的好友邀請。`);
+      if (!updated) system(uiText("好友邀請已失效。"));
+      else if (action === "accept") system(uiText("已和 {0} 成為好友。", invitation.handle));
+      else system(uiText("已拒絕 {0} 的好友邀請。", invitation.handle));
       if (lobby.menu) updateMenu(lobby.menu.id);
     } catch {
-      if (!disposed) system("無法回覆好友邀請，請稍後再試。");
+      if (!disposed) system(uiText("無法回覆好友邀請，請稍後再試。"));
     } finally {
       responding = false;
       if (!disposed) showNext();
@@ -150,7 +151,7 @@ export function connectTownFriends({account, id, getNetwork, lobby, system, getP
     const version = ++checking;
     const ticket = target(peerId);
     button.disabled = true;
-    button.title = "確認好友狀態中…";
+    button.title = uiText("確認好友狀態中…");
     button.onclick = null;
     const state = !account?.ready() ? "profile_required"
       : peerId === id ? "self" : !ticket ? "missing"
@@ -169,7 +170,7 @@ export function connectTownFriends({account, id, getNetwork, lobby, system, getP
       const outcome = await check(peerId, ticket, true);
       pending.delete(peerId);
       if (disposed) return;
-      system(outcome === "outgoing" ? `已向 ${name} 送出好友邀請。` : reasons[outcome] ?? reasons.unavailable);
+      system(outcome === "outgoing" ? uiText("已向 {0} 送出好友邀請。", name) : reasons[outcome] ?? reasons.unavailable);
       updateMenu(peerId);
     };
   }

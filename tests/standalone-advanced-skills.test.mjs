@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
-import { advancedSkillFor, advancedSkillsFor, advancedTalentIdFor, advancedTalentIdsFor,
+import { advancedDamageScale, advancedSkillFor, advancedSkillsFor, advancedTalentIdFor, advancedTalentIdsFor,
   isAdvancedSkill, registerAdvancedSkills, skillCardDamageMultiplier,
   registerAdvancedTalents } from
   "../ro-survivors-frontend-2026-12-02/standalone-advanced-skills.js";
@@ -42,6 +42,22 @@ test("card bonuses skip final hits and unrelated sources, and support saved weap
   assert.equal(skillCardDamageMultiplier({weapons: [{id: src, level: 6}]}, {src}, second), 1.15);
   for (const src of [undefined, "atk_fist", "advanced_unknown"]) {
     assert.equal(skillCardDamageMultiplier({weapons: []}, {src}, second), 1);
+  }
+});
+
+test("advanced attacks use the 1.5 damage scale and their own raise, apart from the ten exclusions", () => {
+  const excluded = new Set(["ganbantein", "gravity", "napalm_vulcan", "magic_crasher", "soul_drain",
+    "soul_rend", "acid_bomb", "sphere_mine", "martyr", "preserve"].map(id => "advanced_" + id));
+  const attacks = new Map(routes.flatMap(route => advancedSkillsFor(character(route)).map((skill, index) =>
+    [skill.id, { skill, weapon: fixture(route, 0, index).weapon }])).filter(([, { skill }]) => skill.damage));
+  assert.equal(attacks.size, 41);
+  for (const [id, { weapon }] of attacks) {
+    assert.equal(weapon.dmgScale, advancedDamageScale(id), id);
+    if (excluded.has(id)) assert.equal(weapon.dmgScale, 1, id);
+    else assert.ok(weapon.dmgScale >= 1.5 && weapon.dmgScale <= 3, id);
+  }
+  for (const [id, scale] of [["spiral", 2.55], ["shield_chain", 2.85], ["pressure", 1.5], ["basilica", 1.95]]) {
+    assert.ok(Math.abs(advancedDamageScale("advanced_" + id) - scale) < 1e-12, id);
   }
 });
 
@@ -166,7 +182,7 @@ test("every route unlocks exactly six original PC skill names and each skill has
   const sniper = fixture(routes[4]);
   assert.match(sniper.definition.desc(1), /貫穿箭/);
   assert.match(sniper.definition.desc(1), /15 個百分點/);
-  assert.match(sniper.definition.details(), /單次基礎傷害 74/);
+  assert.match(sniper.definition.details(), /單次基礎傷害 210.9 ·/);
   assert.match(sniper.definition.details(), /基礎冷卻 7.5 秒/);
 });
 

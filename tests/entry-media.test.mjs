@@ -192,7 +192,8 @@ test("each icon and 96x128 card thumbnail ships once outside the combat packs", 
     }
   }
   assert.equal(originals.size + art.size, 0);
-  assert.ok(size < 850000);
+  // 850 000 bytes until the nine Abyss Lake cards.
+  assert.ok(size < 880000, "media packs hold " + size + " bytes");
   for (const pack of index.battle.packs) {
     const data = JSON.parse(gunzipSync(await read(pack.file)));
     assert.ok(Object.keys(data).every(key => !key.startsWith("items/")));

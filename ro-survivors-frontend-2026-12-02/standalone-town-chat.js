@@ -1,3 +1,4 @@
+import { uiText } from "./standalone-pt-br.js";
 import {rememberTownChat,recentTownChat,nativeTownMessage} from "./standalone-town-chat-feed.js";
 import { CHAT_INTERVAL, MAX_CHAT_LENGTH, cleanText } from "./standalone-town-protocol.js";
 import { keepChatAboveKeyboard } from "./standalone-chat-keyboard.js";
@@ -16,7 +17,7 @@ export function createNativeTownChat({ lobby, createChat, getNetwork, name, guil
       if (roomCommand(draft)) return true;
       if (draft.trim().startsWith("/")) {
         chat.input.value = draft;
-        chat.system('無法辨識指令。密語請用 /w "玩家名稱" 訊息，或 /r 訊息。');
+        chat.system(uiText("無法辨識指令。密語請用 /w \"玩家名稱\" 訊息，或 /r 訊息。"));
         return true;
       }
       if (!getNetwork()?.online) return false;
@@ -24,7 +25,7 @@ export function createNativeTownChat({ lobby, createChat, getNetwork, name, guil
         const target = visibleRecipient();
         if (!target) {
           chat.input.value = draft;
-          chat.system('請先點玩家名字選擇密語對象，或輸入 /w "玩家名稱" 訊息。');
+          chat.system(uiText("請先點玩家名字選擇密語對象，或輸入 /w \"玩家名稱\" 訊息。"));
         } else void whisper(target, draft, `${prefix(target.name)}${draft}`, prefix(target.name));
         return true;
       }
@@ -43,7 +44,7 @@ export function createNativeTownChat({ lobby, createChat, getNetwork, name, guil
       if (mode === "whisper") {
         const target = visibleRecipient();
         if (target) void whisper(target, formatEmote(value), `${prefix(target.name)}${formatEmote(value)}`, prefix(target.name));
-        else chat.system("請先點玩家名字選擇密語對象。");
+        else chat.system(uiText("請先點玩家名字選擇密語對象。"));
         return;
       }
       void getNetwork().sendEmote(value).then(ok => {
@@ -80,23 +81,23 @@ export function createNativeTownChat({ lobby, createChat, getNetwork, name, guil
     const guildTab = chat.tabs.querySelector(".guild");
     if (guildTab) {
       guildTab.id = "town-guild-chat";
-      guildTab.title = "僅限公會成員，保留入會後最近 100 則訊息（Alt + Enter）";
+      guildTab.title = uiText("僅限公會成員，保留入會後最近 100 則訊息（Alt + Enter）");
     }
     const partyTab = chat.tabs.querySelector(".party");
     if (partyTab) {
-      partyTab.textContent = "組隊";
-      partyTab.title = "僅限隊友（Ctrl + Enter）";
-      if (chat.currentChannel === "party") chat.chBtn.textContent = "組隊";
+      partyTab.textContent = uiText("組隊");
+      partyTab.title = uiText("僅限隊友（Ctrl + Enter）");
+      if (chat.currentChannel === "party") chat.chBtn.textContent = uiText("組隊");
     }
   };
-  root.lang = "zh-Hant";
-  root.setAttribute("aria-label", "南門組隊聊天");
+  root.lang = uiText("zh-Hant");
+  root.setAttribute("aria-label", uiText("南門組隊聊天"));
   input.maxLength = MAX_CHAT_LENGTH;
-  input.setAttribute("aria-label", "聊天訊息");
+  input.setAttribute("aria-label", uiText("聊天訊息"));
   log.setAttribute("role", "log");
   log.setAttribute("aria-live", "polite");
   log.setAttribute("aria-relevant", "additions");
-  log.setAttribute("aria-label", "聊天紀錄");
+  log.setAttribute("aria-label", uiText("聊天紀錄"));
   const startComposition = () => { composing = true; };
   const endComposition = () => { composing = false; };
   function privateCommand() {
@@ -124,13 +125,13 @@ export function createNativeTownChat({ lobby, createChat, getNetwork, name, guil
     block(event);
     if (!draft || composing || event.isComposing || event.repeat) return;
     if (/^\/(?:w|whisper|r)(?:\s|$)/i.test(draft)) {
-      chat.system("請切換到密語頻道再傳送密語。");
+      chat.system(uiText("請切換到密語頻道再傳送密語。"));
       return;
     }
     if (target === "guild" ? !member : !partyKey) {
       // Keep Enter from turning a rejected guild shortcut into a public post.
       if (target === "guild" && !input.value.trimStart().startsWith("$")) input.value = "$" + input.value;
-      chat.system(target === "guild" ? "請先加入公會。" : "請先加入隊伍。");
+      chat.system(target === "guild" ? uiText("請先加入公會。") : uiText("請先加入隊伍。"));
       return;
     }
     input.value = "";
@@ -167,9 +168,9 @@ export function createNativeTownChat({ lobby, createChat, getNetwork, name, guil
     const online = mode === "guild" ? !!member : mode === "party" ? partyOnline : connected;
     input.disabled = chat.emoteBtn.disabled = !online;
     chat.chBtn.disabled = !connected && !member && !partyKey;
-    input.setAttribute("aria-label", mode === "guild" ? "公會聊天訊息" : mode === "party" ? "組隊聊天訊息" : "聊天訊息");
-    input.placeholder = mode === "guild" ? "傳給公會成員…" : mode === "party" ? (online ? "傳給隊友…" : "隊伍重新連線中…")
-      : !connected ? "正在連線，請稍候…" : mode === "whisper" ? '點玩家名字，或用 /w "玩家名稱" 訊息' : "Enter 聊天，寫下想說的話…";
+    input.setAttribute("aria-label", mode === "guild" ? uiText("公會聊天訊息") : mode === "party" ? uiText("組隊聊天訊息") : uiText("聊天訊息"));
+    input.placeholder = mode === "guild" ? uiText("傳給公會成員…") : mode === "party" ? (online ? uiText("傳給隊友…") : uiText("隊伍重新連線中…"))
+      : !connected ? uiText("正在連線，請稍候…") : mode === "whisper" ? uiText("點玩家名字，或用 /w \"玩家名稱\" 訊息") : uiText("Enter 聊天，寫下想說的話…");
   }
   function channelChanged(channel) {
     if (!chat) return;
@@ -212,7 +213,7 @@ export function createNativeTownChat({ lobby, createChat, getNetwork, name, guil
       if (!waiting && partyOnline && getParty()?.say(draft)) lastPartySent = now;
       else {
         restoreDraft("party", draft);
-        chat.system(waiting ? "傳送過於頻繁，請稍後再試。" : "隊伍連線中斷，訊息尚未送出。");
+        chat.system(waiting ? uiText("傳送過於頻繁，請稍後再試。") : uiText("隊伍連線中斷，訊息尚未送出。"));
       }
     }
     return true;
@@ -296,17 +297,17 @@ export function createNativeTownChat({ lobby, createChat, getNetwork, name, guil
         return;
       }
       restoreDraft("general", draft);
-      chat.system(result.reason === "wait" ? "請稍候片刻再傳送。" : "訊息尚未送出，請重新連線後再試。");
+      chat.system(result.reason === "wait" ? uiText("請稍候片刻再傳送。") : uiText("訊息尚未送出，請重新連線後再試。"));
     } catch {
       if (disposed) return;
       restoreDraft("general", draft);
-      chat.system("訊息尚未送出，請稍後重試。");
+      chat.system(uiText("訊息尚未送出，請稍後重試。"));
     }
   }
   function whisperTo(peerId, playerName) {
     if (official) return privateChat(peerId);
     const peer = getNetwork()?.peer(peerId);
-    if (!peer) { chat.system(`${playerName} 已離開廣場，無法密語。`); return; }
+    if (!peer) { chat.system(uiText("{0} 已離開廣場，無法密語。", playerName)); return; }
     selected = { id: peer.id, name: peer.name };
     chat.whisperTo(peer.name);
   }
@@ -324,12 +325,12 @@ export function createNativeTownChat({ lobby, createChat, getNetwork, name, guil
     }
     restoreDraft("whisper", original, emptyPrefix);
     chat.system(({
-      ambiguous: "同名玩家不只一位，請點聊天紀錄或地圖上的玩家名字來密語。",
-      missing: "對方已離開廣場或找不到這個名字，密語未送出。",
-      unsupported: "對方的版本尚不支援密語，請對方重新整理遊戲後再試。",
-      wait: "請稍候片刻再傳送密語。",
-      timeout: "尚未收到對方的收件確認，密語可能未送達，請稍後重試。",
-    })[result?.reason] ?? "連線中斷，密語未送出。請重新連線後再試。");
+      ambiguous: uiText("同名玩家不只一位，請點聊天紀錄或地圖上的玩家名字來密語。"),
+      missing: uiText("對方已離開廣場或找不到這個名字，密語未送出。"),
+      unsupported: uiText("對方的版本尚不支援密語，請對方重新整理遊戲後再試。"),
+      wait: uiText("請稍候片刻再傳送密語。"),
+      timeout: uiText("尚未收到對方的收件確認，密語可能未送達，請稍後重試。"),
+    })[result?.reason] ?? uiText("連線中斷，密語未送出。請重新連線後再試。"));
   }
   return {
     chat, input, syncGuild, syncParty,
@@ -347,7 +348,7 @@ export function createNativeTownChat({ lobby, createChat, getNetwork, name, guil
     },
     relayStatus(value){
       if(value===relayState)return;const previous=relayState;relayState=value;
-      if(previous==="online"&&value!=="online")chat.system("出團聊天暫時中斷，南門聊天仍可使用。");
+      if(previous==="online"&&value!=="online")chat.system(uiText("出團聊天暫時中斷，南門聊天仍可使用。"));
     },
     message(message) {
       if(rememberTownChat({...message,source:message.source??source}))chat.push(nativeTownMessage(message));

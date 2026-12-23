@@ -3,6 +3,7 @@
 import {profiles,modifiers,classes} from "./guild-war-data.mjs";
 import {WAR_WEAPONS,warXpNext,MAX_PERSONAL_LEVELS,targetNid} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-rules.js";
 import {chestHand,addChest,lootStats,levelHand,addLevel} from "../ro-survivors-frontend-2026-12-02/standalone-guild-war-rolls.js";
+import {magicWarded,wizardFireFactor} from "../ro-survivors-frontend-2026-12-02/standalone-abyss-lake.js";
 
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const basic=p=>WAR_WEAPONS[p.build.gear.weapon].attack;
@@ -135,6 +136,7 @@ function outgoing(p,id,a,m,target,level,at,random){
   scale*=1+buff(p,"blessing",at);
   if(p.hp<p.mhp*.4)scale*=1+(s.lowHpDamage??0);
   if(a.radius)scale*=1+(s.areaSkillDmg??0);
+  scale*=wizardFireFactor(s,id);
   if(target.elite||target.guardianGuild)scale*=1+(s.bossEliteMult??0);
   if(target.guardianGuild)scale*=1+((a.school==="magic"?s.magicBossDamage:s.physicalBossDamage)??0);
   if(a.school==="ranged")scale*=1+(s.xmasRangedPhysicalDamage??0);
@@ -182,7 +184,7 @@ export function createWarCombat({players,targets,level,random,record,strike}){
     const chance=(s.extraGemChance??0)+(target.kind.startsWith("orc_")?s.orcArcherChance??0:0);
     return chance>0&&random()<chance;
   }
-  function defend(p,raw,at,from){
+  function defend(p,raw,at,from,magic=false){
     const {s}=stats.get(p);
     const flee=1-(1-s.flee)*(1-buff(p,"flee",at));
     const miss=()=>{record("miss",{to:p.id});return 0;};
@@ -191,6 +193,7 @@ export function createWarCombat({players,targets,level,random,record,strike}){
       if(s.guardHeal)heal(p,p.mhp*s.guardHeal,"auto_guard");
       return miss();
     }
+    if(magic&&magicWarded(p,s,at,random,1000))return miss();
     if(s.mayaCounter&&random()<s.mayaCounter)return miss();
     for(const name of ["kaupe","mirror_image","safety_wall"]){
       if(!spend(p,name,"charges",at))continue;
@@ -202,7 +205,7 @@ export function createWarCombat({players,targets,level,random,record,strike}){
     const reduction=Math.min(cap,Math.min(.6,s.damageReduction??0)+buff(p,"reduction",at)+
       buff(p,"advancedWard",at)+brace+(from?.id<0?s.neutralResist??0:0)+(p.hp<.4*p.mhp?s.xmasLowHpGuard??0:0));
     if(from?.id<0)raw*=1-buff(from,"weakened",at);
-    const loss=(raw-s.armor-buff(p,"armor",at))*(1-reduction)*80/(80+(s.def??0));
+    const loss=(raw-s.armor-buff(p,"armor",at))*(1-reduction)*80/(80+(s.def??0))*(magic?1-(s.magicResist??0):1);
     let damage=Math.max(1,Math.round(loss*(1+(s.extraDamageTaken??0))));
     if(s.clockGuard&&damage>=.2*p.mhp*hpScale(p)&&reduction<cap&&!(p.clockReadyAt>at)){
       damage=Math.max(1,Math.round(damage*(1-Math.min(s.clockGuard,(cap-reduction)/(1-reduction)))));
@@ -358,7 +361,7 @@ export function createWarCombat({players,targets,level,random,record,strike}){
       if(!alive(p))break;
       const amount=outgoing(p,id,a,m,q,level(),at,random);
       if(amount>0){
-        const dealt=strike(p,q.id,amount,at);
+        const dealt=strike(p,q.id,amount,at,false,a.school==="magic");
         // An evaded or blocked hit cannot also deliver an on-hit status.
         if(!dealt)continue;
         if(s.lifesteal)heal(p,dealt*s.lifesteal/hpScale(p),"lifesteal");

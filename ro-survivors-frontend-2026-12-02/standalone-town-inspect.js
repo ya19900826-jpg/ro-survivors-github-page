@@ -1,6 +1,6 @@
+import { uiText } from "./standalone-pt-br.js";
 import {inspectProfileHash, sanitizeInspectProfile, validTownInspectMessage} from "./standalone-town-inspect-protocol.js";
 
-const failures = {missing:"對方已離開南門。",unsupported:"對方的版本還不能查看裝備，請對方更新遊戲。",offline:"南門連線中斷，請重新連線後再試。",timeout:"對方沒有回應，請稍後再試。",wait:"正在查看其他玩家，請稍候。"};
 const CACHE_LIMIT = 50;
 
 // 查看裝備 at the south gate: ask one player for the equipment snapshot the
@@ -13,6 +13,7 @@ const CACHE_LIMIT = 50;
 // sending the profile again. `fresh` stays longer than the answer `interval`,
 // so ordinary repeated clicks never meet the answering player's rate limit.
 export function createTownInspect({getNetwork,readProfile,show,system,timeout=8000,interval=2000,fresh=10000}) {
+  const failures = {missing:uiText("對方已離開南門。"),unsupported:uiText("對方的版本還不能查看裝備，請對方更新遊戲。"),offline:uiText("南門連線中斷，請重新連線後再試。"),timeout:uiText("對方沒有回應，請稍後再試。"),wait:uiText("正在查看其他玩家，請稍候。")};
   let destroyed=false,waiting=null;
   const answered=new Map(),cache=new Map();
   function settle(text){if(!waiting)return;clearTimeout(waiting.timer);waiting=null;if(text&&!destroyed)system(text);}
@@ -24,7 +25,7 @@ export function createTownInspect({getNetwork,readProfile,show,system,timeout=80
     const peer=getNetwork()?.peer(peerId);
     if(!peer){system(failures.missing);return false;}
     try{show(peer.name,peer.look,profile);return true;}
-    catch(error){system("無法顯示這位玩家的裝備。");console.warn("[south-gate] Inspect failed",error?.name);return false;}
+    catch(error){system(uiText("無法顯示這位玩家的裝備。"));console.warn("[south-gate] Inspect failed",error?.name);return false;}
   }
   async function request(peerId){
     const network=getNetwork(),peer=network?.peer(peerId);
@@ -63,7 +64,7 @@ export function createTownInspect({getNetwork,readProfile,show,system,timeout=80
     const kept=cache.get(message.id);
     if(data.type==="same"){
       // Only a fingerprint we sent can confirm what we kept.
-      if(!kept||kept.hash!==data.hash){settle("無法顯示這位玩家的裝備，請再試一次。");return;}
+      if(!kept||kept.hash!==data.hash){settle(uiText("無法顯示這位玩家的裝備，請再試一次。"));return;}
       settle(null);remember(message.id,{...kept,at:Date.now()});open(message.id,kept.profile);return;
     }
     const hash=await inspectProfileHash(data.profile);

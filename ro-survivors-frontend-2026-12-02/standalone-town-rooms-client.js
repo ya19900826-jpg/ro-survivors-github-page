@@ -1,3 +1,4 @@
+import { uiText } from "./standalone-pt-br.js";
 import { cleanText, validPeerId } from './standalone-town-protocol.js';
 
 export const ROOM_ERRORS = Object.freeze({
@@ -23,7 +24,7 @@ export const ROOM_ERRORS = Object.freeze({
   service_busy:'聊天室服務忙碌中，請稍後再試。',
 });
 export class TownRoomError extends Error {
-  constructor(code){super(ROOM_ERRORS[code]??ROOM_ERRORS.server_error);this.code=code;}
+  constructor(code){super(uiText(ROOM_ERRORS[code]??ROOM_ERRORS.server_error));this.code=code;}
 }
 const parseRoom = value => {
   if(!value||!validPeerId(value.id)||!validPeerId(value.ownerId)

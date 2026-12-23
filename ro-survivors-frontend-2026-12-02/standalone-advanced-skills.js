@@ -2,6 +2,30 @@ import { ORIGINAL_ADVANCED_SKILL_NAMES } from "./standalone-advanced-skill-names
 import { hasInjuredPartyMate, sharePartyHealingZone, skillHealing } from "./standalone-party-healing.js";
 import { glastAdvancement, hasGlastAdvancement } from "./standalone-glast-heim-story.js";
 
+// Advanced attacks start above the second jobs' 1.3 damage floor. Guild war keeps the unscaled base damage.
+const ADVANCED_DAMAGE_SCALE = 1.5;
+// Raises for attacks that trail the second-job skills. Each value multiplies the 1.5 scale.
+const ADVANCED_DAMAGE_TUNING = {
+  advanced_spiral: 1.7, advanced_shield_chain: 1.9, advanced_falcon_assault: 1.7,
+  advanced_investigate: 1.9, advanced_chain_crush: 1.55,
+  advanced_spider_web: 1.8, advanced_fog: 1.4, advanced_mind_breaker: 1.2,
+  advanced_ankle_snare: 2, advanced_freezing_trap: 1.6, advanced_sharpshot: 1.9,
+  advanced_frost_joke: 2, advanced_scream: 2, advanced_tarot: 1.3,
+  advanced_basilica: 1.3, advanced_lex_aeterna: 2,
+  advanced_close_confine: 1.8, advanced_full_strip: 1.3, advanced_strip_armor: 1.2,
+  advanced_hammer_fall: 1.5,
+};
+// High Wizard already leads in area damage. The others grow with hybrid ATK, max HP or the skill they copy.
+const ADVANCED_DAMAGE_EXCLUSIONS = new Set([
+  "advanced_ganbantein", "advanced_gravity", "advanced_napalm_vulcan", "advanced_magic_crasher", "advanced_soul_drain",
+  "advanced_soul_rend", "advanced_acid_bomb", "advanced_sphere_mine", "advanced_martyr",
+  "advanced_preserve",
+]);
+
+export function advancedDamageScale(id) {
+  return ADVANCED_DAMAGE_EXCLUSIONS.has(id) ? 1 : ADVANCED_DAMAGE_SCALE * (ADVANCED_DAMAGE_TUNING[id] ?? 1);
+}
+
 // The original skill IDs link each adaptation to its RO counterpart.
 const skills = {
   lord_knight: {
@@ -617,9 +641,87 @@ const additionalSkills = [
   },
 ];
 
+// Brazilian names and effects use the same skill IDs as the original client.
+const skillsPtBR = {
+  DC_SCREAM: ["Escândalo", "Um grito agudo atinge os inimigos próximos e atordoa os comuns por 1 segundo."],
+  LK_CONCENTRATION: ["Concentração", "Por 7 segundos, ganhe 20 de aceleração e 5 pontos percentuais de chance de crítico."],
+  LK_TENSIONRELAX: ["Relaxar", "Abaixo de 60% de HP, recupere 15% do HP máximo e regenere 0,5% do HP máximo por segundo durante 6 segundos."],
+  LK_SPIRALPIERCE: ["Perfurar em Espiral", "Acerte o alvo 5 vezes em intervalos de 0,12 s. O primeiro golpe atordoa inimigos comuns por 0,7 s."],
+  LK_AURABLADE: ["Lâmina de Aura", "Aumenta o dano dos ataques em 20% por 8 segundos."],
+  LK_PARRYING: ["Aparar", "Bloqueia 25% dos ataques recebidos durante 5 segundos."],
+  LK_BERSERK: ["Frenesi", "Abaixo de 60% de HP, ganhe 35% de dano e 20 de aceleração por 6 segundos."],
+  PA_SACRIFICE: ["Sacrifício do Mártir", "Acima de 35% de HP, gaste 5% do HP máximo para atingir o alvo e inimigos próximos. Cada HP gasto acrescenta 2 de dano base, sem limite. Inimigos próximos recebem 70% do dano."],
+  CR_DEFENDER: ["Aura Sagrada", "Cria uma barreira que reduz o dano recebido em 20% por 6 segundos."],
+  PA_PRESSURE: ["Gloria Domini", "Um pilar sagrado atinge vários inimigos. Chefes recebem 25% a mais de dano."],
+  PA_GOSPEL: ["Canto de Batalha", "Recupera 10% de HP e reduz o dano recebido em 12% por 6 segundos."],
+  PA_SHIELDCHAIN: ["Choque Rápido", "Acerte um inimigo 5 vezes com uma sequência de golpes de escudo."],
+  CR_REFLECTSHIELD: ["Escudo Refletor", "Por 5 segundos, ao sofrer um golpe, devolva 30% do ataque base do agressor."],
+  HW_MAGICPOWER: ["Amplificação Mística", "Aumenta o dano em 25% por 7 segundos."],
+  HW_GANBANTEIN: ["Ganbantein", "Enfraquece um grupo de inimigos por 4 segundos. Eles recebem 12% a mais de dano e causam 10% a menos."],
+  HW_GRAVITATION: ["Campo Gravitacional", "Cria um campo fixo com 4 pulsos a cada 0,55 s. Cada pulso reduz a velocidade dos inimigos em 50% por 0,8 s."],
+  HW_NAPALMVULCAN: ["Vulcão Napalm", "Cinco explosões psíquicas atingem os inimigos ao redor do alvo."],
+  HW_MAGICCRASHER: ["Esmagamento Mágico", "Combina força física e mágica contra um alvo. Inimigos próximos recebem 50% do dano."],
+  HW_SOULDRAIN: ["Dreno de Alma", "Atinge um grupo e recupera 3% de HP por inimigo derrotado pela explosão."],
+  PF_FOGWALL: ["Bruma Ofuscante", "Cria uma névoa fixa aos seus pés com 4 pulsos a cada 0,65 s. Cada pulso cega inimigos comuns por 0,75 s e reduz a velocidade dos inimigos em 50% por 0,95 s."],
+  PF_SPIDERWEB: ["Prisão de Teia", "Imobiliza um grupo por 1 segundo e reduz sua velocidade por 2 segundos."],
+  PF_SOULBURN: ["Queima de Alma", "Atinge um grupo e reduz o dano de ataque dos alvos em 15% por 4 segundos."],
+  PF_MINDBREAKER: ["Enlouquecedor", "Atinge e expõe os alvos por 4 segundos. Inimigos comuns recebem 14% a mais de dano e chefes, 8%."],
+  PF_DOUBLECASTING: ["Lanças Duplas", "Nos próximos 10 segundos, as próximas 2 magias ofensivas são repetidas uma vez cada."],
+  PF_MEMORIZE: ["Presciência", "Por 7 segundos, ganhe 30% de aceleração de conjuração e 10 de aceleração de recarga."],
+  SN_FALCONASSAULT: ["Assalto do Falcão", "O falcão atinge o alvo 5 vezes."],
+  SN_WINDWALK: ["Caminho do Vento", "Por 8 segundos, ganhe 15% de velocidade de movimento e 10% de chance de esquiva."],
+  HT_ANKLESNARE: ["Armadilha Escorregadia", "Coloca uma armadilha sob o alvo. Atordoa inimigos comuns por 1 s e reduz a velocidade deles em 50% por 1,8 s."],
+  HT_FREEZINGTRAP: ["Armadilha Congelante", "Emite 2 pulsos que congelam inimigos comuns por 1 s e reduzem a velocidade dos inimigos por 1,2 s."],
+  SN_SHARPSHOOTING: ["Tiro Preciso", "Dispara uma flecha que perfura todos os inimigos em linha reta, com 15 pontos percentuais extras de chance de crítico."],
+  SN_SIGHT: ["Visão Real", "Por 7 segundos, ganhe 10 pontos percentuais de chance de crítico e 15% de dano crítico."],
+  CG_MARIONETTE: ["Controle de Marionete", "Atordoa um alvo comum por 1,1 s. Atinge a posição dele 2 vezes com intervalo de 0,65 s, causando dano aos inimigos próximos."],
+  BA_FROSTJOKE: ["Piada Infame", "Uma piada de arrepiar atinge os inimigos próximos e congela inimigos comuns por 1 segundo."],
+  CG_MOONLIT: ["Bênção de Luar", "Cria uma área de apresentação. Três ondas causam dano e afastam inimigos comuns."],
+  CG_HERMODE: ["Bastão de Hermod", "Cria uma proteção que reduz o dano recebido em 20% por 5 segundos."],
+  CG_TAROTCARD: ["Destino nas Cartas", "Sorteia um de 3 efeitos com chances iguais. Causa 135% de dano, 90% de dano com lentidão de 50% por 2 segundos ou 90% de dano com empurrão."],
+  CG_SPECIALSINGER: ["Cantor Especial", "A apresentação concede 15% de dano e 10 de aceleração por 8 segundos."],
+  HP_ASSUMPTIO: ["Assumptio", "Quando inimigos se aproximam, ganhe 30 pontos percentuais de redução de dano por 5 segundos. Acumula com outras reduções até o limite do jogo."],
+  HP_BASILICA: ["Basílica", "Consagra a área próxima. Três pulsos causam dano e reduzem a velocidade dos inimigos."],
+  HP_MEDITATIO: ["Meditatio", "Recupera 10% de HP e regenera 0,5% do HP máximo por segundo durante 6 segundos."],
+  PR_LEXAETERNA: ["Lex Aeterna", "Marca um grupo por 4 segundos. Inimigos comuns recebem 18% a mais de dano e chefes, 10%."],
+  HP_MANARECHARGE: ["Recuperação de Mana", "Concede 20 de aceleração por 7 segundos."],
+  PR_GLORIA: ["Glória", "Por 7 segundos, ganhe 10 pontos percentuais de chance de crítico e 10% de dano crítico."],
+  CH_SOULCOLLECT: ["Zen", "Durante 10 segundos, os próximos 3 ataques compatíveis atingem um alvo adicional."],
+  MO_INVESTIGATE: ["Impacto Psíquico", "Desfere um golpe potente contra um inimigo. Chefes recebem 25% a mais de dano."],
+  CH_TIGERFIST: ["Punho do Tigre", "Golpeia um alvo próximo e causa 65% do dano ao redor. Inimigos comuns atingidos ficam atordoados por 1,4 s."],
+  CH_CHAINCRUSH: ["Combo Esmagador", "Desfere 5 golpes e um golpe final mais forte."],
+  CH_PALMSTRIKE: ["Palma em Fúria", "Uma pancada com a palma da mão causa dano e empurra os inimigos próximos."],
+  MO_STEELBODY: ["Corpo Fechado", "Por 5 segundos, ganhe 25 pontos percentuais de redução de dano e 6 de armadura."],
+  ASC_BREAKER: ["Destruidor de Almas", "Uma lâmina de poder físico e mágico explode no alvo e causa 40% do dano aos inimigos ao redor."],
+  ASC_KATAR: ["Perícia Avançada com Katar", "Por 8 segundos, ganhe 12% de dano e 8 pontos percentuais de chance de crítico."],
+  ASC_EDP: ["Encantar com Veneno Mortal", "Aumenta o dano em 30% por 6 segundos."],
+  ASC_CDP: ["Criar Veneno Mortal", "Cria uma poça de veneno sob o alvo. Três pulsos causam dano e envenenam os inimigos."],
+  ASC_METEORASSAULT: ["Impacto Meteoro", "Atinge inimigos ao redor e atordoa inimigos comuns por 0,8 s."],
+  AS_POISONREACT: ["Refletir Veneno", "Por 6 segundos, ao sofrer um golpe, revide com dano de veneno igual a 25% do ataque base do agressor."],
+  RG_CLOSECONFINE: ["Confinamento", "Imobiliza inimigos comuns ao redor por 1,2 s e reduz a velocidade dos inimigos em 50% por 1,8 s."],
+  ST_REJECTSWORD: ["Rejeitar Espada", "Por 5 segundos, reduza o dano recebido em 12% e reflita 35% do dano base do agressor ao sofrer um golpe."],
+  ST_FULLSTRIP: ["Remoção Total", "Marca os alvos por 4 segundos. Inimigos comuns recebem 15% a mais de dano e chefes, 8%."],
+  ST_PRESERVE: ["Preservar", "Repete uma habilidade de ataque aprendida com 65% da potência. Usa um golpe direto até você aprender outro ataque."],
+  ST_CHASEWALK: ["Espreitar", "Oculta você por 3 segundos e aumenta a velocidade de movimento em 20%."],
+  RG_STRIPARMOR: ["Remover Armadura", "Expõe um grupo por 4 segundos. Inimigos comuns recebem 10% a mais de dano e chefes, 6%."],
+  WS_CARTTERMINATION: ["Choque do Carrinho", "Esmaga o alvo com o carrinho. O alvo central recebe 50% a mais de dano."],
+  WS_CARTBOOST: ["Impulso no Carrinho", "Por 7 segundos, ganhe 20% de velocidade de movimento e 10 de aceleração."],
+  WS_MELTDOWN: ["Golpe Estilhaçante", "Atinge os inimigos ao redor e reduz o ataque deles em 20% por 4 segundos."],
+  BS_HAMMERFALL: ["Martelo de Thor", "Golpeia o chão, causa dano aos inimigos ao redor e atordoa os comuns por 1,3 s."],
+  WS_WEAPONREFINE: ["Refinar Arma", "Aprimora a arma em combate. Por 8 segundos, ganhe 8 pontos percentuais de chance de crítico e 20% de dano crítico."],
+  WS_OVERTHRUSTMAX: ["Força Violentíssima", "Aumenta o dano em 30% por 7 segundos."],
+  CR_ACIDDEMONSTRATION: ["Bomba Ácida", "O explosivo causa 150% de dano inicial a elites e chefes. A poça de ácido atinge 3 vezes com 32% de dano por golpe em intervalos de 0,6 s."],
+  AM_SPHEREMINE: ["Invocar Esfera Marinha", "Cria um explosivo vivo sob o alvo. Ele explode após 0,7 s e empurra inimigos comuns."],
+  CR_CULTIVATION: ["Cultivar Planta", "Cultiva uma área de esporos. Quatro pulsos causam dano e envenenam os inimigos."],
+  AM_BERSERKPITCHER: ["Arremessar Poção da Fúria Selvagem", "Uma poção de combate concede 20 de aceleração e 10% de dano por 7 segundos."],
+  CR_SLIMPITCHER: ["Arremessar Poção Compacta", "Cura você e os aliados próximos. A cura começa em 12% do HP máximo e pode chegar ao dobro."],
+  CR_FULLPROTECTION: ["Proteção Química Total", "Por 6 segundos, ganhe 18% de redução de dano e 3 de armadura."],
+};
+
 const byId = new Map([...Object.values(skills), ...additionalSkills].map(skill => [
   skill.id, { ...skill, name: [Array.isArray(skill.name) ? skill.name[0] : skill.name,
-    ORIGINAL_ADVANCED_SKILL_NAMES[skill.source]] },
+    ORIGINAL_ADVANCED_SKILL_NAMES[skill.source], skillsPtBR[skill.source]?.[0]],
+    description: [...skill.description, skillsPtBR[skill.source]?.[1]] },
 ]));
 
 const skillGroups = {
@@ -696,6 +798,7 @@ export function registerAdvancedTalents(registry, jobs, text) {
             return text(
               `${ward ? "Duration" : skill.healing ? "Healing power" : "Damage"} +${bonus}% and cooldown haste +${3 * rank} for ${skillName}.`,
               `「${skillName}」${ward ? "持續時間" : skill.healing ? "治療威力" : "傷害"} +${bonus}%，冷卻加速 +${3 * rank}。`,
+              `${skillName} · ${ward ? "Duração" : skill.healing ? "Poder de cura" : "Dano"} +${bonus}% e aceleração de recarga +${3 * rank}.`,
             );
           },
         };
@@ -733,7 +836,10 @@ export function registerAdvancedSkills(registry, Weapon, { text, ring, decal, so
       this.castTime = skill.castTime ?? 0;
       this.castKind = skill.radius ? "area" : "single";
       this.noRepeat = skill.healing || skill.noRepeat || false;
-      if (skill.damage) this.cfg = { dmg: level => skill.damage * (1 + 0.16 * (level - 1)) };
+      if (skill.damage) {
+        this.cfg = { dmg: level => skill.damage * (1 + 0.16 * (level - 1)) };
+        this.dmgScale = advancedDamageScale(skill.id);
+      }
     }
 
     aspects() {
@@ -905,27 +1011,28 @@ export function registerAdvancedSkills(registry, Weapon, { text, ring, decal, so
       desc: () => text(...skill.description),
       details() {
         const categories = [
-          ["hybrid", "Hybrid damage", "物魔混合"],
-          ["magic", "Magic damage", "魔法"],
-          ["melee", "Melee physical", "近戰物理"],
-          ["physical", "Ranged physical", "遠距物理"],
+          ["hybrid", "Hybrid damage", "物魔混合", "Dano híbrido"],
+          ["magic", "Magic damage", "魔法", "Dano mágico"],
+          ["melee", "Melee physical", "近戰物理", "Dano físico corpo a corpo"],
+          ["physical", "Ranged physical", "遠距物理", "Dano físico à distância"],
         ];
         const category = categories.find(([tag]) => skill.tags.includes(tag));
-        const kind = skill.healing ? text("Healing", "治療") : skill.type === "buff"
-          ? text("Support", "輔助") : text(...category.slice(1));
+        const kind = skill.healing ? text("Healing", "治療", "Cura") : skill.type === "buff"
+          ? text("Support", "輔助", "Suporte") : text(...category.slice(1));
         const facts = [kind];
         if (skill.damage) {
           const elements = {
-            neutral: ["Neutral", "無屬性"], holy: ["Holy", "聖屬性"], water: ["Water", "水屬性"],
-            ghost: ["Ghost", "念屬性"], poison: ["Poison", "毒屬性"],
+            neutral: ["Neutral", "無屬性", "Neutro"], holy: ["Holy", "聖屬性", "Sagrado"], water: ["Water", "水屬性", "Água"],
+            ghost: ["Ghost", "念屬性", "Fantasma"], poison: ["Poison", "毒屬性", "Veneno"],
           };
           facts.push(text(...elements[skill.tags.at(-1)]));
-          facts.push(text(`Base hit damage ${skill.damage}`, `單次基礎傷害 ${skill.damage}`));
+          const damage = Math.round(skill.damage * advancedDamageScale(skill.id) * 10) / 10;
+          facts.push(text(`Base hit damage ${damage}`, `單次基礎傷害 ${damage}`, `Dano base por golpe: ${damage}`));
         }
-        facts.push(text(`Base cooldown ${skill.cooldown} s`, `基礎冷卻 ${skill.cooldown} 秒`));
+        facts.push(text(`Base cooldown ${skill.cooldown} s`, `基礎冷卻 ${skill.cooldown} 秒`, `Recarga base: ${skill.cooldown} s`));
         facts.push(skill.castTime
-          ? text(`Base cast time ${skill.castTime} s`, `基礎詠唱 ${skill.castTime} 秒`)
-          : text("Instant cast", "瞬發"));
+          ? text(`Base cast time ${skill.castTime} s`, `基礎詠唱 ${skill.castTime} 秒`, `Conjuração base: ${skill.castTime} s`)
+          : text("Instant cast", "瞬發", "Conjuração instantânea"));
         return facts.join(" · ");
       },
       create: () => new AdvancedWeapon(skill),

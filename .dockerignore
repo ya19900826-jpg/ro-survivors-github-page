@@ -21,6 +21,7 @@ server/.secrets/
 !ro-survivors-frontend-2026-12-02/standalone-guild-war-*.js
 !ro-survivors-frontend-2026-12-02/standalone-tower-skills.js
 !ro-survivors-frontend-2026-12-02/standalone-glast-heim.js
+!ro-survivors-frontend-2026-12-02/standalone-abyss-lake.js
 !ro-survivors-frontend-2026-12-02/standalone-card-triggers.js
 !ro-survivors-frontend-2026-12-02/standalone-guild-war-history.css
 !ro-survivors-frontend-2026-12-02/assets/maps/prt_throne/walk.bin

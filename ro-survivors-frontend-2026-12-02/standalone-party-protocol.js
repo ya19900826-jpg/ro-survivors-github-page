@@ -1,5 +1,5 @@
 import {WORLD_BOSS_PACE} from "./standalone-world-boss-protocol.js";
-import {validPvpMonster,PVP_TIMED_CHEST_LIMIT} from "./standalone-pvp-protocol.js";
+import {validPvpMonster,PVP_TIMED_CHEST_LIMIT,pvpRoomLimit} from "./standalone-pvp-protocol.js";
 export const PARTY_VERSION = 2;
 export const PARTY_LIMIT = 3;
 export const PARTY_MAX_PACKET = 262144;
@@ -86,6 +86,28 @@ export const partyStageAllowed = stage => typeof stage === "string" && partyStag
 export const PARTY_WORLD_BOSS_STAGE = "ant_nest";
 const STANDARD_DIFF = Object.freeze({count:1,damage:1,hp:1,speed:1,events:1,pace:1});
 
+// Large expeditions: separate trips, never selectable by the ordinary/quick
+// expedition picker. Their strength is the same for one to five players. The
+// leader picks the level (0 easy, 1 standard, 2 hard) and speed of the Abyss Lake.
+export const DARK_LORD_RAID = "dark_lord_raid";
+export const ABYSS_RAID = "abyss_03";
+export const RAID_STAGES = Object.freeze([DARK_LORD_RAID, ABYSS_RAID]);
+export const isRaidStage = stage => RAID_STAGES.includes(stage);
+export const RAID_LIMIT = 5;
+// Only the approved raid trip unlocks the extra seats.
+export function partyRoomLimit(room) {
+  if (room.mode === "pvp") return pvpRoomLimit(room);
+  return isRaidStage(room.trip?.stage) ? RAID_LIMIT : PARTY_LIMIT;
+}
+export function partyRoomMinimum(room) {
+  if (room.mode === "pvp") return pvpRoomLimit(room);
+  return isRaidStage(room.trip?.stage) ? 1 : 2;
+}
+export const RAID_LEVELS = Object.freeze([0,1,2]);
+export const raidTrip = (stage, {pace = 1, raid = 1} = {}) => Object.freeze({stage,
+  diff:stage === ABYSS_RAID ? Object.freeze({...STANDARD_DIFF, pace, raid}) : STANDARD_DIFF});
+export const RAID_TRIP = raidTrip(DARK_LORD_RAID);
+
 function worldBossTrip(value) {
   if (!record(value.diff) || value.diff.world !== 1) return null;
   const diff = {...STANDARD_DIFF, world:1, pace:WORLD_BOSS_PACE};
@@ -113,6 +135,15 @@ export const partyDecider = (leader, members) =>
   members.find(member => member.mid === leader)?.online ? leader : members.find(member => member.online)?.mid ?? 0;
 
 export function validatePartyTrip(value) {
+  if (record(value) && isRaidStage(value.stage)) {
+    if (!record(value.diff)) return null;
+    const {pace, raid} = value.diff, choice = value.stage === ABYSS_RAID;
+    if (choice && !(PARTY_PACES.includes(pace) && RAID_LEVELS.includes(raid))) return null;
+    const {diff} = raidTrip(value.stage, choice ? {pace, raid} : undefined);
+    if (Object.keys(value.diff).length !== Object.keys(diff).length
+        || !Object.entries(diff).every(([key, expected]) => value.diff[key] === expected)) return null;
+    return {stage:value.stage, diff:{...diff}};
+  }
   if (record(value) && value.stage === PARTY_WORLD_BOSS_STAGE) return worldBossTrip(value);
   if (record(value) && value.stage === PARTY_SHARED_BOSS_STAGE) return sharedBossTrip(value);
   if (!record(value) || !partyStageAllowed(value.stage) || !record(value.diff)) return null;

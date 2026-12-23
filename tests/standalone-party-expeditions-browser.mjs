@@ -1,6 +1,6 @@
 // Two real players pick and clear Glast Heim, then use their Dark Lord credit
 // to enter Geffen Dungeon. Give both characters Biolab credit to test Chivalry,
-// whose MVP credit opens the Underprison.
+// whose MVP credit opens the Underprison, and then Abyss Lake.
 // Control progress, combat timing and loot rolls in the isolated test pages.
 import assert from "node:assert/strict";
 import {spawn} from "node:child_process";
@@ -287,7 +287,7 @@ async function expedition(players,stage,map,mvp){
     await host.evaluate(name=>window.expedition.cast(name),prison?"Danza de cadenas":hall?"Lanzas cruzadas":"Cruz espectral");
   }
   // Zealotus's chains deal ordinary physical damage; the other challenge skills take a share of max HP.
-  await mate.waitForFunction(prison=>window.expedition.hits.some(hit=>prison?!hit.magic&&!hit.share:hit.share),prison);
+  await mate.waitForFunction(mode=>window.expedition.hits.some(hit=>mode.own?!hit.share&&!!hit.magic===mode.magic:hit.share),{own:prison,magic:false});
   if(stage==="geffen_dungeon")await host.evaluate(()=>{
     // The last pickup travels over the real room socket before the host sends
     // "over". Its echo cannot arrive until after this simulation tick returns.
@@ -334,12 +334,8 @@ async function expedition(players,stage,map,mvp){
       if(sharedGear)assert.deepEqual(rewards.gear,sharedGear,"both inventories receive the same equipment rolls");
       sharedGear=rewards.gear;
     }
-    if(prison){
-      assert.ok(await p.evaluate(()=>window.expedition.saved().stagesCleared.includes("gl_prison1")));
-      // Clearing the last expedition shows the "to be continued" notice.
-      await p.locator("#npc-dialog").filter({hasText:"待續"}).waitFor();
-      await p.locator("#npc-options button").first().click();
-    }
+    if(prison)
+      assert.ok(await p.evaluate(id=>window.expedition.saved().stagesCleared.includes(id),stage));
     assert.equal(await p.locator("#npc-dialog").isVisible(),false,"results are ready to dismiss");
     await p.locator("#btn-restart").click();
     await townReady(p);

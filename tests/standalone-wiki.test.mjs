@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { findWikiMatches, fold } from "../ro-survivors-frontend-2026-12-02/standalone-wiki.js";
+import { ADVANCED_DAMAGE_NEWS } from "../ro-survivors-frontend-2026-12-02/standalone-wiki-news.js";
+import { isAdvancedSkill } from "../ro-survivors-frontend-2026-12-02/standalone-advanced-skills.js";
 
 function entry(title, body = "", position = 1) {
   return { title, heading:fold(title), key:fold(title + " " + body), position };
@@ -33,4 +35,15 @@ test("wiki search handles localized names, full-width text and literal punctuati
   }
   assert.deepEqual(findWikiMatches(rows,"[獎"),[rows[1]]);
   assert.deepEqual(findWikiMatches(rows,".*"),[]);
+});
+
+test("the advanced damage notes list each attack once and only raise the listed ones", () => {
+  const { date, raised, unchanged, strength } = ADVANCED_DAMAGE_NEWS;
+  assert.match(date,/^\d{4}-\d{2}-\d{2}$/);
+  const ids = [...raised.map(([id])=>id),...unchanged];
+  assert.equal(new Set(ids).size,41);
+  assert.equal(ids.length,41);
+  assert.ok(ids.every(isAdvancedSkill));
+  assert.ok(raised.every(([,before,after])=>after / before > 1.45 && after / before <= 3));
+  assert.equal(new Set(strength.map(([job])=>job)).size,12);
 });

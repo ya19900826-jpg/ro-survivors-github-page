@@ -70,3 +70,5 @@
   #sections { justify-content:space-between; gap:2px }
   #sections button { font-size:.9rem; padding-inline:2px }
 }
+/* Five tabs need a second row on the narrowest phones. */
+@media(max-width:389px){ #sections { flex-wrap:wrap; justify-content:flex-start; column-gap:14px } }

@@ -1,5 +1,6 @@
 import { BLEED_ON_HIT, HIT_DRAIN_FRACTION, METEOR_ON_HIT, NIGHTMARE_CURSE, SONIC_BLOW_ON_HIT, createTriggeredSkill } from "./standalone-card-triggers.js";
 import { GIANT_WHISPER, PRISON_SLEEP, PRISON_STUN } from "./standalone-glast-heim.js";
+import { DETALE_WARD, NOVUS_BLIND } from "./standalone-abyss-lake.js";
 import { PUNK, TIMEHOLDER } from "./standalone-clock-tower-cards.js";
 import { COOKIE_FEAST, MARIN_CHILL, PUMPKIN, ICE_TITAN_GUARD, ANTONIO_GIFT, GOBLIN_SNOWBALL, STORM_GUST, GARM_HOWL } from "./standalone-xmas-cards.js";
 
@@ -50,6 +51,7 @@ function extendedScore(ext, weights, skills) {
     basicAttackSpeed = 0, killExpBonus = 0, extraDamageTaken = 0, nightmareCurseChance = 0,
     silenceResist = 0, nightmareSlowResist = 0,
     performerDamage = 0, sonicBlowChance = 0, counterStunChance = 0, counterSleepChance = 0, undeadExp = 0, humanDrain = 0,
+    wizardFireDamage = 0, magicResist = 0, magicWardChance = 0, spellBreakChance = 0, counterBlindChance = 0, dragonExp = 0,
     xmasCookieHeal = 0, xmasChillChance = 0, xmasFrozenDamage = 0, xmasRangedPhysicalDamage = 0, xmasPumpkin = 0,
     xmasIceGuard = 0, xmasGiftHeal = 0, xmasSnowball = 0, xmasLowHpGuard = 0, xmasStormGust = 0, xmasHowl = 0,
   } = ext;
@@ -60,9 +62,9 @@ function extendedScore(ext, weights, skills) {
     + giantWhisper * (GIANT_WHISPER.atk * (weights.atk ?? 0) + GIANT_WHISPER.hp * (weights.maxHpPct ?? 0)
       + GIANT_WHISPER.crit * (weights.critChance ?? 0))
     + (silenceResist + nightmareSlowResist) * weights.stunChance * CONTROL_SHARE
-    + undeadExp * weights.expMult + humanDrain * (weights.lifesteal ?? 0)
-    + (performerDamage + orcDamage + physicalMobDamage + xmasFrozenDamage + xmasRangedPhysicalDamage) * weights.damageMult
-    + (neutralResist + demonResist + clockGuard + xmasLowHpGuard) * weights.damageReduction
+    + (undeadExp + dragonExp) * weights.expMult + humanDrain * (weights.lifesteal ?? 0)
+    + (performerDamage + wizardFireDamage + orcDamage + physicalMobDamage + xmasFrozenDamage + xmasRangedPhysicalDamage) * weights.damageMult
+    + (magicResist + spellBreakChance + magicWardChance * DETALE_WARD.seconds + neutralResist + demonResist + clockGuard + xmasLowHpGuard) * weights.damageReduction
     // The pumpkin repeats one critical hit on the enemies around the target.
     + (xmasPumpkin ? xmasPumpkin * (weights.areaMult ?? 0) * PUMPKIN.radius / (RANGE_UNIT + PUMPKIN.radius) : 0);
   const triggered = darkLordMeteorChance
@@ -80,7 +82,8 @@ function extendedScore(ext, weights, skills) {
     + .5 * NIGHTMARE_CURSE.slow * weights.stunChance * CONTROL_SHARE
   );
   // Damage ends a sleep early, so count half of its duration.
-  const counter = (counterStunChance * PRISON_STUN.seconds + counterSleepChance * PRISON_SLEEP.seconds * .5)
+  const counter = (counterStunChance * PRISON_STUN.seconds + counterSleepChance * PRISON_SLEEP.seconds * .5
+    + counterBlindChance * NOVUS_BLIND.seconds)
     * weights.stunChance * CONTROL_SHARE;
   return limited * LIMITED_TARGET_SHARE + killExpScore + curse + sonic + counter
     + darkIllusion * (weights.castHaste ?? 0)

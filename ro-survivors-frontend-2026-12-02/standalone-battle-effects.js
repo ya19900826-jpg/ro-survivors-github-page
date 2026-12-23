@@ -4,7 +4,8 @@ const RECOVER_SECONDS = 6;
 
 // Renderers read settings.fxQuality. Menus and storage always use the player's
 // preference, even when saving another option during an accelerated battle.
-export function createBattleEffects(settings, notify) {
+// frameCap returns a temporary limit from battle pacing, or 0 for none.
+export function createBattleEffects(settings, notify, frameCap = () => 0) {
   let preferred = settings.fxQuality;
   let elapsed = 0, frames = 0, slow = 0, smooth = 0;
 
@@ -29,7 +30,7 @@ export function createBattleEffects(settings, notify) {
     const windowMs = Math.round(elapsed);
     if (windowMs < 1000) return;
 
-    const target = settings.fpsCap ? settings.fpsLimit : 60;
+    const target = Math.min(settings.fpsCap ? settings.fpsLimit : 60, frameCap() || 60);
     const fps = frames * 1000 / windowMs;
     elapsed = frames = 0;
     slow = fps < target * 0.75 ? slow + 1 : 0;

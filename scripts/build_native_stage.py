@@ -24,10 +24,11 @@ def bgm_name(client, map_name):
     raise KeyError(f"No BGM for {map_name}")
 
 
-def import_native_stage(MAP, FOLDER, MONSTERS, description, *, crop=None, minimap_path=None, npcs=(), variants=None, light_models=(), front_npcs=(), shared_bgm=None):
+def import_native_stage(MAP, FOLDER, MONSTERS, description, *, crop=None, minimap_path=None, npcs=(), variants=None, light_models=(), front_npcs=(), shared_bgm=None, drop_black=False, plan=None):
     """MONSTERS: (asset id, client sprite name) pairs to import into sprites/FOLDER/.
     light_models: RSM file names whose instances light up at night (map.json "lights").
-    front_npcs: NPC ids imported with only their front-facing direction (smaller startup sheet)."""
+    front_npcs: NPC ids imported with only their front-facing direction (smaller startup sheet).
+    plan: a FloorPlan that joins several native maps into MAP."""
     parser = argparse.ArgumentParser(description=description)
     parser.add_argument("--source", type=Path, required=True)
     args = parser.parse_args()
@@ -36,8 +37,9 @@ def import_native_stage(MAP, FOLDER, MONSTERS, description, *, crop=None, minima
     manifest_path = ASSETS/"manifest.json"
     manifest = json.loads(manifest_path.read_text())
     # Resolve the audio before replacing any existing map or sprite folders.
-    track = bgm_name(client, MAP)
-    bgm = {"track": track, "source": f"data/mp3nametable.txt → {MAP}.rsw"}
+    source_map = plan.floors[0][0] if plan else MAP
+    track = bgm_name(client, source_map)
+    bgm = {"track": track, "source": f"data/mp3nametable.txt → {source_map}.rsw"}
     if shared_bgm:
         bgm_file = manifest["bgm"][shared_bgm]
         bgm_bytes = (ASSETS/bgm_file).read_bytes()
@@ -55,7 +57,7 @@ def import_native_stage(MAP, FOLDER, MONSTERS, description, *, crop=None, minima
         stage = Path(temporary)
         (stage/f"sprites/{FOLDER}").mkdir(parents=True)
         report = build_map(client, stage/f"maps/{MAP}", name=MAP, map_id=MAP, crop=crop, minimap_path=minimap_path,
-                           light_models=light_models)
+                           light_models=light_models, drop_black=drop_black, plan=plan)
         if variants:
             # Generate related maps in the same staging directory and provenance report.
             report["variants"] = variants(stage/f"maps/{MAP}")
@@ -103,9 +105,10 @@ def import_native_stage(MAP, FOLDER, MONSTERS, description, *, crop=None, minima
         "map": report, "bgm": bgm,
         "monsters": monsters, **({"npcs": actors} if actors else {}),
         "sources": sources, "outputs": outputs, "sharedOutputs": shared, "missing": [],
-        "notes": "Native GND/RSW/GAT map, " + ("user-supplied minimap" if minimap_path else "client minimap") +
+        "notes": ("Native GND/RSW/GAT floors placed side by side, " if plan else "Native GND/RSW/GAT map, ") + ("user-supplied minimap" if minimap_path else "client minimap") +
                  (", shared BGM" if shared_bgm else ", the map's own BGM") +
                  ", SPR pixels (indexed and truecolor) and ACT timing. "
-                 "Lossless packing only; no generated artwork or custom recoloring."})
+                 "Lossless packing only; no generated artwork or custom recoloring."
+                 + (" Plain black ceiling masks are left out." if drop_black else "")})
     print(json.dumps({"map": report, "bgm": shared_bgm or track, "monsters": monsters}, ensure_ascii=False))
 

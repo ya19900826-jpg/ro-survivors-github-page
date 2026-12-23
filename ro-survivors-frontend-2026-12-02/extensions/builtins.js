@@ -1,3 +1,4 @@
+import { shellPtBR } from "../standalone-pt-br.js";
 import { PYRAMID_MONSTERS, PYRAMID_NAMES_ZH, PYRAMID_GEAR_SOURCES } from "../standalone-pyramid.js";
 import { ORC_VILLAGE_MONSTERS, ORC_VILLAGE_NAMES_ZH, ORC_VILLAGE_GEAR_SOURCES } from "../standalone-orc-village.js";
 import { LABYRINTH_MONSTERS, LABYRINTH_NAMES_ZH, LABYRINTH_GEAR_SOURCES } from "../standalone-labyrinth.js";
@@ -8,6 +9,7 @@ import { ANT_HELL_MONSTERS, ANT_HELL_TEXT } from "../standalone-ant-hell.js";
 import { XMAS_MONSTERS, XMAS_TRANSLATIONS, XMAS_GEAR_DROPS } from "../standalone-xmas.js";
 
 export const builtins = [
+  { id: "standalone-ui", apiVersion: 1, monsters: [], translations: { "pt-BR": shellPtBR } },
   {
     id: "pyramid", apiVersion: 1, monsters: PYRAMID_MONSTERS,
     translations: { "zh-TW": PYRAMID_NAMES_ZH }, gearSources: PYRAMID_GEAR_SOURCES,

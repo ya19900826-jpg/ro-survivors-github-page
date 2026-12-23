@@ -9,6 +9,7 @@
   <link rel="icon" href="./favicon-ro-64.png">
   <link rel="stylesheet" href="./admin.css">
   <link rel="stylesheet" href="./war.css">
+  <link rel="stylesheet" href="./guilds.css">
   <script type="module" src="./admin.js"></script>
 </head>
 <body>
@@ -44,10 +45,53 @@
   </main>
   <nav id="sections" class="shell" aria-label="管理功能" hidden>
     <button id="emblems-page" aria-pressed="true">會徽管理</button>
+    <button id="guilds-page" aria-pressed="false">公會總覽</button>
     <button id="war-page" aria-pressed="false">公會戰管理</button>
     <button id="shared-boss-page" aria-pressed="false">世界王管理</button>
     <button id="boss-page" aria-pressed="false">副本王管理</button>
   </nav>
+  <main id="guilds" class="shell" hidden>
+    <div class="title">
+      <h1>公會總覽</h1>
+      <div class="tools"><span id="g-synced"></span><button id="g-refresh">重新整理</button></div>
+    </div>
+    <div class="g-bar">
+      <p id="g-totals"></p>
+      <label>排序 <select id="g-sort">
+        <option value="level">公會等級</option>
+        <option value="merit">累積戰功</option>
+        <option value="members">成員人數</option>
+        <option value="newest">最新成立</option>
+      </select></label>
+      <form id="g-search" role="search">
+        <input type="search" maxlength="32" id="g-query" aria-label="搜尋公會名稱" placeholder="搜尋公會名稱" autocomplete="off">
+      </form>
+    </div>
+    <p id="g-status" role="status"></p>
+    <div id="g-workspace">
+      <section id="g-list" aria-label="公會清單" hidden>
+        <div class="list-head"><strong>公會</strong><span id="g-range"></span></div>
+        <div id="g-items"></div>
+        <div id="g-pager" hidden>
+          <button id="g-prev">上一頁</button><span id="g-pages"></span><button id="g-next">下一頁</button>
+        </div>
+      </section>
+      <section id="g-detail" aria-label="公會詳情" hidden>
+        <button id="g-back">‹ 返回清單</button>
+        <div id="g-head"><span id="g-crest"></span><h2 id="g-name" tabindex="-1"></h2></div>
+        <dl id="g-stats"></dl>
+        <h3 id="g-count"></h3>
+        <table>
+          <thead><tr><th scope="col">成員</th><th scope="col">職位</th><th scope="col">最後遊玩角色</th><th scope="col">加入日期</th><th scope="col">最後上線</th></tr></thead>
+          <tbody id="g-members"></tbody>
+        </table>
+      </section>
+      <section id="g-empty" hidden>
+        <img src="./poring.png" width="53" height="53" alt="">
+        <h2 id="g-empty-title"></h2>
+      </section>
+    </div>
+  </main>
   <main id="war" class="shell" hidden>
     <div class="title">
       <h1 id="war-title">公會戰管理</h1>
