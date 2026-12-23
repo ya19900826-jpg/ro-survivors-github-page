@@ -116,6 +116,14 @@ test("victories before 4:30 add 25%, 4:30 through 5:00 preserve HP, and later vi
   assert.equal(defeated(10, 727400), 582000);
 });
 
+test("the target time and both HP steps can be changed", () => {
+  const next = (minutes, options) => nextWorldBossPool(100000, { result: "defeated", minutes, share: 0, goal: 10, grow: .5, shrink: .1, ...options });
+  assert.deepEqual([8.99, 9, 10, 10.01].map(minutes => next(minutes)), [150000, 100000, 100000, 90000]);
+  assert.deepEqual([next(1, { grow: 0 }), next(20, { shrink: 0 })], [100000, 100000]);
+  assert.equal(next(30, { result: "escaped", share: .05 }), 95000);
+  assert.equal(next(30, { result: "escaped", share: .8 }), 90000);
+});
+
 test("phases, points and reports follow the design", () => {
   assert.deepEqual([1, .67, .66, .34, .33, 0].map(worldBossPhase), [1, 1, 2, 2, 3, 3]);
   assert.equal(worldBossPoints(500, 1000), 500);
@@ -135,13 +143,16 @@ test("phases, points and reports follow the design", () => {
 });
 
 test("the rate rises linearly with event time and stops rising at 300 real seconds", () => {
-  assert.deepEqual([-1, 0, 75, 150, 225, 300, 600].map(worldBossPointsPerSecond),
+  assert.deepEqual([-1, 0, 75, 150, 225, 300, 600].map(secs => worldBossPointsPerSecond(secs)),
     [220, 220, 240, 260, 280, 300, 300]);
   assert.equal(worldBossPointLimit(-2000, 0), 0);
   assert.equal(worldBossPointLimit(149000, 151000), 520);
   assert.equal(worldBossPointLimit(300000, 302000), 600);
   assert.ok(Math.abs(worldBossPointLimit(299000, 301000) - (600 - 2 / 15)) < 1e-9);
   assert.equal(worldBossPointLimit(0, 300000), 78000);
+  const rate = { first: 100, max: 500, ramp: 120 };
+  assert.deepEqual([0, 60, 120, 900].map(secs => worldBossPointsPerSecond(secs, rate)), [100, 300, 500, 500]);
+  assert.equal(worldBossPointLimit(0, 180000, rate), 36000 + 30000);
 });
 
 test("full two-second batches agree with the integrated cap on the leaderboard and result screen", async () => {

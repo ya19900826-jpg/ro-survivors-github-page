@@ -34,7 +34,11 @@ window.__lootTest={
   W.runCards=Object.keys(Zt).slice(0,1);
   DC(W,!1,null,st(c.id),()=>{});
   return {gear:gear.map(id=>to(id,'')),card:jt(W.runCards[0])};
- }
+ },
+ settle(){ve('gameover');W.state='play';W.runLoot=[{id:1964,quality:4,affixes:[],ilvl:68,tier:4}];W.runCards=[];Pc(!0);},
+ bag:()=>Pt().inventory.map(item=>item.itemId),
+ town:()=>!!ce&&!W&&document.getElementById('loading').classList.contains('hidden'),
+ update:()=>Bb()
 };`;
 
 let browser;
@@ -90,6 +94,30 @@ try {
     assert.equal(await page.locator("#npc-name").textContent(), names.gear[1]);
     assert.equal(await page.locator("#npc-text .tip-icon").count(), 1);
     assert.equal(await page.locator(".tooltip.item-tip:not(.hidden)").count(), 0);
+    assert.deepEqual(errors, []);
+  }
+
+  // A new version is offered in town right after a run. While the device cannot
+  // store the loot, accepting the update must keep the page, not lose the item.
+  {
+    const { page, errors } = await open("", { width: 1280, height: 900 });
+    await page.evaluate(() => {
+      window.transaction = IDBDatabase.prototype.transaction;
+      IDBDatabase.prototype.transaction = () => { throw new DOMException("Connection lost", "UnknownError"); };
+      window.__lootTest.settle();
+    });
+    await page.locator("#btn-restart").click();
+    await page.waitForFunction(() => window.__lootTest.town(), undefined, { timeout: 60000 });
+    await page.evaluate(() => { window.samePage = true; window.__lootTest.update(); });
+    const update = page.locator("#npc-options button.primary");
+    await update.click();
+    await page.locator("#npc-name").getByText("進度尚未存好").waitFor();
+    await page.screenshot({ path: fileURLToPath(new URL("unsaved.png", artifacts)) });
+    assert.equal(await page.evaluate(() => window.samePage), true);
+    await page.evaluate(() => { IDBDatabase.prototype.transaction = window.transaction; });
+    await Promise.all([page.waitForEvent("load"), update.click()]);
+    await page.waitForFunction(() => window.__lootTest && !document.querySelector("#sp-play").disabled, undefined, { timeout: 60000 });
+    assert.ok((await page.evaluate(() => window.__lootTest.bag())).includes(1964), "the loot survives the update");
     assert.deepEqual(errors, []);
   }
   console.log("gameover loot details ok");

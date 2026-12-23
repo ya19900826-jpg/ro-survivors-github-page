@@ -16,7 +16,7 @@ const controller = `
 const NC=false,y4=false,initialScene=new URL(location.href).searchParams.get('scene')??'town';
 let W=initialScene==='battle'?{}:null,ce=initialScene==='town'?{}:null;window.notices=[];
 window.townSession=crypto.randomUUID();
-const d=value=>value;
+const d=value=>value,S=value=>value,progressSaved=async()=>true;
 function qe(title,text,choices){
   window.notices.push({title,text});
   const dialog=document.querySelector('#npc-dialog');

@@ -146,6 +146,18 @@ test("the dashboard sets how often she casts, how many she aims at, and her bar"
   assert.ok(casts[200] > casts[50] * 2, JSON.stringify(casts));
 });
 
+test("her bar takes no more from one fighter than the dashboard's highest rate", () => {
+  const { worldBoss, enter, run } = setup();
+  const { rules, version } = worldBoss.manage("operator", { mode: "read" });
+  worldBoss.manage("operator", { mode: "now", version, rules: { ...rules, rateFirst: 100, rateMax: 100 } });
+  const one = enter("anon:one");
+  run(30, () => one.at(HOME.x, HOME.y));
+  const before = one.frames.at(-1).bar;
+  one.at(HOME.x, HOME.y, { points: 400 });
+  run(1);
+  assert.ok(Math.abs(before - one.frames.at(-1).bar - .2) < .001, "two seconds of 100 points");
+});
+
 test("her bar scales with the fighters and pays each one a fifth of their part", () => {
   const { clock, arena, enter, run } = setup();
   const a = enter("anon:a"), b = enter("anon:b"), idle = enter("anon:idle");

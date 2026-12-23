@@ -186,6 +186,44 @@ try {
   assert.deepEqual(await snapshot(failed, [bag, roster]), {[bag]: '{"kafra":555}', [roster]: "[]"});
   await failed.context().close();
 
+  // Mobile browsers drop the connection of a background tab. The next write
+  // reopens it. While that is impossible, an update must not reload the page.
+  const dropped = await profile();
+  await load(dropped);
+  const saved = limit => dropped.evaluate(async limit =>
+    (await import("./save-storage.js")).progressSaved(window.progress, limit), limit);
+  await dropped.evaluate(async bag => {
+    window.progress.setItem(bag, '{"kafra":1}');
+    await window.progress.flush();
+    const transaction = window.transaction = IDBDatabase.prototype.transaction;
+    let first;
+    IDBDatabase.prototype.transaction = function(...args) {
+      first ??= this;
+      if (this === first) throw new DOMException("Connection to Indexed Database server lost", "UnknownError");
+      return transaction.apply(this, args);
+    };
+    window.progress.setItem(bag, '{"kafra":2}');
+  }, bag);
+  assert.equal(await saved(), true);
+  assert.equal(await dropped.getByRole("alert").count(), 0, "a reopened connection needs no warning");
+  await dropped.evaluate(bag => {
+    IDBDatabase.prototype.transaction = () => { throw new DOMException("Unavailable", "UnknownError"); };
+    window.progress.setItem(bag, '{"kafra":3}');
+  }, bag);
+  assert.equal(await saved(), false);
+  await dropped.evaluate(() => { IDBDatabase.prototype.transaction = window.transaction; });
+  assert.equal(await saved(), true);
+  await dropped.evaluate(bag => {
+    IDBFactory.prototype.open = () => ({});
+    IDBDatabase.prototype.transaction = () => ({objectStore: () => ({get: () => ({})})});
+    window.progress.setItem(bag, '{"kafra":4}');
+  }, bag);
+  assert.equal(await saved(200), false, "a stalled database is a failure, not an endless wait");
+  await dropped.reload();
+  await load(dropped);
+  assert.equal(await dropped.evaluate(key => window.progress.getItem(key), bag), '{"kafra":3}');
+  await dropped.context().close();
+
   // A tab changing its active account cannot redirect another tab's writes.
   const first = await profile();
   const second = await first.context().newPage();

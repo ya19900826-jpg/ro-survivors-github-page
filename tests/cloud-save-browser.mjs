@@ -980,6 +980,20 @@ async function verifyProtectedSync(base) {
   assert.equal(await lastRestoreBackup(page), "LocalOnly");
   assert.deepEqual(writes.slice(3), ["CheckpointThree", "BeforeReload", "AfterReload", "CheckpointFour"]);
 
+  console.log("Keeping uploaded progress that the device itself could not store");
+  await page.evaluate(() => {
+    IDBDatabase.prototype.transaction = () => { throw new DOMException("Connection lost", "UnknownError"); };
+  });
+  const uploaded = page.waitForResponse(response => response.url().endsWith("/rpc/ro_cloud_commit"), {timeout: 8000});
+  await checkpoint("OnlyInCloud");
+  await uploaded;
+  await expectSynced();
+  await page.reload({waitUntil: "domcontentloaded"});
+  await page.locator("#slots").getByText("OnlyInCloud").waitFor({timeout: 12000});
+  await expectSynced();
+  assert.equal(await storedName(page), "OnlyInCloud");
+  assert.equal(row.save.data[charactersKey][0].name, "OnlyInCloud", "the older local save must not replace the cloud");
+
   console.log("Uploading only the local changes on the next login");
   writes.length = 0;
   await setName(page, "LocalNewer");
@@ -1035,7 +1049,7 @@ async function verifyProtectedSync(base) {
     await page.evaluate(() => sessionStorage.setItem("stall-history", "1"));
   }
   await page.evaluate(() => { delete indexedDB.open; });
-  assert.equal(await lastRestoreBackup(page), "LocalOnly", "existing backups must survive a failed write");
+  assert.equal(await lastRestoreBackup(page), "OtherDevice", "existing backups must survive a failed write");
   assert.deepEqual(writes, ["LocalNewer"]);
   await page.context().close();
 }

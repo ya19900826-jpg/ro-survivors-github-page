@@ -1,4 +1,4 @@
-import {bossWindow,completeBossRules,initialBossRules,manualBoss,strengthOf,validBossRules} from "./world-boss-settings.mjs";
+import {bossWindow,completeBossRules,initialBossRules,manualBoss,rateOf,strengthOf,tuningOf,validBossRules} from "./world-boss-settings.mjs";
 import { logContributions, mergeContributions, recordContribution } from "./world-boss-contributions.mjs";
 import { readFileSync, writeFileSync, renameSync } from "node:fs";
 import { createWorldBossHistory } from "./world-boss-history.mjs";
@@ -148,7 +148,7 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
     if (result === "defeated") event.rankWinners = ranked.slice(0, rewards.rankLimit)
       .map(({ key, active }, index) => ({ key, run: active, rank: index + 1 }));
     say(result, at, player, event.lastHit ? { reward: event.lastHit.reward } : {});
-    const outcome = { result, minutes: (at - event.startsAt) / 6e4, share: worldBossShare(event.left, event.max), players: ranked.length };
+    const outcome = { result, minutes: (at - event.startsAt) / 6e4, share: worldBossShare(event.left, event.max), players: ranked.length, ...tuningOf(ctl.rules) };
     if (event.part) ctl.adaptivePart = nextWorldBossPool(event.part, { ...outcome, min: WORLD_BOSS_MIN_PART });
     else ctl.adaptive = nextWorldBossPool(event.max, outcome);
     pool=nextPool();
@@ -399,7 +399,7 @@ export function createWorldBoss({ now = Date.now, times = WORLD_BOSS_DEFAULT_TIM
     // Idle clients only poll for status. Never credit more than the latest
     // report interval or reuse any part of a previous report across runs.
     const from = Math.max(player.lastReportAt, at - WORLD_BOSS_REPORT_SECS * 1000);
-    const limit = worldBossPointLimit(from - event.startsAt, at - event.startsAt);
+    const limit = worldBossPointLimit(from - event.startsAt, at - event.startsAt, rateOf(ctl.rules));
     player.lastReportAt = Math.max(player.lastReportAt, at);
     const accepted = Math.max(0, Math.min(points, limit));
     run.lastAccepted = accepted;

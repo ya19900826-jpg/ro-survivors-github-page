@@ -26,6 +26,7 @@
     "test:inventory": "node tests/inventory-browser.mjs && node tests/inventory-skills-browser.mjs",
     "test:gameover-loot": "node tests/gameover-loot-browser.mjs",
     "test:battle-controls": "node --test tests/battle-controls.test.mjs && node tests/battle-controls-browser.mjs",
+    "test:tower-defense": "node --test tests/standalone-tower-defense.test.mjs && node tests/tower-defense-browser.mjs",
     "test:skill-test": "node tests/skill-test-browser.mjs",
     "test:revive": "node --test tests/standalone-revive-perk.test.mjs && node tests/revive-perk-browser.mjs",
     "test:guild-war": "node scripts/build-guild-war-catalog.mjs --check && node tests/game-friends-browser.mjs --guilds --war",

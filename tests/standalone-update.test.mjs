@@ -23,6 +23,7 @@ function fixture(scene = "town", { running = "1.0.0", next = "1.1.0" } = {}) {
   const document = { ...target(), visibilityState: "visible", dialogHidden: true, getElementById() { return { classList: { contains: () => this.dialogHidden } }; } };
   const window = { ...target() };
   const context = {
+    progressSaved: async () => context.saved, saved: true, S: (_es, _en, zh) => zh,
     NC: false, y4: false, W: scene === "battle" ? {} : null, ce: scene === "town" ? {} : null,
     navigator: { serviceWorker, onLine: true }, document, window, MessageChannel,
     d: value => value, qe: (...args) => notices.push(args), location: { reload() { reloads.push(true); } },
@@ -95,8 +96,10 @@ test("a first visit skips only the initial service-worker takeover, not every fu
   serviceWorker.listeners.get("controllerchange")();
   assert.equal(f.reloads.length, 0, "first installation does not reload the page");
   serviceWorker.listeners.get("controllerchange")();
+  await settle();
   assert.equal(f.reloads.length, 1, "a later activated update reloads even on the same first visit");
   serviceWorker.listeners.get("controllerchange")();
+  await settle();
   assert.equal(f.reloads.length, 1, "one activation produces one reload");
 });
 
@@ -122,6 +125,7 @@ test("activation in another tab keeps the town running until its own player acce
   assert.equal(f.reloads.length, 0);
   assert.equal(f.notices.length, 1);
   f.notices[0][2][1].run();
+  await settle();
   assert.equal(f.reloads.length, 1, "an already active update reloads only after this player's confirmation");
 });
 
@@ -131,11 +135,13 @@ test("a waiting update reloads the consenting town only after activation", async
   f.context.__pwa.notify(f.worker);
   await settle();
   f.notices[0][2][1].run();
+  await settle();
   assert.deepEqual(f.messages, ["skip-waiting"]);
   assert.equal(f.reloads.length, 0);
   f.worker.state = "activated";
   f.context.navigator.serviceWorker.controller = f.worker;
   f.context.navigator.serviceWorker.listeners.get("controllerchange")();
+  await settle();
   assert.equal(f.reloads.length, 1);
 });
 
@@ -187,4 +193,57 @@ test("an unknown release (an older worker or no answer) still announces the upda
     await settle();
     assert.equal(f.notices.length, 1, `running=${running} next=${next}`);
   }
+});
+
+test("an update never reloads while the latest loot is missing from the disk", async () => {
+  const f = fixture();
+  await f.context.__pwa.register();
+  f.context.__pwa.notify(f.worker);
+  await settle();
+  f.context.saved = false;
+  f.notices[0][2][1].run();
+  await settle();
+  assert.equal(f.reloads.length, 0);
+  assert.deepEqual(f.messages, [], "the new version is not activated either");
+  assert.equal(f.notices.length, 2);
+  assert.equal(f.notices[1][0], "進度尚未存好");
+  // Retry works as soon as the write succeeds.
+  f.context.saved = true;
+  f.notices[1][2][1].run();
+  await settle();
+  assert.deepEqual(f.messages, ["skip-waiting"]);
+  // A write can also start failing between accepting and activation.
+  f.context.saved = false;
+  f.worker.state = "activated";
+  f.context.navigator.serviceWorker.controller = f.worker;
+  f.context.navigator.serviceWorker.listeners.get("controllerchange")();
+  await settle();
+  assert.equal(f.reloads.length, 0);
+  assert.equal(f.notices.length, 3);
+  f.context.saved = true;
+  f.notices[2][2][1].run();
+  await settle();
+  assert.equal(f.reloads.length, 1);
+});
+
+test("a battle started after accepting the update finishes before the reload", async () => {
+  const f = fixture();
+  await f.context.__pwa.register();
+  f.context.__pwa.notify(f.worker);
+  await settle();
+  f.notices[0][2][1].run();
+  await settle();
+  f.context.W = {}; f.context.ce = null;
+  f.worker.state = "activated";
+  f.context.navigator.serviceWorker.controller = f.worker;
+  f.context.navigator.serviceWorker.listeners.get("controllerchange")();
+  await settle();
+  assert.equal(f.reloads.length, 0);
+  assert.equal(f.notices.length, 1);
+  f.context.W = null; f.context.ce = {};
+  f.timers.at(-1).callback();
+  assert.equal(f.notices.length, 2, "the notice returns in town");
+  f.notices[1][2][1].run();
+  await settle();
+  assert.equal(f.reloads.length, 1);
 });

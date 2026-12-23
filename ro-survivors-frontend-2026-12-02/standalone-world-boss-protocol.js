@@ -131,21 +131,25 @@ export function worldBossPoints(damage, maxHp) {
   return maxHp > 0 && damage > 0 ? damage / maxHp * WORLD_BOSS_POINTS_PER_BAR : 0;
 }
 
-export function worldBossPointsPerSecond(elapsedSecs) {
-  const progress = Math.max(0, Math.min(1, elapsedSecs / WORLD_BOSS_RAMP_SECS));
-  return WORLD_BOSS_INITIAL_POINTS_PER_SEC + (WORLD_BOSS_MAX_POINTS_PER_SEC - WORLD_BOSS_INITIAL_POINTS_PER_SEC) * progress;
+// The dashboard can change all three: first and max in points, ramp in seconds.
+export const WORLD_BOSS_RATE = Object.freeze({
+  first: WORLD_BOSS_INITIAL_POINTS_PER_SEC, max: WORLD_BOSS_MAX_POINTS_PER_SEC, ramp: WORLD_BOSS_RAMP_SECS,
+});
+export function worldBossPointsPerSecond(elapsedSecs, { first, max, ramp } = WORLD_BOSS_RATE) {
+  const progress = Math.max(0, Math.min(1, elapsedSecs / ramp));
+  return first + (max - first) * progress;
 }
 
 // Integrate over one reporting interval in milliseconds since event start.
 // The midpoint is the exact average for the linear part. Split off any time
-// beyond the ramp so crossing the 300-second boundary is counted correctly.
-export function worldBossPointLimit(fromMs, toMs) {
+// beyond the ramp so crossing its end is counted correctly.
+export function worldBossPointLimit(fromMs, toMs, rate = WORLD_BOSS_RATE) {
   const start = Math.max(0, fromMs);
   if (toMs <= start) return 0;
-  const rampMs = Math.max(0, Math.min(toMs, WORLD_BOSS_RAMP_SECS * 1000) - start);
+  const rampMs = Math.max(0, Math.min(toMs, rate.ramp * 1000) - start);
   const flatMs = toMs - start - rampMs;
-  const average = worldBossPointsPerSecond((start + rampMs / 2) / 1000);
-  return (rampMs * average + flatMs * WORLD_BOSS_MAX_POINTS_PER_SEC) / 1000;
+  const average = worldBossPointsPerSecond((start + rampMs / 2) / 1000, rate);
+  return (rampMs * average + flatMs * rate.max) / 1000;
 }
 
 // Summing fractional reports can leave a whole point just below an integer.
@@ -179,19 +183,22 @@ export function validWorldBossRequest(value) {
   return { ...request, run: value.run, seq: value.seq, points: value.points, burrows };
 }
 
+// How the next pool follows from a hunt: beaten sooner than 90% of goal minutes
+// it grows, later than goal it shrinks. The dashboard can change all three.
+export const WORLD_BOSS_TUNING = Object.freeze({ goal: 5, grow: .25, shrink: .2 });
 // Measure real minutes from the event opening, independent of the hunt window.
-export function nextWorldBossPool(pool, { result, minutes, share, players = 1, min = WORLD_BOSS_MIN_POOL }) {
+export function nextWorldBossPool(pool, { result, minutes, share, players = 1, min = WORLD_BOSS_MIN_POOL, goal = WORLD_BOSS_TUNING.goal, grow = WORLD_BOSS_TUNING.grow, shrink = WORLD_BOSS_TUNING.shrink }) {
   let next = pool;
   if (result === "defeated") {
-    if (minutes < 4.5) next = pool * 1.25;
-    else if (minutes <= 5) {
-      // Keep the exact pool from 4:30 through 5:00, even for non-round starting HP.
+    if (minutes < goal * .9) next = pool * (1 + grow);
+    else if (minutes <= goal) {
+      // Keep the exact pool in between (by default 4:30 through 5:00), even for non-round starting HP.
       return Math.max(min, pool);
     } else {
-      // Round up to a hundred so the reduction never exceeds 20%.
-      next = Math.ceil(pool * .8 / 100) * 100;
+      // Round up to a hundred so the reduction never exceeds shrink.
+      next = Math.ceil(pool * (1 - shrink) / 100) * 100;
     }
-  } else if (result === "escaped" && players > 0) next = pool * Math.max(.8, 1 - share);
+  } else if (result === "escaped" && players > 0) next = pool * Math.max(1 - shrink, 1 - share);
   return Math.max(min, Math.round(next / 100) * 100);
 }
 

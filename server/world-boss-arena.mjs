@@ -122,7 +122,8 @@ function createMap(id, { now, random, cap }) {
     if (player.face !== value.face || player.state !== value.state || Math.abs(player.hp - value.hp) > .01 || !was) player.dirty = true;
     player.face = value.face; player.state = value.state; player.hp = value.hp;
     // Two seconds of the reporting limit may arrive at once, never more.
-    player.allowance = Math.min(WORLD_BOSS_MAX_POINTS_PER_SEC * 2, player.allowance + (at - player.allowanceAt) / 1000 * WORLD_BOSS_MAX_POINTS_PER_SEC);
+    const rate = strength?.rate ?? WORLD_BOSS_MAX_POINTS_PER_SEC;
+    player.allowance = Math.min(rate * 2, player.allowance + (at - player.allowanceAt) / 1000 * rate);
     player.allowanceAt = at;
     const dealt = player.total === null ? 0 : Math.max(0, value.points - player.total);
     player.total = value.points;

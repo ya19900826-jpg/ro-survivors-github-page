@@ -1,0 +1,1188 @@
+// Goblin Camp Defense: squad selection, battlefield and controls. The rules live
+// in standalone-tower-defense-rules.js. The game hands over its engine as `kit`,
+// so this file never reads or writes a character, a run or a reward.
+import {
+  COLS, DEFENSE_MAP, DEPLOY_LIMIT, DefenseBattle, ENEMIES, FACINGS, LIVES, MERCENARIES, ROLES, ROUTES, ROWS,
+  SKILLS, SQUAD_LIMIT, operatorFrom, rangeTiles, suggestSquad, tileAt,
+} from "./standalone-tower-defense-rules.js";
+
+const TILE = 96, HIGH = 34, FLY = 46;
+// A flat clearing of the goblin camp with no trees over the board, in map cells.
+const CENTER = [154, 130];
+export const DEFENSE_MAP_ID = "goblin_camp";
+const ROLE_NAMES = {
+  vanguard: ["Vanguard", "先鋒"], guard: ["Guard", "近衛"], defender: ["Defender", "重裝"], specialist: ["Specialist", "特種"],
+  sniper: ["Sniper", "狙擊"], caster: ["Caster", "術師"], medic: ["Medic", "醫療"],
+};
+const ROLE_NOTES = {
+  vanguard: ["Cheap. Earns deployment points with every kill.", "費用低，擊倒敵人會回復部署費用。"],
+  guard: ["Hits two enemies at once.", "同時攻擊兩名敵人。"],
+  defender: ["Holds back up to three enemies.", "可同時擋下三名敵人。"],
+  specialist: ["Fast attacks and a short redeployment time.", "攻擊快，再部署時間短。"],
+  sniper: ["Long range. Shoots flyers first.", "射程遠，優先攻擊空中敵人。"],
+  caster: ["Area magic that ignores armor.", "範圍魔法，無視防禦。"],
+  medic: ["Heals allies in range.", "治療範圍內的隊友。"],
+};
+const SKILL_NOTES = {
+  bash: ["A heavy blow. Restores 6 deployment points.", "重擊一名敵人，並回復 6 點部署費用。"],
+  crazy_uproar: ["Restores 12 deployment points.", "立即回復 12 點部署費用。"],
+  bowling_bash: ["For 8 s, stronger blows hit every enemy in range.", "8 秒內攻擊加強，並命中範圍內所有敵人。"],
+  asura_strike: ["One devastating blow.", "對一名敵人造成毀滅性的一擊。"],
+  auto_guard: ["Takes 60% less damage for 10 s.", "10 秒內受到的傷害減少 60%。"],
+  sonic_blow: ["A burst of blows on one enemy.", "對一名敵人造成大量傷害。"],
+  double_strafe: ["Attacks twice for 10 s.", "10 秒內每次攻擊射出兩發。"],
+  storm_gust: ["Hits and slows every enemy in range.", "連續攻擊範圍內所有敵人並使其減速。"],
+  sanctuary: ["Heals all allies in range for 8 s.", "8 秒內持續治療範圍內所有隊友。"],
+};
+
+const element = (tag, className, text) => {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+};
+const button = (className, text, onclick) => {
+  const node = element("button", className, text);
+  node.type = "button";
+  node.onclick = onclick;
+  return node;
+};
+const clock = seconds => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
+
+// The record is a convenience for this device, so a broken or full storage
+// must never stop the game.
+export function readRecord(storage, key) {
+  try {
+    const { stars = 0, lives = 0, squad = [] } = JSON.parse(storage.getItem(key)) ?? {};
+    return {
+      stars: Number.isInteger(stars) && stars >= 0 && stars <= 3 ? stars : 0,
+      lives: Number.isInteger(lives) && lives >= 0 && lives <= LIVES ? lives : 0,
+      squad: Array.isArray(squad) ? squad.filter(id => typeof id === "string").slice(0, SQUAD_LIMIT) : [],
+    };
+  } catch { return { stars: 0, lives: 0, squad: [] }; }
+}
+export function writeRecord(storage, key, change) {
+  const old = readRecord(storage, key);
+  const next = { ...old, ...change, stars: Math.max(old.stars, change.stars ?? 0), lives: Math.max(old.lives, change.lives ?? 0) };
+  try { storage.setItem(key, JSON.stringify(next)); } catch { /* Private browsing or a full disk. */ }
+  return next;
+}
+
+// `roster` holds { id, name, job, jobName, stats, classDef, sprite, look, equip }.
+export function buildOperators(kit, roster) {
+  const own = roster.map(hero => ({ ...hero, rules: operatorFrom(hero) }));
+  const hired = MERCENARIES.map(merc => {
+    const jobName = kit.jobName(merc.job, merc.look.gender);
+    const name = kit.text(`Hired ${jobName}`, `傭兵${jobName}`);
+    return { ...merc, name, jobName, classDef: kit.classDef(merc.job), sprite: merc.job, rules: operatorFrom({ id: merc.id, name, job: merc.job }) };
+  });
+  return [...own, ...hired];
+}
+
+async function drawPortrait(kit, canvas, operator) {
+  operator.parts ??= kit.parts(operator.sprite, operator.look, operator.equip);
+  try {
+    const parts = await operator.parts, c = canvas.getContext("2d");
+    c.imageSmoothingEnabled = false;
+    c.clearRect(0, 0, canvas.width, canvas.height);
+    kit.drawCharacter(c, parts, "idle", 0, 0, canvas.width / 2, canvas.height - 8, 1);
+  } catch { operator.parts = null; /* Loaded again on departure, where a failure is reported. */ }
+}
+
+export function openDefenseSquad(kit, roster, onStart) {
+  const T = kit.text, operators = buildOperators(kit, roster);
+  const record = readRecord(kit.storage, kit.recordKey);
+  const known = new Set(operators.map(op => op.id));
+  const remembered = record.squad.filter(id => known.has(id));
+  let squad = remembered.length ? remembered : suggestSquad(operators.map(op => op.rules));
+  document.getElementById("td-squad")?.remove();
+  const overlay = element("div", "overlay td-squad");
+  overlay.id = "td-squad";
+  const panel = element("div", "ro-window td-squad-window");
+  panel.setAttribute("role", "dialog");
+  panel.setAttribute("aria-modal", "true");
+  panel.setAttribute("aria-labelledby", "td-squad-title");
+  const title = element("div", "ro-title", T("Goblin Camp Defense · Squad", "哥布靈營地防衛戰 · 編隊"));
+  title.id = "td-squad-title";
+  const body = element("div", "td-squad-body"), actions = element("div", "ro-actions td-squad-actions");
+  const count = element("b", "td-squad-count");
+  count.setAttribute("aria-live", "polite");
+  const cards = new Map();
+  const stats = (...values) => {
+    const line = element("small", "td-pick-stats");
+    line.append(...values.map(value => element("span", "", value)));
+    return line;
+  };
+  const section = (heading, note, list) => {
+    if (!list.length) return;
+    const head = element("div", "td-squad-head");
+    head.append(element("b", "", heading), element("small", "", note));
+    const grid = element("div", "td-squad-grid");
+    for (const op of list) {
+      const { rules } = op, card = button("td-pick", undefined, () => {
+        if (squad.includes(op.id)) squad = squad.filter(id => id !== op.id);
+        else if (squad.length < SQUAD_LIMIT) squad = [...squad, op.id];
+        else return;
+        update();
+      });
+      card.dataset.id = op.id;
+      const canvas = element("canvas");
+      canvas.width = 84; canvas.height = 108;
+      const info = element("span", "td-pick-info");
+      const role = element("span", `td-role ${rules.role}`, T(...ROLE_NAMES[rules.role]));
+      info.append(element("b", "", op.name), element("small", "", op.jobName), role,
+        stats(T(`HP ${rules.maxHp}`, `生命 ${rules.maxHp}`), T(`ATK ${rules.atk}`, `攻擊 ${rules.atk}`)),
+        stats(T(`Cost ${rules.cost}`, `費用 ${rules.cost}`), T(`Block ${rules.block}`, `阻擋 ${rules.block}`)));
+      card.append(canvas, info);
+      card.title = T(...ROLE_NOTES[rules.role]);
+      grid.append(card);
+      cards.set(op.id, card);
+      void drawPortrait(kit, canvas, op);
+    }
+    body.append(head, grid);
+  };
+  body.append(element("p", "td-squad-note", T(
+    "Goblins come down two roads. Place fighters on the road to block them and archers, mages and healers on the high ground.",
+    "哥布靈會從兩條路進攻。近戰部署在道路上擋人，弓箭手、法師與補師部署在高台。")));
+  section(T("Your characters", "你的角色"), T("Attributes, equipment, refinement and cards all count.", "素質、裝備、精煉與卡片都會套用"), operators.filter(op => op.rules.own));
+  section(T("Mercenaries", "傭兵"), T("Fixed stats, free to hire.", "固定數值，免費支援"), operators.filter(op => !op.rules.own));
+  const start = button("ro-btn primary", T("Depart", "出發"), () => {
+    writeRecord(kit.storage, kit.recordKey, { squad });
+    close();
+    onStart(squad.map(id => operators.find(op => op.id === id)));
+  });
+  function update() {
+    for (const [id, card] of cards) {
+      const chosen = squad.includes(id);
+      card.setAttribute("aria-pressed", chosen);
+      card.classList.toggle("full", !chosen && squad.length >= SQUAD_LIMIT);
+    }
+    count.textContent = T(`Squad ${squad.length}/${SQUAD_LIMIT}`, `已選 ${squad.length}/${SQUAD_LIMIT}`);
+    start.disabled = !squad.length;
+  }
+  const close = () => { window.removeEventListener("keydown", keys, true); overlay.remove(); };
+  const keys = event => {
+    if (event.key !== "Escape") return event.stopPropagation();
+    event.preventDefault(); event.stopImmediatePropagation(); close();
+  };
+  actions.append(button("ro-btn", T("Cancel", "取消"), close),
+    button("ro-btn", T("Suggest", "自動編隊"), () => { squad = suggestSquad(operators.map(op => op.rules)); update(); }),
+    count, start);
+  panel.append(title, body, actions);
+  overlay.append(panel);
+  document.body.append(overlay);
+  window.addEventListener("keydown", keys, true);
+  update();
+  start.focus();
+  return close;
+}
+
+// ---- Battlefield -------------------------------------------------------------
+
+function paintBoard(canvas) {
+  const size = canvas.width / COLS, c = canvas.getContext("2d");
+  let seed = 17;
+  const random = () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296;
+  for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+    const kind = tileAt(x, y), left = x * size, top = y * size;
+    if (kind === ".") continue;
+    const high = kind === "#";
+    c.fillStyle = high ? "#a99c86" : "rgba(122, 88, 52, .72)";
+    c.fillRect(left, top, size, size);
+    for (let i = 0; i < 46; i++) {
+      c.fillStyle = random() < .5 ? "rgba(255, 240, 205, .13)" : "rgba(45, 28, 12, .15)";
+      c.fillRect(left + random() * (size - 7), top + random() * (size - 5), 2 + random() * 6, 1 + random() * 4);
+    }
+    if (high) {
+      c.strokeStyle = "rgba(60, 48, 34, .55)";
+      c.lineWidth = 2;
+      c.beginPath();
+      c.moveTo(left, top + size / 2); c.lineTo(left + size, top + size / 2);
+      c.moveTo(left + size * .36, top); c.lineTo(left + size * .36, top + size / 2);
+      c.moveTo(left + size * .68, top + size / 2); c.lineTo(left + size * .68, top + size);
+      c.stroke();
+    }
+    c.strokeStyle = high ? "#cdbf9f" : "rgba(255, 233, 178, .5)";
+    c.lineWidth = high ? 5 : 3;
+    c.strokeRect(left + 2.5, top + 2.5, size - 5, size - 5);
+    if (kind === "S" || kind === "C") {
+      c.fillStyle = kind === "S" ? "rgba(206, 52, 38, .72)" : "rgba(48, 118, 222, .74)";
+      c.fillRect(left + 5, top + 5, size - 10, size - 10);
+    }
+  }
+  // Chevrons show both routes without a separate preview.
+  c.lineCap = "round"; c.lineJoin = "round";
+  for (const [x, y, dx, dy] of new Map([ROUTES.north, ROUTES.south].flatMap(path => path.slice(1, -1).map(([x, y], i) => {
+    const [nx, ny] = path[i + 2];
+    return [`${x},${y}`, [x, y, nx - x, ny - y]];
+  }))).values()) {
+    c.save();
+    c.translate((x + .5) * size, (y + .5) * size);
+    c.rotate(Math.atan2(dy, dx));
+    c.strokeStyle = "rgba(255, 239, 196, .6)";
+    c.lineWidth = size * .07;
+    c.beginPath(); c.moveTo(-size * .08, -size * .16); c.lineTo(size * .1, 0); c.lineTo(-size * .08, size * .16);
+    c.stroke();
+    c.restore();
+  }
+}
+
+function buildBoard({ three, world, at }) {
+  const { Geometry, Attribute, Material, Mesh, DoubleSide, Texture } = three;
+  const resources = [], meshes = [];
+  const vertexShader = `
+    attribute float shade; varying vec2 vUv; varying float vShade;
+    void main() { vUv = uv; vShade = shade; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+  const fragmentShader = `
+    uniform sampler2D map; varying vec2 vUv; varying float vShade;
+    void main() { vec4 c = texture2D(map, vUv); if (c.a < 0.01) discard; gl_FragColor = vec4(c.rgb * vShade, c.a); }`;
+  const add = (canvas, quads, options, order) => {
+    const position = [], uv = [], shade = [], index = [];
+    for (const { corners, uvs, light } of quads) {
+      const first = position.length / 3;
+      corners.forEach((corner, i) => { position.push(...corner); uv.push(...uvs[i]); shade.push(light); });
+      index.push(first, first + 2, first + 1, first + 1, first + 2, first + 3);
+    }
+    const geometry = new Geometry(), texture = new Texture(canvas);
+    geometry.setAttribute("position", new Attribute(new Float32Array(position), 3));
+    geometry.setAttribute("uv", new Attribute(new Float32Array(uv), 2));
+    geometry.setAttribute("shade", new Attribute(new Float32Array(shade), 1));
+    geometry.setIndex(index);
+    texture.flipY = false;
+    texture.needsUpdate = true;
+    const material = new Material({ vertexShader, fragmentShader, uniforms: { map: { value: texture } }, side: DoubleSide, ...options });
+    const mesh = new Mesh(geometry, material);
+    mesh.frustumCulled = false;
+    mesh.renderOrder = order;
+    world.scene.add(mesh);
+    world.keep.add(mesh);
+    meshes.push(mesh);
+    resources.push(geometry, texture, material);
+    return texture;
+  };
+  // A patch of ground split in four, so it follows the terrain.
+  const top = (x, y, lift, inset = 0) => {
+    const quads = [], half = .5 - inset;
+    for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) {
+      const corners = [], uvs = [];
+      for (const [u, v] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+        const fx = -half + (i + u) * half, fy = -half + (j + v) * half, p = at(x + fx, y + fy);
+        corners.push([p.x, world.heightAt(p.x, p.y) + lift, p.y]);
+        uvs.push([(x + .5 + fx) / COLS, (y + .5 + fy) / ROWS]);
+      }
+      quads.push({ corners, uvs, light: 1 });
+    }
+    return quads;
+  };
+  const board = document.createElement("canvas");
+  board.width = COLS * 64; board.height = ROWS * 64;
+  paintBoard(board);
+  const road = [], blocks = [], marks = [];
+  for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+    const kind = tileAt(x, y);
+    marks.push(...top(x, y, (kind === "#" ? HIGH : 0) + 5, .03));
+    if (kind === ".") continue;
+    if (kind !== "#") { road.push(...top(x, y, 2)); continue; }
+    blocks.push(...top(x, y, HIGH));
+    for (const [[ax, ay], [bx, by], light, next] of [
+      [[-.5, .5], [.5, .5], .62, [0, 1]], [[-.5, -.5], [.5, -.5], .5, [0, -1]],
+      [[.5, -.5], [.5, .5], .72, [1, 0]], [[-.5, -.5], [-.5, .5], .8, [-1, 0]],
+    ]) {
+      if (tileAt(x + next[0], y + next[1]) === "#") continue;
+      const a = at(x + ax, y + ay), b = at(x + bx, y + by);
+      const u0 = (x + .08) / COLS, u1 = (x + .92) / COLS, v0 = (y + .08) / ROWS, v1 = (y + .45) / ROWS;
+      blocks.push({ corners: [
+        [a.x, world.heightAt(a.x, a.y) + HIGH, a.y], [b.x, world.heightAt(b.x, b.y) + HIGH, b.y],
+        [a.x, world.heightAt(a.x, a.y) - 6, a.y], [b.x, world.heightAt(b.x, b.y) - 6, b.y],
+      ], uvs: [[u0, v0], [u1, v0], [u0, v1], [u1, v1]], light });
+    }
+  }
+  const flat = { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 };
+  add(board, road, flat, 0);
+  add(board, blocks, {}, 0);
+  const canvas = document.createElement("canvas");
+  canvas.width = COLS * 32; canvas.height = ROWS * 32;
+  const texture = add(canvas, marks, flat, 1);
+  let shown = "";
+  return {
+    // cells: [x, y, color]
+    mark(cells) {
+      const key = cells.join(";");
+      if (key === shown) return;
+      shown = key;
+      const c = canvas.getContext("2d");
+      c.clearRect(0, 0, canvas.width, canvas.height);
+      for (const [x, y, color] of cells) {
+        c.fillStyle = color; c.strokeStyle = color;
+        c.globalAlpha = .38; c.fillRect(x * 32 + 1, y * 32 + 1, 30, 30);
+        c.globalAlpha = .95; c.lineWidth = 2.5; c.strokeRect(x * 32 + 3, y * 32 + 3, 26, 26);
+      }
+      c.globalAlpha = 1;
+      texture.needsUpdate = true;
+    },
+    destroy() {
+      for (const mesh of meshes) world.scene.remove(mesh);
+      for (const resource of resources) resource.dispose();
+    },
+  };
+}
+
+// `exit` leaves for town; `again` asks for the squad window's choice once more.
+export async function createDefense(kit, operators, { exit }) {
+  const T = kit.text, { assets, camera, audio } = kit;
+  const monsters = Object.values(ENEMIES).map(def => kit.monsters[def.monster]);
+  const [map] = await Promise.all([
+    assets.loadMap(DEFENSE_MAP_ID), assets.loadBattle(),
+    kit.requireSheets([...new Set(monsters.map(def => def.sprite ?? def.id)), "fx_numbers", "fx_miss"]),
+    ...operators.map(async op => {
+      op.parts ??= kit.parts(op.sprite, op.look, op.equip);
+      try { op.sheets = await op.parts; } catch (error) { op.parts = null; throw error; }
+    }),
+  ]);
+  return new DefenseScene(kit, operators, map, exit, T, camera, audio);
+}
+
+class DefenseScene {
+  constructor(kit, operators, map, exit, T, camera, audio) {
+    Object.assign(this, { kit, operators, exit, T, camera, audio });
+    this.world = new kit.World(map, document.getElementById("stage"));
+    this.savedCamera = { yaw: camera.targetYaw, zoom: camera.targetZoom, rig: camera.rig };
+    this.center = kit.cell(...CENTER);
+    this.entities = new kit.Container();
+    this.entities.sortableChildren = true;
+    this.overlay = new kit.Container();
+    this.shots = new kit.Graphics();
+    this.effectLayer = new kit.Container();
+    this.bars = new kit.Graphics();
+    this.numberLayer = new kit.Container();
+    this.overlay.addChild(this.shots, this.effectLayer, this.bars, this.numberLayer);
+    kit.app.stage.addChild(this.overlay);
+    this.board = buildBoard({ three: kit.three, world: this.world, at: (x, y) => this.at(x, y) });
+    this.speed = 1;
+    this.abort = new AbortController();
+    this.buildHud();
+    this.listen();
+    this.fit();
+    this.begin();
+  }
+
+  at(x, y) { return { x: this.center.x + (x - (COLS - 1) / 2) * TILE, y: this.center.y + (y - (ROWS - 1) / 2) * TILE }; }
+  lift(x, y) { return tileAt(Math.round(x), Math.round(y)) === "#" ? HIGH : 0; }
+  screen(x, y, lift = 0) { const p = this.at(x, y); return this.world.project(p.x, p.y, lift); }
+
+  begin() {
+    this.clearActors();
+    this.battle = new DefenseBattle(this.operators.map(op => op.rules), { seed: Math.floor(Math.random() * 2 ** 31) });
+    this.units = new Map();
+    this.foes = new Map();
+    this.leaving = [];
+    this.effects = [];
+    this.numbers = [];
+    this.projectiles = [];
+    this.zones = new Map();
+    this.damage = new Map();
+    this.placing = this.selected = null;
+    this.paused = false;
+    this.finished = 0;
+    this.result?.remove();
+    this.result = null;
+    this.menu.hidden = true;
+    this.audio.music("geffen");
+    this.announce(this.T("Defend the camp! Enemies arrive in a few seconds.", "守住營地！敵人即將進攻，先部署先鋒。"));
+    this.updateHud();
+    this.mark();
+  }
+
+  clearActors() {
+    for (const actor of [...this.units?.values() ?? [], ...this.foes?.values() ?? [], ...this.leaving ?? []]) actor.view.destroy({ children: true });
+    for (const list of [this.effects, this.numbers]) for (const item of list ?? []) item.view.destroy({ children: true });
+    for (const zone of this.zones?.values() ?? []) zone.dispose();
+    this.dropGhost();
+    this.shots.clear();
+    this.bars.clear();
+  }
+
+  // Frame the whole board between the two HUD bars, whatever the screen shape.
+  fit() {
+    const { innerWidth: w, innerHeight: h } = window, portrait = h > w;
+    // On an upright phone the enemies come from the top and the camp is at the bottom.
+    this.camera.yaw = this.camera.targetYaw = portrait ? Math.PI / 2 : 0;
+    const pitch = portrait ? 1.02 : .92;
+    const topBar = this.top.getBoundingClientRect().bottom, deck = this.bottom.getBoundingClientRect().top;
+    const box = { left: 8, right: w - 8, top: topBar + (portrait ? 34 : 26), bottom: Math.max(topBar + 120, deck - 6) };
+    const corners = [[-.5, -.5], [COLS - .5, -.5], [-.5, ROWS - .5], [COLS - .5, ROWS - .5]];
+    const view = { ...this.center };
+    const measure = orbit => {
+      this.camera.rig = { pitch, orbit, fov: 32 };
+      // Move the target until the board sits in the middle of the free area.
+      for (let i = 0; i < 6; i++) {
+        this.world.setView(view.x, view.y);
+        const middle = this.world.pickGround((box.left + box.right) / 2, (box.top + box.bottom) / 2);
+        if (!middle) break;
+        view.x += this.center.x - middle.x; view.y += this.center.y - middle.y;
+      }
+      this.world.setView(view.x, view.y);
+      const points = corners.map(([x, y]) => this.screen(x, y, HIGH));
+      return points.every(p => p.x >= box.left && p.x <= box.right && p.y >= box.top && p.y <= box.bottom);
+    };
+    let near = 700, far = 5200;
+    for (let i = 0; i < 13; i++) { const middle = (near + far) / 2; if (measure(middle)) far = middle; else near = middle; }
+    measure(far);
+    this.view = view;
+  }
+
+  // ---- Interface ----
+  buildHud() {
+    const { T } = this, root = this.root = element("div", "tower-defense");
+    root.id = "tower-defense";
+    this.field = element("div", "td-field");
+    this.top = element("div", "td-top");
+    this.livesText = element("b"); this.killsText = element("b"); this.timeText = element("b");
+    const stat = (label, value, className) => {
+      const box = element("span", `td-stat ${className}`);
+      box.append(element("small", "", label), value);
+      return box;
+    };
+    const stats = element("div", "td-stats");
+    stats.append(stat(T("Camp", "營地"), this.livesText, "lives"), stat(T("Enemies", "敵人"), this.killsText, "kills"), stat(T("Time", "時間"), this.timeText, "time"));
+    const controls = element("div", "td-controls");
+    this.speedButton = button("ro-btn td-speed", "1×", () => { this.speed = this.speed === 1 ? 2 : 1; this.updateHud(); });
+    this.pauseButton = button("ro-btn td-pause", T("Pause", "暫停"), () => this.pause(true));
+    controls.append(this.speedButton, this.pauseButton);
+    this.top.append(stats, controls);
+    this.message = element("div", "td-message");
+    this.message.setAttribute("role", "status");
+    this.bottom = element("div", "td-bottom");
+    const points = element("div", "td-points");
+    this.pointsText = element("b"); this.pointsBar = element("i"); this.limitText = element("small");
+    const pointLine = element("span", "td-points-line");
+    pointLine.append(this.pointsBar);
+    points.append(element("small", "", T("Cost", "部署費用")), this.pointsText, pointLine, this.limitText);
+    this.deck = element("div", "td-deck");
+    this.bottom.append(points, this.deck);
+    this.cards = new Map(this.operators.map((op, i) => {
+      const card = button(`td-card ${op.rules.role}`), canvas = element("canvas");
+      canvas.width = 84; canvas.height = 108;
+      void drawPortrait(this.kit, canvas, op);
+      const cost = element("b", "td-cost"), cover = element("span", "td-cover"), hp = element("i", "td-hp"), sp = element("i", "td-sp");
+      card.append(canvas, cost, element("span", "td-card-role", T(...ROLE_NAMES[op.rules.role])), element("span", "td-card-name", op.rules.own ? op.name : op.jobName), cover, hp, sp);
+      card.dataset.id = op.id;
+      card.title = `${i + 1} · ${op.name} · ${T(...ROLE_NOTES[op.rules.role])}`;
+      card.addEventListener("pointerdown", event => this.cardDown(event, op.id));
+      // Keyboard and assistive technology send a click without a pointer.
+      card.addEventListener("click", event => { if (event.detail === 0) this.cardTap(op.id); });
+      this.deck.append(card);
+      return [op.id, { card, cost, cover, hp, sp }];
+    }));
+    this.facing = element("div", "td-facing");
+    this.facing.hidden = true;
+    this.arrows = FACINGS.map((_, i) => {
+      const arrow = button("td-arrow", "➤", () => this.confirm(i));
+      arrow.setAttribute("aria-label", T(`Face direction ${i + 1}`, `朝向 ${["右", "下", "左", "上"][i]}`));
+      arrow.addEventListener("pointerenter", () => this.turn(i));
+      return arrow;
+    });
+    this.cancelPlace = button("td-cancel", "✕", () => this.cancel());
+    this.cancelPlace.setAttribute("aria-label", T("Cancel deployment", "取消部署"));
+    this.facing.append(...this.arrows, this.cancelPlace);
+    this.unitPanel = element("div", "td-unit");
+    this.unitPanel.hidden = true;
+    this.unitName = element("b"); this.unitNote = element("small");
+    this.skillButton = button("ro-btn primary td-skill", "", () => this.useSkill());
+    this.retreatButton = button("ro-btn", T("Retreat", "撤退"), () => this.retreat());
+    const unitActions = element("div", "td-unit-actions");
+    unitActions.append(this.skillButton, this.retreatButton);
+    this.unitPanel.append(this.unitName, this.unitNote, unitActions);
+    this.menu = this.dialog(T("Paused", "暫停"), [
+      [T("Leave", "離開"), () => this.exit()], [T("Restart", "重新開始"), () => this.begin()],
+      [T("Continue", "繼續"), () => this.pause(false)],
+    ], element("p", "", T("Drag a card to the field, then choose a direction. Tap a deployed ally for its skill or to retreat.",
+      "把卡片拖到場上再選擇朝向。點選場上的隊友可以施放技能或撤退。")));
+    this.menu.hidden = true;
+    root.append(this.field, this.message, this.facing, this.unitPanel, this.top, this.bottom, this.menu);
+    document.body.append(root);
+    document.body.classList.add("in-tower-defense");
+  }
+
+  dialog(title, buttons, ...content) {
+    const cover = element("div", "td-cover-screen"), panel = element("div", "ro-window td-dialog");
+    panel.setAttribute("role", "dialog");
+    panel.setAttribute("aria-modal", "true");
+    panel.setAttribute("aria-label", title);
+    const body = element("div", "td-dialog-body"), actions = element("div", "ro-actions");
+    body.append(...content);
+    buttons.forEach(([label, run], i) => actions.append(button(`ro-btn${i === buttons.length - 1 ? " primary" : ""}`, label, run)));
+    panel.append(element("div", "ro-title", title), body, actions);
+    cover.append(panel);
+    return cover;
+  }
+
+  announce(text) {
+    this.message.textContent = text;
+    this.message.classList.remove("show");
+    void this.message.offsetWidth;
+    this.message.classList.add("show");
+  }
+
+  listen() {
+    const options = { signal: this.abort.signal };
+    this.field.addEventListener("pointerdown", event => this.fieldDown(event), options);
+    this.field.addEventListener("click", event => this.fieldClick(event), options);
+    window.addEventListener("pointermove", event => this.pointerMove(event), options);
+    window.addEventListener("pointerup", event => this.pointerUp(event), options);
+    window.addEventListener("pointercancel", () => { this.drag = null; this.cancel(); }, options);
+    window.addEventListener("resize", () => { this.fit(); this.placePanels(); }, options);
+    document.addEventListener("visibilitychange", () => { if (document.hidden) this.pause(true); }, options);
+    window.addEventListener("keydown", event => this.key(event), { ...options, capture: true });
+  }
+
+  key(event) {
+    // The game's own shortcuts belong to the plaza and to expeditions.
+    if (document.querySelector("#npc-dialog:not(.hidden), #loading:not(.hidden)")) return;
+    event.stopImmediatePropagation();
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.key === "Escape") { event.preventDefault(); return this.escape(); }
+    if (event.repeat || this.paused || this.battle.state !== "playing") return;
+    const number = Number(event.key);
+    if (number >= 1 && number <= this.operators.length) return this.cardTap(this.operators[number - 1].id);
+    if (this.placing?.tile && event.key.startsWith("Arrow")) {
+      event.preventDefault();
+      // Arrow keys follow the screen, which an upright phone turns.
+      const [sx, sy] = { ArrowRight: [1, 0], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowUp: [0, -1] }[event.key];
+      const p = this.tilePoint(this.placing.tile);
+      return this.confirm(this.facingAt(p.x + sx * 60, p.y + sy * 60));
+    }
+    const { key } = event;
+    if (key === "f" || key === "F") this.useSkill();
+    else if (key === "r" || key === "R") this.retreat();
+    else if (key === " " && event.target?.tagName !== "BUTTON") { event.preventDefault(); this.pause(true); }
+  }
+
+  escape() {
+    if (this.battle.state !== "playing") return;
+    if (this.placing || this.selected) return this.cancel();
+    this.pause(!this.paused);
+  }
+
+  pause(on) {
+    if (this.battle.state !== "playing" || this.paused === on) return;
+    if (on) this.cancel();
+    this.paused = on;
+    this.menu.hidden = !on;
+    (on ? this.menu.querySelector(".primary") : this.pauseButton).focus({ preventScroll: true });
+  }
+
+  // ---- Deploying ----
+  reason(id) {
+    const { T } = this;
+    return {
+      cooldown: T("Still recovering.", "還在再部署冷卻中。"), points: T("Not enough deployment points.", "部署費用不足。"),
+      limit: T(`Only ${DEPLOY_LIMIT} can be on the field.`, `場上最多 ${DEPLOY_LIMIT} 人。`),
+    }[this.battle.blocked(id)] ?? null;
+  }
+
+  cardDown(event, id) {
+    if (event.button || this.paused || this.battle.state !== "playing") return;
+    event.preventDefault();
+    this.drag = { id, x: event.clientX, y: event.clientY, pointer: event.pointerId, moved: false };
+  }
+
+  cardTap(id) {
+    if (this.paused || this.battle.state !== "playing") return;
+    const { unit } = this.battle.card(id);
+    if (unit) return this.selected === unit ? this.cancel() : this.select(unit);
+    if (this.placing?.id === id) return this.cancel();
+    this.place(id);
+  }
+
+  place(id) {
+    this.cancel();
+    const reason = this.reason(id);
+    if (reason) { this.announce(reason); return false; }
+    this.placing = { id, tile: null, facing: null };
+    const { rules } = this.operators.find(op => op.id === id);
+    this.announce(rules.high ? this.T("Choose a high ground tile.", "選擇一格高台。") : this.T("Choose a road tile.", "選擇一格道路。"));
+    this.mark();
+    return true;
+  }
+
+  pointerMove(event) {
+    const { drag } = this;
+    if (drag && event.pointerId === drag.pointer) {
+      if (!drag.moved && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) > 10) {
+        // A sideways swipe scrolls the deck on a narrow screen.
+        if (event.pointerType === "touch" && this.deck.scrollWidth > this.deck.clientWidth + 2 &&
+            Math.abs(event.clientX - drag.x) > Math.abs(event.clientY - drag.y) * 1.4) { this.drag = null; return; }
+        drag.moved = true;
+        if (this.battle.card(drag.id).unit || !this.place(drag.id)) { this.drag = null; return; }
+      }
+      if (drag.moved) this.hover(event.clientX, event.clientY);
+    } else if (this.placing && !this.placing.tile && event.pointerType === "mouse") this.hover(event.clientX, event.clientY);
+    else if (this.aiming === event.pointerId && this.placing?.tile) this.turn(this.facingAt(event.clientX, event.clientY));
+  }
+
+  pointerUp(event) {
+    const { drag } = this;
+    if (drag && event.pointerId === drag.pointer) {
+      this.drag = null;
+      if (!drag.moved) return this.cardTap(drag.id);
+      const tile = this.pickTile(event.clientX, event.clientY);
+      if (tile && this.battle.canPlace(drag.id, ...tile)) this.settle(tile);
+      else this.cancel();
+      return;
+    }
+    if (this.aiming !== event.pointerId) return;
+    this.aiming = null;
+    if (!this.placing?.tile) return;
+    const facing = this.facingAt(event.clientX, event.clientY);
+    if (facing === null) this.turn(null);
+    else this.confirm(facing);
+  }
+
+  fieldDown(event) {
+    if (event.button || this.paused || this.battle.state !== "playing") return;
+    this.aimed = !!this.placing?.tile;
+    if (this.aimed) { this.aiming = event.pointerId; this.turn(this.facingAt(event.clientX, event.clientY)); }
+  }
+
+  // Tiles and allies answer the finished tap. Acting on the press would open the
+  // direction buttons under the finger, and the same tap would then press one.
+  fieldClick(event) {
+    if (this.aimed || this.paused || this.battle.state !== "playing") return;
+    const { clientX: x, clientY: y } = event, { placing } = this, tile = this.pickTile(x, y);
+    if (placing) {
+      if (tile && this.battle.canPlace(placing.id, ...tile)) this.settle(tile);
+      else this.cancel();
+      return;
+    }
+    const unit = this.pickUnit(x, y) ?? this.battle.units.find(other => tile && other.x === tile[0] && other.y === tile[1]);
+    if (unit && unit !== this.selected) this.select(unit);
+    else this.cancel();
+  }
+
+  settle(tile) {
+    this.placing.tile = tile;
+    this.showGhost(tile);
+    this.facing.hidden = false;
+    this.placePanels();
+    this.announce(this.T("Choose which way to face.", "選擇朝向，範圍會跟著改變。"));
+    this.turn(null);
+  }
+
+  tilePoint([x, y]) { return this.screen(x, y, this.lift(x, y)); }
+
+  facingAt(px, py) {
+    if (!this.placing?.tile) return null;
+    const [x, y] = this.placing.tile, p = this.tilePoint([x, y]);
+    if (Math.hypot(px - p.x, py - p.y) < 26) return null;
+    let best = 0, score = -Infinity;
+    FACINGS.forEach(([dx, dy], i) => {
+      const q = this.screen(x + dx, y + dy, this.lift(x, y)), length = Math.hypot(q.x - p.x, q.y - p.y);
+      const value = ((q.x - p.x) * (px - p.x) + (q.y - p.y) * (py - p.y)) / length;
+      if (value > score) { score = value; best = i; }
+    });
+    return best;
+  }
+
+  turn(facing) {
+    if (!this.placing?.tile) return;
+    this.placing.facing = facing;
+    this.arrows.forEach((arrow, i) => arrow.classList.toggle("active", i === facing));
+    if (this.ghost && facing !== null) this.look(this.ghost, ...FACINGS[facing]);
+    this.mark();
+  }
+
+  confirm(facing) {
+    const { placing } = this;
+    if (!placing?.tile || facing === null) return;
+    const unit = this.battle.deploy(placing.id, ...placing.tile, facing);
+    if (!unit) this.announce(this.reason(placing.id) ?? this.T("That tile is taken.", "這一格無法部署。"));
+    this.cancel();
+  }
+
+  cancel() {
+    this.placing = this.selected = this.aiming = null;
+    this.dropGhost();
+    this.facing.hidden = this.unitPanel.hidden = true;
+    this.mark();
+  }
+
+  hover(x, y) {
+    const tile = this.pickTile(x, y);
+    if (tile && this.battle.canPlace(this.placing.id, ...tile)) this.showGhost(tile);
+    else this.dropGhost();
+    this.mark(tile);
+  }
+
+  showGhost([x, y]) {
+    const op = this.operators.find(other => other.id === this.placing.id);
+    if (!this.ghost) {
+      this.ghost = new this.kit.Avatar(op.classDef, op.sheets);
+      this.ghost.view.alpha = .65;
+      this.entities.addChild(this.ghost.view);
+    }
+    Object.assign(this.ghost, this.at(x, y));
+    this.ghost.view.groundLift = this.lift(x, y);
+  }
+
+  dropGhost() { this.ghost?.view.destroy({ children: true }); this.ghost = null; }
+
+  // High ground hides the road behind it, so its raised top is tested first.
+  pickTile(px, py) {
+    const inside = (x, y, lift) => {
+      const quad = [[-.5, -.5], [.5, -.5], [.5, .5], [-.5, .5]].map(([dx, dy]) => this.screen(x + dx, y + dy, lift));
+      let sign = 0;
+      for (let i = 0; i < 4; i++) {
+        const a = quad[i], b = quad[(i + 1) % 4], cross = (b.x - a.x) * (py - a.y) - (b.y - a.y) * (px - a.x);
+        if (cross && sign && Math.sign(cross) !== sign) return false;
+        sign ||= Math.sign(cross);
+      }
+      return true;
+    };
+    for (const kind of ["#", "=SC"]) for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+      if (kind.includes(tileAt(x, y)) && inside(x, y, kind === "#" ? HIGH : 0)) return [x, y];
+    }
+    return null;
+  }
+
+  pickUnit(px, py) {
+    let best = null, distance = Infinity;
+    for (const unit of this.battle.units) {
+      const p = this.tilePoint([unit.x, unit.y]), at = this.at(unit.x, unit.y), scale = this.world.scaleAt(at.x, at.y);
+      if (Math.abs(px - p.x) > 30 * scale || py > p.y + 14 * scale || py < p.y - 92 * scale) continue;
+      const gap = Math.hypot(px - p.x, py - (p.y - 40 * scale));
+      if (gap < distance) { distance = gap; best = unit; }
+    }
+    return best;
+  }
+
+  select(unit) {
+    this.cancel();
+    this.selected = unit;
+    this.unitPanel.hidden = false;
+    this.unitName.textContent = `${unit.op.name} · ${this.T(...ROLE_NAMES[unit.op.role])}`;
+    this.unitNote.textContent = this.T(...SKILL_NOTES[unit.op.skill]);
+    this.updatePanel();
+    this.placePanels();
+    this.mark();
+  }
+
+  useSkill() {
+    const unit = this.selected;
+    if (!unit) return;
+    if (this.battle.useSkill(unit.op.id)) this.cancel();
+    else if (unit.sp >= unit.spMax) this.announce(this.T("No enemy in range.", "範圍內沒有敵人。"));
+  }
+
+  retreat() {
+    if (!this.selected) return;
+    this.battle.retreat(this.selected.op.id);
+    this.cancel();
+  }
+
+  mark(hovered) {
+    const cells = [], { placing, selected, battle } = this;
+    if (placing) {
+      const { rules } = this.operators.find(op => op.id === placing.id);
+      if (placing.tile) {
+        if (placing.facing !== null) for (const [x, y] of rangeTiles(rules.role, ...placing.tile, placing.facing)) cells.push([x, y, rules.role === "medic" ? "#5ce08a" : "#ffa53a"]);
+        cells.push([...placing.tile, "#ffffff"]);
+      } else for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+        if (battle.canPlace(placing.id, x, y)) cells.push([x, y, hovered?.[0] === x && hovered[1] === y ? "#ffffff" : "#46d07a"]);
+      }
+    } else if (selected) for (const cell of selected.cells) cells.push([...cell.split(",").map(Number), selected.op.role === "medic" ? "#5ce08a" : "#ffa53a"]);
+    this.board.mark(cells);
+  }
+
+  placePanels() {
+    if (!this.facing.hidden) {
+      const [x, y] = this.placing.tile, p = this.tilePoint([x, y]);
+      const reach = Math.max(58, TILE * this.world.scaleAt(this.at(x, y).x, this.at(x, y).y) * .95);
+      this.cancelPlace.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -50%)`;
+      FACINGS.forEach(([dx, dy], i) => {
+        const q = this.screen(x + dx, y + dy, this.lift(x, y)), length = Math.hypot(q.x - p.x, q.y - p.y);
+        const ux = (q.x - p.x) / length, uy = (q.y - p.y) / length;
+        this.arrows[i].style.transform = `translate(${p.x + ux * reach}px, ${p.y + uy * reach}px) translate(-50%, -50%) rotate(${Math.atan2(uy, ux)}rad)`;
+      });
+    }
+    if (!this.unitPanel.hidden) {
+      const p = this.tilePoint([this.selected.x, this.selected.y]), { offsetWidth: w, offsetHeight: h } = this.unitPanel;
+      const x = Math.min(window.innerWidth - w - 8, Math.max(8, p.x - w / 2));
+      // Above the ally when there is room, below otherwise.
+      const above = p.y - 120 - h, top = this.top.getBoundingClientRect().bottom + 6;
+      const y = above >= top ? above : Math.min(p.y + 26, this.bottom.getBoundingClientRect().top - h - 6);
+      this.unitPanel.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+    }
+  }
+
+  updatePanel() {
+    const unit = this.selected;
+    if (!unit) return;
+    const name = this.kit.skillName(unit.op.skill), ready = unit.sp >= unit.spMax && unit.active <= 0;
+    this.skillButton.textContent = unit.active > 0 ? `${name} ${Math.ceil(unit.active)}s` : ready ? name : `${name} ${Math.floor(unit.sp / unit.spMax * 100)}%`;
+    this.skillButton.disabled = !ready;
+  }
+
+  updateHud() {
+    const { battle } = this, set = (node, text) => { if (node.textContent !== text) node.textContent = text; };
+    set(this.livesText, `${battle.lives}/${LIVES}`);
+    set(this.killsText, `${battle.kills + battle.leaked}/${battle.total}`);
+    set(this.timeText, clock(battle.time));
+    set(this.speedButton, `${this.speed}×`);
+    set(this.pointsText, String(Math.floor(battle.points)));
+    this.pointsBar.style.transform = `scaleX(${battle.points >= 99 ? 1 : battle.points % 1})`;
+    set(this.limitText, this.T(`Slots ${DEPLOY_LIMIT - battle.deployed}`, `可部署 ${DEPLOY_LIMIT - battle.deployed}`));
+    for (const card of battle.cards) {
+      const ui = this.cards.get(card.op.id), blocked = battle.blocked(card.op.id), wait = card.ready - battle.time, { unit } = card;
+      set(ui.cost, String(battle.cost(card)));
+      set(ui.cover, !unit && wait > 0 ? String(Math.ceil(wait)) : "");
+      ui.card.classList.toggle("deployed", !!unit);
+      ui.card.classList.toggle("blocked", !unit && !!blocked);
+      ui.card.classList.toggle("ready", !!unit && unit.sp >= unit.spMax && unit.active <= 0);
+      ui.card.classList.toggle("chosen", this.placing?.id === card.op.id || !!unit && this.selected === unit);
+      ui.hp.style.transform = `scaleX(${unit ? Math.max(0, unit.hp / unit.maxHp) : 0})`;
+      ui.sp.style.transform = `scaleX(${unit ? unit.active > 0 ? 1 : unit.sp / unit.spMax : 0})`;
+    }
+    this.updatePanel();
+  }
+
+  // ---- What the rules report ----
+  addEffect(effect, lift = 0) {
+    if (!effect || this.effects.length > 70) return;
+    effect.anchor ??= { x: effect.view.x, y: effect.view.y + (effect.lift ?? 0) };
+    effect.base = lift;
+    this.effects.push(effect);
+    this.effectLayer.addChild(effect.view);
+  }
+
+  number(value, actor, color, scale = 1.6, crit = false) {
+    if (this.numbers.length > 40) return;
+    const number = new this.kit.Number(value, actor.x, actor.y, (actor.view.groundLift ?? 0) + 85, color, scale, crit);
+    this.numbers.push(number);
+    this.numberLayer.addChild(number.view);
+  }
+
+  face(actor, x, y) {
+    const length = Math.hypot(x - actor.x, y - actor.y);
+    if (length > 1) this.look(actor, (x - actor.x) / length, (y - actor.y) / length);
+  }
+
+  // Battle stances are only drawn for the four diagonals. Lean a sideways look
+  // toward the camera, so the ally shows its face instead of its back.
+  look(actor, dx, dy) {
+    actor.facingX = dx + .6 * Math.sin(this.camera.yaw);
+    actor.facingY = dy + .6 * Math.cos(this.camera.yaw);
+  }
+
+  handle(event) {
+    const { kit, audio } = this, { unit, enemy } = event, actor = unit && this.units.get(unit.id), foe = enemy && this.foes.get(enemy.id);
+    const fx = kit.effects, high = actor?.view.groundLift ?? 0;
+    switch (event.type) {
+      case "deploy": {
+        const op = this.operators.find(other => other.id === unit.op.id), avatar = new kit.Avatar(op.classDef, op.sheets);
+        Object.assign(avatar, this.at(unit.x, unit.y));
+        this.look(avatar, ...FACINGS[unit.facing]);
+        avatar.view.groundLift = this.lift(unit.x, unit.y);
+        avatar.unit = unit;
+        this.units.set(unit.id, avatar);
+        this.entities.addChild(avatar.view);
+        this.addEffect(fx.flash(avatar.x, avatar.y, 2), avatar.view.groundLift);
+        audio.play("ef_teleportation", .4, 2);
+        break;
+      }
+      case "attack": {
+        const target = this.foes.get(event.targets[0]?.id);
+        if (!actor || !target) break;
+        this.face(actor, target.x, target.y);
+        actor.attack();
+        if (ROLES[unit.op.role].air) for (let i = 0; i < event.shots; i++) this.projectiles.push({
+          from: actor, to: target, time: -.22 - i * .12, duration: Math.max(.05, Math.hypot(target.x - actor.x, target.y - actor.y) / TILE / 11), magic: !!ROLES[unit.op.role].magic });
+        audio.play(ROLES[unit.op.role].magic ? "ef_soulstrike" : ROLES[unit.op.role].air ? "ef_firearrow" : "attack_dagger", .16, 2);
+        break;
+      }
+      case "cast": {
+        const target = this.units.get(event.target.id);
+        if (!actor || !target) break;
+        this.face(actor, target.x, target.y);
+        actor.cast();
+        break;
+      }
+      case "hit":
+        if (unit) this.damage.set(unit.op.id, (this.damage.get(unit.op.id) ?? 0) + event.damage);
+        if (!foe) break;
+        foe.flash = .12;
+        this.number(event.damage, foe, event.crit ? 0xffdd55 : 0xffffff, event.crit ? 1.9 : 1.4, event.crit);
+        if (!event.quiet || Math.random() < .4) this.addEffect(fx.spark(foe.x, foe.y, 30, event.crit ? 1.1 : .7), foe.view.groundLift);
+        audio.play(ROLES[unit?.op.role]?.air ? "hit_arrow" : "hit_sword", .2, 3);
+        break;
+      case "kill": case "leak":
+        if (!foe) break;
+        this.foes.delete(enemy.id);
+        this.zones.get(enemy.id)?.dispose(); this.zones.delete(enemy.id);
+        if (event.type === "kill") {
+          foe.sprite.tint = 0xffffff;
+          foe.sprite.play("die", false, true);
+          this.leaving.push(Object.assign(foe, { gone: 0, stay: .9 }));
+          audio.play(enemy.def.air ? "condor_die" : "goblin_die", .3, 3);
+        } else {
+          foe.view.destroy({ children: true });
+          this.announce(this.T(`${kit.monsterName(enemy.def.monster)} broke through!`, `${kit.monsterName(enemy.def.monster)}突破防線！`));
+          this.root.classList.remove("breached"); void this.root.offsetWidth; this.root.classList.add("breached");
+          audio.play("ef_hit2", .8, 1);
+        }
+        break;
+      case "spawn": this.addFoe(enemy); break;
+      case "bite": case "shoot":
+        if (!foe || !actor) break;
+        foe.attack(actor.x - foe.x, actor.y - foe.y);
+        if (event.type === "shoot") this.projectiles.push({ from: foe, to: actor, time: -.3, duration: Math.hypot(actor.x - foe.x, actor.y - foe.y) / TILE / 11 + .05, hostile: true });
+        audio.play("goblin_attack", .16, 2);
+        break;
+      case "hurt":
+        if (!actor) break;
+        actor.hurtFlash = 120;
+        this.number(event.damage, actor, 0xff5a4a, 1.4);
+        break;
+      case "miss": if (actor) this.addEffect(fx.miss(actor.x, actor.y), high); break;
+      case "heal": {
+        const target = this.units.get(event.target.id);
+        if (!target) break;
+        this.damage.set(unit.op.id, (this.damage.get(unit.op.id) ?? 0) + event.amount);
+        this.number(event.amount, target, 0x6dff8a, 1.5);
+        audio.play("heal", .25, 2);
+        break;
+      }
+      case "skill": this.showSkill(unit, actor, event.target && (this.foes.get(event.target.id) ?? this.leaving.find(gone => gone.enemy === event.target))); break;
+      case "fall": case "retreat":
+        if (this.selected === unit) this.cancel();
+        if (!actor) break;
+        this.units.delete(unit.id);
+        if (event.type === "fall") {
+          actor.die();
+          this.announce(this.T(`${unit.op.name} has fallen.`, `${unit.op.name}倒下了。`));
+          this.leaving.push(Object.assign(actor, { gone: 0, stay: 1.4 }));
+        } else {
+          this.addEffect(fx.flash(actor.x, actor.y, 2), high);
+          audio.play("ef_teleportation", .4, 2);
+          actor.view.destroy({ children: true });
+        }
+        break;
+      case "warn": {
+        const zone = this.world.addZone("circle"), p = this.at(enemy.x, enemy.y);
+        zone.x = p.x; zone.y = p.y; zone.w = zone.h = enemy.def.slam.radius * TILE * 2;
+        this.zones.get(enemy.id)?.dispose();
+        this.zones.set(enemy.id, zone);
+        audio.play("ef_beginspell", .5, 1);
+        break;
+      }
+      case "slam":
+        this.zones.get(enemy.id)?.dispose(); this.zones.delete(enemy.id);
+        if (!foe) break;
+        foe.attack(foe.facingX, foe.facingY);
+        for (let i = 0; i < 7; i++) this.addEffect(fx.spark(foe.x + Math.cos(i * .9) * TILE, foe.y + Math.sin(i * .9) * TILE, 20, 1.6));
+        audio.play("hammerfall", .6, 1);
+        break;
+      case "finish":
+        this.finished = 1.4;
+        this.cancel();
+        audio.play(event.state === "won" ? "levelup" : "bs_refinefailed", .8, 1);
+        break;
+    }
+  }
+
+  showSkill(unit, actor, target) {
+    if (!actor) return;
+    const { effects: fx } = this.kit, { skill } = unit.op, lift = actor.view.groundLift ?? 0;
+    actor.cast();
+    if (target) this.face(actor, target.x, target.y);
+    this.addEffect(fx.flash(actor.x, actor.y, 2.6), lift);
+    const sound = { bash: "ef_bash", crazy_uproar: "mc_loud", bowling_bash: "bowling_bash", asura_strike: "ef_rageburst", auto_guard: "ef_endure",
+      sonic_blow: "sonicblow", double_strafe: "ac_concentration", storm_gust: "ef_frostdiver", sanctuary: "ef_blessing" }[skill];
+    this.audio.play(sound, .7, 2);
+    if (target) {
+      const big = skill === "bash" ? 1.6 : 2.4;
+      for (let i = 0; i < 3; i++) this.addEffect(fx.spark(target.x + (i - 1) * 14, target.y, 34, big));
+    }
+    if (skill === "storm_gust") for (const cell of unit.cells) {
+      const p = this.at(...cell.split(",").map(Number));
+      this.addEffect(fx.ice(p.x, p.y, SKILLS.storm_gust.duration * 1000));
+    }
+    if (skill === "sanctuary") for (const cell of unit.cells) {
+      const [x, y] = cell.split(",").map(Number), p = this.at(x, y);
+      this.addEffect(fx.light(p.x, p.y, SKILLS.sanctuary.duration * 1000), this.lift(x, y));
+    }
+  }
+
+  addFoe(enemy) {
+    const { kit } = this, def = kit.monsters[enemy.def.monster], view = new kit.Container();
+    const shadow = kit.shadow(new kit.Graphics().ellipse(0, 0, def.radius, def.radius * .4).fill({ color: 0, alpha: .3 }));
+    const sprite = new kit.Sheet(kit.assets.sheet(def.sprite ?? def.id), "walk");
+    sprite.scale.set(def.scale ?? 1);
+    if (enemy.def.air) sprite.y = -FLY;
+    view.addChild(shadow, sprite);
+    const p = this.at(enemy.x, enemy.y);
+    const foe = { enemy, view, sprite, x: p.x, y: p.y, facingX: 1, facingY: 0, busy: 0, flash: 0,
+      attack(dx, dy) { this.facingX = dx; this.facingY = dy; this.sprite.play("attack", false, true); this.busy = .5; } };
+    this.foes.set(enemy.id, foe);
+    this.entities.addChild(view);
+    if (enemy.def.boss) {
+      this.announce(this.T(`${kit.monsterName(enemy.def.monster)} is coming!`, `${kit.monsterName(enemy.def.monster)}來襲！`));
+      this.audio.music("boss");
+    }
+  }
+
+  // ---- Frame ----
+  tick(seconds) {
+    const { battle } = this, dt = Math.min(.1, seconds);
+    // Give the player time to think while a direction or an ally is open.
+    const pace = this.paused ? 0 : this.speed * (this.placing || this.selected ? .15 : 1), step = dt * pace;
+    if (battle.state === "playing") battle.advance(step);
+    for (const event of battle.drain()) this.handle(event);
+    const ms = step * 1000;
+    this.ghost?.update(dt, 0, 0);
+    for (const [, actor] of this.units) {
+      // Return to the chosen side once the fight moves on.
+      if (actor.castLock <= 0 && actor.unit.wait <= 0) this.look(actor, ...FACINGS[actor.unit.facing]);
+      actor.update(step, 0, 0);
+    }
+    for (const [, foe] of this.foes) this.moveFoe(foe, step);
+    this.leaving = this.leaving.filter(actor => {
+      actor.gone += step;
+      if (actor.enemy) actor.sprite.update(ms); else actor.update(step, 0, 0);
+      actor.view.alpha = Math.min(1, Math.max(0, (actor.stay - actor.gone) / .4));
+      if (actor.gone < actor.stay) return true;
+      actor.view.destroy({ children: true });
+      return false;
+    });
+    for (const [id, zone] of this.zones) {
+      const enemy = this.foes.get(id)?.enemy;
+      if (enemy) zone.progress = 1 - Math.max(0, enemy.warn) / enemy.def.slam.warn;
+    }
+    for (const list of ["effects", "numbers"]) this[list] = this[list].filter(item => {
+      if (!(item.update(ms) || item.dead)) return true;
+      item.view.destroy({ children: true });
+      return false;
+    });
+    this.projectiles = this.projectiles.filter(shot => (shot.time += step) < shot.duration && !shot.to.view.destroyed && !shot.from.view.destroyed);
+    this.updateHud();
+    if (this.finished > 0 && (this.finished -= dt) <= 0) this.showResult();
+  }
+
+  moveFoe(foe, step) {
+    const { enemy, sprite } = foe, goal = this.at(enemy.x - enemy.dy * enemy.drift, enemy.y + enemy.dx * enemy.drift);
+    // Rules run at a fixed 30 steps a second; ease between them.
+    const ease = 1 - Math.exp(-step * 22);
+    foe.x += (goal.x - foe.x) * ease; foe.y += (goal.y - foe.y) * ease;
+    foe.busy -= step; foe.flash -= step;
+    if (foe.busy <= 0) {
+      const still = !!enemy.blocker || enemy.warn > 0 || enemy.pause > 0;
+      if (!still) { foe.facingX = enemy.dx; foe.facingY = enemy.dy; }
+      sprite.play(still ? "idle" : "walk");
+    }
+    sprite.dir = this.kit.direction(foe.facingX, foe.facingY);
+    sprite.update(step * 1000);
+    sprite.tint = foe.flash > 0 ? 0xffa0a0 : enemy.slowUntil > this.battle.time ? 0x9fd0ff : 0xffffff;
+    foe.view.position.set(foe.x, foe.y);
+    foe.view.zIndex = foe.y;
+  }
+
+  render() {
+    const { world } = this;
+    world.setView(this.view.x, this.view.y);
+    world.render(this.entities);
+    for (const effect of this.effects) {
+      const { anchor, view } = effect, lift = (effect.lift ?? 0) + effect.base;
+      const p = world.project(anchor.x, anchor.y, lift), scale = world.scaleAt(anchor.x, anchor.y);
+      view.position.set(p.x, p.y);
+      view.scale.set(scale, effect.upright ? scale : scale * world.groundSquashAt(anchor.x, anchor.y));
+    }
+    for (const number of this.numbers) {
+      const p = world.project(number.x, number.y, number.lift), scale = Math.min(2.5, Math.max(.62, world.scaleAt(number.x, number.y)));
+      number.view.position.set(p.x + number.offX * scale, p.y);
+      number.view.scale.set(number.scale * number.size * number.bump * scale);
+    }
+    this.drawBars();
+    this.drawShots();
+  }
+
+  drawBars() {
+    const g = this.bars, { world } = this;
+    g.clear();
+    const bar = (actor, frac, color, extra = null, wide = 1) => {
+      const p = world.project(actor.x, actor.y, actor.view.groundLift ?? 0), scale = Math.max(.55, world.scaleAt(actor.x, actor.y));
+      const w = 52 * scale * wide, x = p.x - w / 2, y = p.y + 9 * scale, h = Math.max(3, 5 * scale);
+      g.rect(x - 1, y - 1, w + 2, h + (extra === null ? 2 : h + 3)).fill({ color: 0x101322, alpha: .85 });
+      g.rect(x, y, w * Math.max(0, Math.min(1, frac)), h).fill(color);
+      if (extra !== null) g.rect(x, y + h + 1, w * extra.value, h).fill(extra.color);
+      return { x: p.x, y: p.y, scale };
+    };
+    const pulse = .5 + .5 * Math.sin(performance.now() / 170);
+    for (const [, actor] of this.units) {
+      const { unit } = actor, active = unit.active > 0, ready = !active && unit.sp >= unit.spMax;
+      const p = bar(actor, unit.hp / unit.maxHp, unit.hp / unit.maxHp < .35 ? 0xe8403c : 0x4aa8ff,
+        { value: active ? unit.active / SKILLS[unit.op.skill].duration : unit.sp / unit.spMax, color: active ? 0xff9b2e : 0x9be04a });
+      if (ready) {
+        const y = p.y - 112 * p.scale - pulse * 4, r = 9 * p.scale + 2;
+        g.poly([p.x, y - r, p.x + r, y, p.x, y + r, p.x - r, y]).fill({ color: 0xb4ff4a, alpha: .65 + .35 * pulse }).stroke({ color: 0x23400a, width: 2 });
+      }
+    }
+    for (const [, foe] of this.foes) if (foe.enemy.hp < foe.enemy.maxHp) bar(foe, foe.enemy.hp / foe.enemy.maxHp, 0xff6a3d, null, foe.enemy.def.boss ? 2 : 1);
+  }
+
+  drawShots() {
+    const g = this.shots, { world } = this;
+    g.clear();
+    const lifted = actor => (actor.view.groundLift ?? 0) + (actor.enemy?.def.air ? FLY : 0) + 38;
+    for (const shot of this.projectiles) {
+      if (shot.time < 0) continue;
+      const a = world.project(shot.from.x, shot.from.y, lifted(shot.from)), b = world.project(shot.to.x, shot.to.y, lifted(shot.to));
+      const k = shot.time / shot.duration, x = a.x + (b.x - a.x) * k, y = a.y + (b.y - a.y) * k;
+      if (shot.magic) g.circle(x, y, 9).fill({ color: 0x7d8bff, alpha: .45 }).circle(x, y, 5).fill(0xe8ecff);
+      else {
+        const length = Math.hypot(b.x - a.x, b.y - a.y) || 1, ux = (b.x - a.x) / length * 11, uy = (b.y - a.y) / length * 11;
+        g.moveTo(x - ux, y - uy).lineTo(x + ux, y + uy).stroke({ color: shot.hostile ? 0xff8b5a : 0xfff1c0, width: 3 });
+      }
+    }
+  }
+
+  // ---- Settlement ----
+  showResult() {
+    const { T, battle } = this, won = battle.state === "won", { stars } = battle;
+    const before = readRecord(this.kit.storage, this.kit.recordKey);
+    if (won) writeRecord(this.kit.storage, this.kit.recordKey, { stars, lives: battle.lives });
+    const row = element("div", "td-stars");
+    row.setAttribute("aria-label", T(`${stars} of 3 stars`, `${stars} 顆星，共 3 顆`));
+    for (let i = 0; i < 3; i++) row.append(element("span", i < stars ? "on" : "", "★"));
+    const facts = element("p", "td-facts", T(
+      `Camp ${battle.lives}/${LIVES} · Defeated ${battle.kills}/${battle.total} · ${clock(battle.time)}`,
+      `營地耐久 ${battle.lives}/${LIVES} · 擊倒 ${battle.kills}/${battle.total} · ${clock(battle.time)}`));
+    const list = element("ol", "td-scores"), scores = [...this.damage].sort((a, b) => b[1] - a[1]);
+    for (const [id, value] of scores) {
+      const op = this.operators.find(other => other.id === id), item = element("li"), track = element("i");
+      track.style.width = `${Math.max(2, value / scores[0][1] * 100)}%`;
+      item.append(track, element("span", "", op.name),
+        element("b", "", `${op.rules.role === "medic" ? T("Healed", "治療") : T("Damage", "傷害")} ${Math.round(value).toLocaleString()}`));
+      list.append(item);
+    }
+    const note = element("p", "td-hint", !won
+      ? T("Try blocking where both roads meet, with archers and mages behind.", "試著在兩條路的交會處擋人，後方配置弓箭手與法師。")
+      : stars > before.stars ? T("New best result!", "新的最佳紀錄！") : stars < 3 ? T("Let nobody through for three stars.", "不放過任何敵人即可獲得三星。") : "");
+    this.result = this.dialog(won ? T("Camp defended", "防衛成功") : T("The camp has fallen", "防衛失敗"),
+      [[T("Back to town", "回到城鎮"), () => this.exit()], [T("Try again", "再挑戰一次"), () => this.begin()]], row, facts, list, note);
+    this.result.classList.add("td-result");
+    this.root.append(this.result);
+    this.result.querySelector(".primary").focus({ preventScroll: true });
+  }
+
+  destroy() {
+    this.abort.abort();
+    this.clearActors();
+    this.board.destroy();
+    this.root.remove();
+    document.body.classList.remove("in-tower-defense");
+    this.overlay.destroy({ children: true });
+    this.entities.destroy({ children: true });
+    this.world.dispose();
+    Object.assign(this.camera, { rig: this.savedCamera.rig, yaw: this.savedCamera.yaw, targetYaw: this.savedCamera.yaw, zoom: this.savedCamera.zoom, targetZoom: this.savedCamera.zoom });
+  }
+}

@@ -1,5 +1,23 @@
 [
   {
+    "id": "update-2-7-0",
+    "date": "2026-12-23",
+    "title": {
+      "zh-TW": "2.7.0 更新｜哥布靈營地防衛戰",
+      "en": "2.7.0 · Goblin Camp Defense",
+      "es": "2.7.0 · Goblin Camp Defense, defensa de torres",
+      "pt-BR": "2.7.0 · Goblin Camp Defense, defesa de torres",
+      "ja": "2.7.0 更新｜タワーディフェンス「Goblin Camp Defense」"
+    },
+    "body": {
+      "zh-TW": "冒險者，哥布靈從兩條路打過來了！\n\n到噴泉廣場或南門找「特殊副本」，選「哥布靈營地防衛戰」。帶上同一份存檔的角色，最多編入 8 名，缺少的職業可以找傭兵補位。守住營地約五分鐘，擊退哥布靈首領，看看你能拿到幾顆星！\n\n這是輕鬆玩的小遊戲，沒有掉落物和角色經驗。最佳紀錄只保存在這台裝置。\n\n其他改動請見首頁「最新消息」。",
+      "en": "Goblins are attacking from two roads!\n\nVisit Special Dungeon in the fountain plaza or at the South Gate and choose Goblin Camp Defense. Bring up to 8 characters from this save, and let mercenaries fill the missing jobs. Hold the camp for about five minutes, beat the Goblin Leader and see how many stars you can earn!\n\nThis is a mini-game just for fun, with no loot or character EXP. Your best result is kept on this device only.\n\nCheck the news for the other changes.",
+      "es": "¡Los goblins atacan por dos caminos!\n\nVisita Mazmorra especial en la plaza de la fuente o en la Puerta Sur y elige Goblin Camp Defense. Lleva hasta 8 personajes de esta partida y completa los oficios que falten con mercenarios. Defiende el campamento durante unos cinco minutos, vence al líder goblin y descubre cuántas estrellas consigues.\n\nEs un minijuego para divertirse, sin botín ni experiencia de personaje. Tu mejor resultado solo se guarda en este dispositivo.\n\nConsulta las noticias para ver los demás cambios.",
+      "pt-BR": "Os goblins estão atacando por dois caminhos!\n\nVisite Masmorra especial na praça da fonte ou no Portão Sul e escolha Goblin Camp Defense. Leve até 8 personagens deste arquivo e complete as classes que faltam com mercenários. Defenda o acampamento por cerca de cinco minutos, vença o líder goblin e veja quantas estrelas você consegue!\n\nÉ um minijogo só por diversão, sem itens nem experiência de personagem. Seu melhor resultado fica salvo apenas neste dispositivo.\n\nConfira as outras mudanças nas notícias.",
+      "ja": "ゴブリンが 2 本の道から攻めてきました！\n\n噴水広場か南門の「特殊ダンジョン」で「Goblin Camp Defense」を選びましょう。同じセーブデータのキャラクターを最大 8 人まで編成でき、足りない職業は傭兵が補います。約 5 分間キャンプを守り、ゴブリンリーダーを倒して星を集めましょう！\n\n気軽に遊べるミニゲームなので、ドロップやキャラクター経験値はありません。最高記録はこの端末にのみ保存されます。\n\nその他の変更点はお知らせをご覧ください。"
+    }
+  },
+  {
     "id": "update-2-6-0",
     "date": "2026-12-22",
     "title": {

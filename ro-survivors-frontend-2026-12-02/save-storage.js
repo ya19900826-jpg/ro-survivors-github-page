@@ -125,6 +125,9 @@ function warning(blocked) {
   return notice;
 }
 
+// Another tab saved first, or a restore was cancelled. Never retry these.
+class ProgressConflict extends Error {}
+
 // The battle loop reads its own writes synchronously. Group changes made in
 // the same turn so a character and the corresponding inventory commit together.
 class ProgressStorage {
@@ -136,9 +139,8 @@ class ProgressStorage {
   #channel;
 
   constructor(db, records) {
-    this.#db = db;
+    this.#connect(db);
     this.#records = records;
-    db.onversionchange = () => { db.close(); this.#notice ??= warning(false); };
     if (typeof BroadcastChannel === "function") {
       this.#channel = new BroadcastChannel(database);
       this.#channel.onmessage = ({data: {prefix, revision, changes}}) => {
@@ -149,6 +151,30 @@ class ProgressStorage {
       };
     }
   }
+
+  #connect(db) {
+    this.#db = db;
+    db.onversionchange = () => { db.close(); this.#notice ??= warning(false); };
+  }
+
+  // Mobile browsers can drop the connection while the tab is in the
+  // background. Every later write on it fails, so open a new one and retry.
+  async #write(run) {
+    try {
+      await transaction(this.#db, "readwrite", run);
+    } catch (error) {
+      // A new connection has no more space than the old one.
+      if (error instanceof ProgressConflict || error?.name === "QuotaExceededError") throw error;
+      console.warn("Reopen local progress", error);
+      const db = await openDatabase();
+      try { this.#db.close(); } catch { /* Already closed. */ }
+      this.#connect(db);
+      await transaction(db, "readwrite", run);
+    }
+  }
+
+  // Changes the game already shows but the disk does not have yet.
+  get unsaved() { return this.#pending.size > 0; }
 
   *keys() {
     for (const key of this.#records.keys()) if (prefixOf(key) !== null) yield key;
@@ -179,12 +205,12 @@ class ProgressStorage {
       if (prefix === null) throw new Error("Invalid progress key");
       versions.set(prefix, this.#records.get(prefix) ?? 0);
     }
-    await transaction(this.#db, "readwrite", (store, guard) => {
+    await this.#write((store, guard) => {
       for (const [prefix, expected] of versions) {
         const version = store.get(prefix);
         version.onsuccess = guard(() => {
           if ((version.result ?? 0) !== expected || (check && !check())) {
-            throw new Error("Local progress changed during save");
+            throw new ProgressConflict("Local progress changed during save");
           }
           for (const [key, value] of changes) {
             if (prefixOf(key) !== prefix) continue;
@@ -272,6 +298,23 @@ async function initialize() {
     db?.close();
     if (!notice) warning(true);
     return new Promise(() => {});
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// Reloading drops whatever only this page still holds. A stalled database may
+// never answer, so report that as a failure too instead of waiting forever.
+export async function progressSaved(storage = progressStorage, limit = 10000) {
+  if (!storage?.flush) return true;
+  let timer;
+  try {
+    return await Promise.race([
+      storage.flush().then(() => !storage.unsaved),
+      new Promise(resolve => { timer = setTimeout(resolve, limit, false); }),
+    ]);
+  } catch {
+    return false;
   } finally {
     clearTimeout(timer);
   }

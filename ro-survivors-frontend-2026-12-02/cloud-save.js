@@ -286,6 +286,8 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
   let guestMode = false;
   try { guestMode = sessionStorage.getItem(guestModeKey) === "1"; } catch {}
   let baseKey, receiptKey, pendingReceipt, importKey, legacyBase, registerSlotTab;
+  // The synced version while this device has not stored that progress yet.
+  let unstoredBase;
   function activateSlot(owner) {
     const slot = selectSaveSlot(storageKey, owner);
     legacyBase = slot.previous;
@@ -293,6 +295,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     receiptKey = baseKey + ":upload";
     importKey = baseKey + ":import";
     pendingReceipt = null;
+    unstoredBase = undefined;
     try { pendingReceipt = sessionStorage.getItem(receiptKey); } catch {}
     registerSlotTab?.();
   }
@@ -1577,6 +1580,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
   }
 
   function readBase() {
+    if (unstoredBase) return unstoredBase;
     try {
       const saved = JSON.parse(localStorage.getItem(baseKey) ?? "null");
       return typeof saved?.owner === "string" && typeof saved.revision === "string"
@@ -1597,10 +1601,32 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
     }
   }
 
+  // After a reload, a stored base marks any other local progress as newer than
+  // the cloud. If the disk missed the uploaded progress, that would replace the
+  // good cloud copy with the old save. Record the base only once it is stored.
   function saveBase(base) {
-    const record = JSON.stringify(base);
-    if (localStorage.getItem(baseKey) !== record) localStorage.setItem(baseKey, record);
-    setReceipt(null);
+    const receipt = pendingReceipt;
+    const store = () => {
+      unstoredBase = undefined;
+      const record = JSON.stringify(base);
+      if (localStorage.getItem(baseKey) !== record) localStorage.setItem(baseKey, record);
+    };
+    // The next upload may already have its own receipt when the write ends.
+    const settle = () => { if (pendingReceipt === receipt) setReceipt(null); };
+    if (!progressStorage.unsaved) {
+      store();
+      setReceipt(null);
+      return;
+    }
+    unstoredBase = base;
+    progressStorage.flush().then(() => {
+      if (unstoredBase !== base) return;
+      store();
+      settle();
+    }, () => {
+      // The receipt would identify the upload as ours and have the same effect.
+      if (unstoredBase === base) settle();
+    }).catch(error => console.error("Store sync version", error));
   }
 
   function remember(owner, row, digest, imported) {
@@ -2184,6 +2210,7 @@ export async function installCloudSave({translate, canManage, canRestore, readLo
       // A missing base now triggers a restore. Reuse its space for the
       // confirmation marker and keep it in memory if storage is still full.
       localStorage.removeItem(baseKey);
+      unstoredBase = undefined;
       try { localStorage.setItem(importKey, marker); }
       catch { unsavedImports.set(importKey, marker); }
     }

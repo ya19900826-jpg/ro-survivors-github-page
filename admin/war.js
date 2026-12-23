@@ -12,11 +12,15 @@ const siegeLabels={
 const bossLabels={
   enabled:"開放活動",schedule:"排程",days:"開放日",times:"開放時刻",startMinute:"開戰時間",
   interval:"間隔（分）",duration:"每場（分）",auto:"血量模式",hp:"固定血量",crowd:"總血量",
+  goal:"目標時間（分）",grow:"太快打完增加（%）",shrink:"太慢打完減少（%）",
+  rateFirst:"開場每秒上限（點）",rateMax:"最高每秒上限（點）",rateRamp:"升到最高（分）",
   attack:"攻擊力（%）",size:"體型（%）",
   casting:"出招頻率（%）",spread:"每幾人多震一個目標",spreadMax:"地震目標上限",bar:"鑽地血條厚度（%）",
 };
-// The boss's strength. An older battle service does not know these rules, so
-// they are neither shown nor sent there. The second group needs the shared map.
+// An older battle service does not know these rules, so they are neither shown
+// nor sent there. The last group needs the shared map.
+const tuningFields={goal:[1,120],grow:[0,300],shrink:[0,90]};
+const rateFields={rateFirst:[10,5000],rateMax:[10,5000],rateRamp:[1,120]};
 const strengthFields={
   "boss-body":{attack:[10,5000],size:[50,250]},
   "boss-casts":{casting:[50,200],spread:[1,100],spreadMax:[1,20],bar:[50,2000]},
@@ -24,6 +28,7 @@ const strengthFields={
 const strengthRules=["crowd",...Object.values(strengthFields).flatMap(Object.keys)];
 const modes={now:"立即",next:"下一場",at:"指定時間",cancel:"取消排程"};
 const pad=n=>String(n).padStart(2,"0");
+const clock=s=>s%60?(s>60?Math.floor(s/60)+" 分 ":"")+s%60+" 秒":s/60+" 分鐘";
 const time=m=>pad(Math.floor(m/60))+":"+pad(m%60);
 const dayNames=mask=>[...weekdays].filter((_,i)=>mask&(1<<i)).join("、");
 const local=at=>new Date(at+8*3600000).toISOString().slice(0,16);
@@ -106,7 +111,7 @@ export function warDashboard({rpc,denied}){
       el(group).append(label);
     }
   }
-  for(const [group,limits] of Object.entries(strengthFields)){
+  for(const [group,limits] of Object.entries({"boss-goal":tuningFields,"boss-rate-fields":rateFields,...strengthFields})){
     for(const [name,[min,max]] of Object.entries(limits)){
       const label=make("label",bossLabels[name]),input=document.createElement("input");
       Object.assign(input,{name,type:"number",min,max,step:1,required:true});
@@ -116,7 +121,7 @@ export function warDashboard({rpc,denied}){
   }
   const usedLabels=()=>Object.keys(labels).filter(k=>!boss||k in state.rules);
   const estimate=()=>fields.crowd.checked?state.adaptivePart:state.adaptive;
-  let endpoint,state,version,timer,intent,dirty=false,serial=0,posting=false;
+  let endpoint,state,version,timer,intent,tunable=false,dirty=false,serial=0,posting=false;
   function say(text="",error=false){
     el("status").textContent=text;
     el("status").toggleAttribute("data-error",error);
@@ -128,6 +133,8 @@ export function warDashboard({rpc,denied}){
       if(k==="rightMinute"||k==="rightDuration")continue;
       if(k==="crowd")r.crowd=fields.crowd.checked;
       else if(k==="auto")r.auto=fields.hpMode.value==="auto";
+      // Not in use with a fixed HP: whatever was typed there does not count.
+      else if(k in tuningFields&&fields.hpMode.value!=="auto")r[k]=state.rules[k];
       else if(boss&&k==="hp")r.hp=fields.hpMode.value==="auto"?state.rules.hp:Number(fields.fixedHp.value);
       else if(k==="times")r.times=[...slots.querySelectorAll("input")].map(n=>n.value).filter(Boolean).sort();
       else if(k==="enabled")r[k]=fields.enabled.checked;
@@ -153,7 +160,8 @@ export function warDashboard({rpc,denied}){
     fields.rightTime.value=time(dual?r.rightMinute:1380);
     fields.rightDuration.value=dual?r.rightDuration:30;
     const strong=!!boss&&strengthRules.every(k=>k in state.rules);
-    for(const [id,shown] of [["boss-crowd",strong],["boss-strength",strong],["boss-map",strong&&boss==="world"]]){
+    tunable=!!boss&&Object.keys({...tuningFields,...rateFields}).every(k=>k in state.rules);
+    for(const [id,shown] of [["boss-crowd",strong],["boss-rate",tunable],["boss-strength",strong],["boss-map",strong&&boss==="world"]]){
       const part=document.getElementById(id);
       part.hidden=!shown;
       for(const input of part.querySelectorAll("input"))input.disabled=!shown;
@@ -219,6 +227,16 @@ export function warDashboard({rpc,denied}){
         "固定值套用於每一場。進行中改血量會保留剩餘百分比和已累積的貢獻。")+
         (r.crowd?"總血量是每人血量乘以參加人數。打滿 1,000 點才算一人，加入時依剩餘比例增加。":"")+
         (!!r.crowd!==!!state.rules.crowd&&state.open?"切換計算方式從下一場開始，本場維持原本的算法。":"");
+      const tuning=document.getElementById("boss-tuning");
+      tuning.hidden=!tunable||!r.auto;
+      for(const input of tuning.querySelectorAll("input"))input.disabled=tuning.hidden;
+      if(tunable)document.getElementById("boss-tuning-hint").textContent=
+        "不到 "+clock(r.goal*54)+"打完，下一場 +"+r.grow+"%。"+clock(r.goal*54)+"到 "+clock(r.goal*60)+"之間打完不變。超過才打完 −"+r.shrink+
+        "%，時間到沒打完則依剩餘血量減少，最多 −"+r.shrink+"%。"+
+        (r.goal>=r.duration?"目標時間不短於每場時間，打得完的場次都會加血。":"");
+      if(tunable)document.getElementById("boss-rate-hint").textContent=
+        "開場每人每秒最多 "+r.rateFirst+" 點，平均升到 "+r.rateRamp+" 分鐘後的 "+r.rateMax+" 點。超過的傷害不扣王的血量，也不列入排行。";
+      fields.rateFirst.setCustomValidity(tunable&&r.rateFirst>r.rateMax?"開場上限不能高於最高上限。":"");
       if(boss==="world"&&"bar" in r)document.getElementById("boss-map-hint").textContent=
         "地震目標："+[1,20,50,100].map(n=>n+" 人時 "+Math.min(r.spreadMax,1+Math.floor(n/(r.spread||1)))+" 個").join("、")+
         "。血條厚度以每位正在攻擊的玩家一條為 100，越厚越久才鑽地一次，不影響總血量。";
@@ -370,7 +388,7 @@ export function warDashboard({rpc,denied}){
       for(const input of section.querySelectorAll("input"))input.disabled=isBoss;
     }
     document.getElementById("boss-health").hidden=!boss;
-    for(const id of ["boss-strength","boss-map"]){
+    for(const id of ["boss-tuning","boss-rate","boss-strength","boss-map"]){
       const part=document.getElementById(id);
       part.hidden=true;
       for(const input of part.querySelectorAll("input"))input.disabled=true;

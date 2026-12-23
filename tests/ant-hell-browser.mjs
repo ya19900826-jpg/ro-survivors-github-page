@@ -96,7 +96,7 @@ try {
     return { cards, title, mobs, blocked, back };
   });
   assert.equal(panel.title, "副本王：蟻后");
-  assert.equal(panel.cards.join(), "mvp_arena,shared_boss,ant_nest");
+  assert.equal(panel.cards.join(), "mvp_arena,shared_boss,ant_nest,goblin_defense");
   assert.ok(panel.blocked && panel.back && panel.mobs.includes("maya"), JSON.stringify(panel));
   console.log("Panel:", JSON.stringify(panel));
 
